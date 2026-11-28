@@ -45,6 +45,7 @@ import {
 import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
+import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
 // 测试直接核对脚本与 CSP 哈希
 export { SEO_GUARD_SCRIPT, SEO_GUARD_SCRIPT_HASH } from "./seoGuard";
@@ -477,7 +478,11 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
       return [
         p(labels.hubEyebrow),
         h1(labels.publicRepositories),
+        p(labels.hubProductIntro),
         p(labels.hubIntro),
+        p(labels.hubMemberAccess),
+        p(labels.hubInstallAccess),
+        p(labels.hubFreeFeatures),
         items.length
           ? `<ul>${items
               .map(
@@ -488,6 +493,14 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
               )
               .join("")}</ul>`
           : "",
+        section(labels.hubCategoryUses, ...REPOSITORY_CATEGORIES.map((category) =>
+          section(labels[`hubCategory_${category}`], p(labels[`hubCategoryUse_${category}`])),
+        )),
+        section(labels.hubUsageTitle,
+          ...["Snapshot", "Updates", "Loading"].map((topic) => section(labels[`hub${topic}Title`], p(labels[`hub${topic}Help`]))),
+          link(localHref(ctx, PUBLIC_PAGE_PATHS.mcpGuide), t.footer.mcpGuide),
+          link(localHref(ctx, PUBLIC_PAGE_PATHS.aiGuide), t.footer.aiGuide),
+        ),
       ].join("");
     }
   }
@@ -817,7 +830,7 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     }
   }
   const body = await pageBody(page, ctx);
-  const html = renderDocument(await shell.text(), url.origin, {
+  let html = renderDocument(await shell.text(), url.origin, {
     locale,
     title: meta.title,
     description: meta.description,
@@ -827,8 +840,15 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     jsonLd: structuredData(page, ctx, meta, canonical),
     body: body + siteNav(ctx),
   });
+  const noindex = page === "repositories" && repositoryDirectoryNoindex(url.searchParams);
+  if (noindex) {
+    html = html.replace("</head>", '<meta name="robots" content="noindex,follow" data-repository-directory-robots>\n</head>');
+  }
   // x-default 的内容随 Accept-Language 变，告诉缓存别把一种语言发给所有人
-  return htmlResponse(request, shell, html, 200, explicit ? {} : { vary: "Accept-Language" });
+  return htmlResponse(request, shell, html, 200, {
+    ...(!explicit ? { vary: "Accept-Language" } : {}),
+    ...(noindex ? { "x-robots-tag": "noindex,follow" } : {}),
+  });
 }
 
 function repositoryFallbackResponse(id: string, request: Request, shell: Response, template: string): Response {
