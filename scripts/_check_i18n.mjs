@@ -231,5 +231,21 @@ for (const [locale, messages] of Object.entries(LOCALES)) {
   ok(`${locale} X draft error discloses charged credits`, messages.errors.x_article_draft_only.includes("20 credits"));
 }
 
+// Hub copy is a string map with English fallbacks, so missing translations need runtime checks.
+const hubCopyKeys = [
+  "hubEyebrow", "hubIntro", "hubMetaDescription", "hubProductIntro", "hubMemberAccess",
+  "hubInstallAccess", "hubFreeFeatures", "hubKoiInstallableHint", "hubCategoryUses",
+  "hubUsageTitle", "hubSnapshotTitle", "hubSnapshotHelp", "hubUpdatesTitle", "hubUpdatesHelp",
+  "hubLoadingTitle", "hubLoadingHelp",
+  ...["design", "development", "agents", "writing", "product", "research", "media", "other"].map((category) => `hubCategoryUse_${category}`),
+];
+for (const [locale, messages] of Object.entries(LOCALES)) {
+  for (const key of hubCopyKeys) {
+    const value = messages.agentWorkspace[key];
+    ok(`${locale}.${key} 非空`, typeof value === "string" && value.trim().length > 0, value);
+    if (locale !== "en") ok(`${locale}.${key} 已翻译`, value !== en.agentWorkspace[key], value);
+  }
+}
+
 console.log(`\ni18n: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

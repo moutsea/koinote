@@ -2,8 +2,44 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DOMParser } from "linkedom";
+import { build, stop } from "esbuild";
 import worker from "./_seo_bundle.mjs";
 import { classifyPath, SEO_GUARD_SCRIPT, SEO_GUARD_SCRIPT_HASH } from "./_seo_routes_bundle.mjs";
+
+const copyBundle = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { en } from './spa/src/i18n/en';
+    export { zh } from './spa/src/i18n/zh';
+    export { fr } from './spa/src/i18n/fr';
+    export { ja } from './spa/src/i18n/ja';
+    export { publicPageMeta } from './spa/src/seoMeta';
+    export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
+  ` },
+  bundle: true, format: "esm", write: false,
+});
+const copy = await import(`data:text/javascript;base64,${Buffer.from(copyBundle.outputFiles[0].text).toString("base64")}`);
+stop();
+
+function checkDirectoryCopy(html, locale) {
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const messages = copy[locale];
+  const labels = messages.agentWorkspace;
+  const meta = copy.publicPageMeta("repositories", messages, locale);
+  assert.equal(document.title, meta.title);
+  assert.equal(document.querySelector('meta[name="description"]').content, meta.description);
+  assert.equal(document.querySelector('meta[property="og:title"]').content, meta.title);
+  assert.equal(document.querySelector('meta[property="og:description"]').content, meta.description);
+  for (const key of ["hubProductIntro", "hubIntro", "hubMemberAccess", "hubInstallAccess", "hubFreeFeatures", "hubSnapshotHelp", "hubUpdatesHelp", "hubLoadingHelp"]) {
+    assert.ok(document.body.textContent.includes(labels[key]), `${locale} HTML contains ${key}`);
+  }
+  for (const category of copy.REPOSITORY_CATEGORIES) {
+    assert.ok(document.body.textContent.includes(labels[`hubCategoryUse_${category}`]), `${locale} category ${category}`);
+  }
+  for (const path of ["/docs/mcp", "/docs/ai-optimization"]) {
+    assert.ok([...document.querySelectorAll("a")].some((link) => link.getAttribute("href").startsWith(path)));
+  }
+  return document;
+}
 
 // 用与 spa/index.html 同形的外壳，确认注入点（title/description/root）都能命中
 const shell = readFileSync(new URL("../spa/index.html", import.meta.url), "utf8");
@@ -226,11 +262,32 @@ try {
       }
     }
   }
-  for (const query of ["", "?lang=zh", "?lang=en", "?lang=fr", "?lang=ja"]) {
-    const directory = await get(`/repositories${query}`);
-    assert.equal(directory.status, 200);
-    assert.equal(directory.headers.get("x-robots-tag"), null);
-    assert.doesNotMatch(await directory.text(), /name="robots"[^>]*noindex/);
+  const directoryVariants = [
+    ["", false], ["utm_source=newsletter&gclid=test", false],
+    ["q=writing", true], ["q=", true], ["q=%7B%22text%22%3A%22x%22%7D", true],
+    ["source=system", true], ["source=invalid", true], ["category=research", true],
+    ["koiInstallable=true", true], ["koiInstallable=false", true],
+    ["page=2", true], ["cursor=next", true], ["cursor=", true],
+    ["q=a&q=b&source=community&category=writing&koiInstallable=true&page=2&cursor=next&utm_source=test", true],
+  ];
+  for (const language of ["", "zh", "en", "fr", "ja", "de"]) {
+    const validLanguage = ["zh", "en", "fr", "ja"].includes(language);
+    const canonical = `https://koinote.app/repositories${validLanguage ? `?lang=${language}` : ""}`;
+    for (const [variant, noindex] of directoryVariants) {
+      const query = [language && `lang=${language}`, variant].filter(Boolean).join("&");
+      for (const method of ["GET", "HEAD"]) {
+        const directory = await worker.fetch(new Request(`https://koinote.app/repositories${query ? `?${query}` : ""}`, { method }), env());
+        assert.equal(directory.status, 200, query);
+        assert.equal(directory.headers.get("x-robots-tag"), noindex ? "noindex,follow" : null, query);
+        const html = await directory.text();
+        if (method === "HEAD") { assert.equal(html, ""); continue; }
+        const document = checkDirectoryCopy(html, validLanguage ? language : "en");
+        assert.equal(document.querySelector('link[rel="canonical"]').href, canonical, query);
+        assert.equal(document.querySelector('meta[property="og:url"]').content, canonical, query);
+        assert.equal(document.querySelectorAll('meta[name="robots"]').length, noindex ? 1 : 0, query);
+        assert.equal(document.querySelector('meta[data-repository-directory-robots]')?.content, noindex ? "noindex,follow" : undefined);
+      }
+    }
   }
   assert.doesNotMatch(robotsText, /Disallow:.*repositories|Disallow:.*file/);
   // 同号模拟数据只验证路由策略；这些生产仓库的状态由上线后验收。
@@ -302,6 +359,21 @@ try {
   clearTimeout(keepAlive);
   assert.equal(hanging.status, 200);
   assert.ok(Date.now() - started < 2500, `后端挂起时等了 ${Date.now() - started}ms`);
+  checkDirectoryCopy(await hanging.text(), "en");
+  for (const failure of [
+    async () => { throw new Error("backend down"); },
+    async () => new Response("unavailable", { status: 503 }),
+    async () => new Response("not JSON"),
+    async () => Response.json({}),
+  ]) {
+    globalThis.fetch = failure;
+    for (const locale of ["zh", "en", "fr", "ja"]) {
+      const response = await get(`/repositories?lang=${locale}&q=writing`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("x-robots-tag"), "noindex,follow");
+      checkDirectoryCopy(await response.text(), locale);
+    }
+  }
   globalThis.fetch = async () => { throw new Error("backend down"); };
   const fallback = await get("/repositories/7");
   assert.equal(fallback.status, 200);

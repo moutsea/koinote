@@ -126,7 +126,7 @@ export function publicPageMeta(
       return page(
         t.agentWorkspace.publicRepositories,
         t.agentWorkspace.hubEyebrow,
-        t.agentWorkspace.hubIntro,
+        t.agentWorkspace.hubMetaDescription,
       );
   }
 }
