@@ -59,7 +59,7 @@ writer 使用独立后台上下文，超时为两秒，并复用 `insertProductM
 
 回滚本卡新增的成功 hook 与效果判断即可停止助手观测。部署回退应保留 0127 共用 schema、0129 已登记迁移、采集起点及历史事实，使旧二进制和其他模块继续使用共同契约。此处交付回滚方案，实际生产回退由部署与验收环节执行。
 
-## 本轮真实验证结果
+## 首次开发真实验证结果
 
 日志目录为 `/tmp/e0c9cba1-assistant/`。每个重任务执行前记录 load、MemAvailable 和正在运行的重任务，全部串行。执行期间可用内存约 23–24 GiB。专用回归使用 `GOMAXPROCS=4` 和 `-p 1`。
 
@@ -80,3 +80,29 @@ writer 使用独立后台上下文，超时为两秒，并复用 `insertProductM
 本卡专用测试覆盖三种任务入口、空会话、余额不足、任务提交回滚、后续失败保留事实、用户批准和自动模式、零变更、拒绝/取消/undo、单项及批量成功重放、并发重放、跨用户、旧 review、目录/标签/排序、整理生成失败、纯外部发布排除、credits/revision、非法事件属性、隐私内容和用户删除级联。首次 race 定向执行为 12 个顶层、59 个含子测试 PASS，后续加入纯外部发布排除后随 134 个顶层回归统一通过。
 
 本轮实施与本地验证已完成。线上部署、真实外部服务及生产落库验收由后续独立环节执行。异步尽力采集的漏记边界与发布空窗继续适用。
+
+
+## 首次评审返工
+
+2026-11-29 首次独立评审在 `c5522c5f8069629e0793fc43540c8ab07b357b09` 发现一项 P1。同目录已处于末尾的文档再次获准移到末尾时，既有移动 SQL 将 `sort_order` 从 1 增到 2。原 `assistantOperationChanged` 据此写入首次落地，尽管实际目录、正文和相对顺序相同。唯一键随后固定该错误首次时间，管理员首次落地人数受到影响。
+
+受影响链路为底部助手的单项与批量批准、`applyAgentOperationTx`、提交后的 `assistantOperationChanged`、共用首次事件 writer 及管理员聚合。修复在原移动 SQL 中读取目标目录当前末项，使用 `documentsList` 的逆序规则，既取得原有末尾序号，也取得文档是否真实换位。执行结果通过仅驻留本次请求内存的 `moveReordered` 传给提交后判断，目录变化或真实换位才记录事件。
+
+移动后的序号、revision、回执与撤销继续使用原有业务结果。历史成功重放走现有早返回，批量仅检查本次实际执行的操作。新增回归通过真实 HTTP 单项及批量入口分别覆盖原位移动、同目录重排、跨目录移动，并核对完整目录顺序、标题正文、revision、credits 和重放时的首次时间。
+
+### 返工验证证据
+
+本轮日志独立保存在 `/tmp/e0c9cba1-rework/`，测试使用同一卡的隔离 PostgreSQL。所有重任务按主机资源检查串行执行。
+
+| 检查 | 实际结果与证据 |
+| --- | --- |
+| 修前红灯 | `go test -race -p 1 -count=1 -timeout 5m ./internal/server -run '^TestAssistantActivationMoveHTTP$' -v`，单项与批量的原位移动均报 `unexpected event assistant_first_change_applied`，4 个正例通过，exit 1。日志 `move-regression-before.log` |
+| 同一测试修后绿灯 | 6 个 HTTP 场景全部通过，`ok koinote/backend/internal/server 2.631s`，exit 0。日志 `move-regression-after.log` |
+| 原评审独立复现 | 原 `/tmp/e0c9cba1-review/overlay.json` 的 2 个 HTTP 场景通过，`ok koinote/backend/internal/server 1.721s`。日志 `review-noop-move.log` |
+| 相关完整回归 | `related.log` 为 144 个顶层、含子测试 1377 PASS，server `176.906s`。`move-adjacent.log` 补充共用移动、批量依赖、撤销、自动执行与文章批准，为 24 个顶层、含子测试 77 PASS，server `7.902s`。合计 168 个顶层、含子测试 1454 PASS，0 SKIP、0 FAIL。命令显式排除需真实凭据的 Live 用例 |
+| 实际迁移 | 6 个顶层、含子测试 17 PASS，0 SKIP、0 FAIL，`ok koinote/backend/internal/migrations 5.594s`。日志 `migrations.log` |
+| 静态与构建 | `go vet ./...`、`go build ./...`、`npm run typecheck`、`npm run build`、Worker esbuild 全部 exit 0。Vite `built in 6.43s`，20 个字体，保留既有大 chunk 提示 |
+| 前端六项 | `test:agent-review`、`test:ai-organizer`、`test:agent-task-result`、`test:docs-center`、`test:writing-agent-ui`、`test:agent-bottom-panel-ui` 全部 exit 0，文档中心 14 项通过 |
+| 文档隔离与格式 | 134 个新构建产物的内部文档标记命中 0，Worker 输入图内部文档 0。`gofmt` 与 `git diff --check` 通过。`package.json` 未配置 lint 脚本 |
+
+数据库、HTTP 与迁移为本地实际执行。外部 AI、发布 transport 和浏览器 API 沿用模拟，真实外部服务、人工手机交互及生产落库留待验收环节。尽力采集的两秒超时和发布空窗限制继续适用。复审覆盖基线 `79c37c0c35236fd576214e576abf5f8cc7d5bed2` 至本分支最终 HEAD 的完整需求与差异。

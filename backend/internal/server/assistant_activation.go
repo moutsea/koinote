@@ -14,8 +14,7 @@ func assistantOperationChanged(op agentOperation) bool {
 	case "update":
 		return op.Before != nil && (op.Before.Document.Title != op.Input.Title || op.Before.Document.Content != op.Input.Content)
 	case "move":
-		return op.Before != nil && (op.Before.FolderID != op.Result.FolderID ||
-			(op.Before.SortOrder != nil && op.Result.SortOrder != nil && *op.Before.SortOrder != *op.Result.SortOrder))
+		return op.Before != nil && (op.Before.FolderID != op.Result.FolderID || op.moveReordered)
 	case "cover":
 		if op.Before == nil || op.Input.Cover == nil {
 			return false

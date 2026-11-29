@@ -915,3 +915,94 @@ func TestAssistantActivationExternalPublicationExcludedHTTP(t *testing.T) {
 		t.Fatal("publication changed document", final, err)
 	}
 }
+
+func TestAssistantActivationMoveHTTP(t *testing.T) {
+	for _, batch := range []bool{false, true} {
+		for _, scenario := range []string{"noop", "reorder", "folder"} {
+			t.Run(fmt.Sprintf("batch=%t/%s", batch, scenario), func(t *testing.T) {
+				app, user, doc := writingTestApp(t)
+				ctx := context.Background()
+				server := httptest.NewServer(app.Routes())
+				defer server.Close()
+				peer, err := app.createDocument(ctx, createDocumentParams{User: user, Title: "Peer", Content: "Peer"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				order := 1
+				if scenario == "reorder" {
+					order = 0
+				}
+				if _, err := app.db.Exec(ctx, `UPDATE documents SET sort_order=CASE WHEN doc_id=$2 THEN $3::integer ELSE 1-$3::integer END WHERE user_id=$1`, user.ID, doc.DocID, order); err != nil {
+					t.Fatal(err)
+				}
+				folderID := ""
+				if scenario == "folder" {
+					folderID = mustAgentUUID(t)
+					if _, err := app.db.Exec(ctx, `INSERT INTO folders(folder_id,user_id,name) VALUES($1,$2,'Destination')`, folderID, user.ID); err != nil {
+						t.Fatal(err)
+					}
+				}
+				task := agentTestTask(t, app, user, agentTestSession(t, app, user, "review"), doc, "Move this article to the end of the destination folder")
+				agentTestRead(t, app, task, doc)
+				ops, err := proposeAgentOperationsForTest(app, ctx, task, []agentOperationInput{{Key: "move", Kind: "move", Path: agentDocumentPath(doc.DocID), ExpectedRevision: doc.Revision, FolderID: folderID}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				path := "/api/agent/operations/" + ops[0].ID + "/approve"
+				var body any = map[string]string{"hash": ops[0].Hash}
+				if batch {
+					path = "/api/agent/tasks/" + task.ID + "/operations/approve"
+					body = approvalBatchBody(ops)
+				}
+				before, err := app.loadCreditBalance(ctx, user.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				assistantActivationHTTP(t, server, app, user, path, body, 200)
+				final, err := app.loadAgentSnapshot(ctx, app.db, user.ID, doc.DocID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantOrder := int64(2)
+				if scenario == "folder" {
+					wantOrder = 0
+				}
+				if final.FolderID != folderID || final.Document.Title != doc.Title || final.Document.Content != doc.Content || final.Document.Revision != doc.Revision+1 || final.SortOrder == nil || *final.SortOrder != wantOrder {
+					t.Fatal("move behavior changed", final)
+				}
+				var rootOrder string
+				if err := app.db.QueryRow(ctx, `SELECT string_agg(doc_id, ',' ORDER BY sort_order,updated_at DESC,id DESC) FROM documents WHERE user_id=$1 AND folder_id IS NULL AND trashed_at IS NULL`, user.ID).Scan(&rootOrder); err != nil {
+					t.Fatal(err)
+				}
+				wantRootOrder := peer.DocID
+				if scenario != "folder" {
+					wantRootOrder += "," + doc.DocID
+				}
+				if rootOrder != wantRootOrder {
+					t.Fatal("unexpected relative order", rootOrder, wantRootOrder)
+				}
+				t.Logf("scenario=%s sort_order=%d->%d revision=%d->%d", scenario, order, *final.SortOrder, doc.Revision, final.Document.Revision)
+				var first time.Time
+				if scenario == "noop" {
+					assertNoAssistantActivation(t, app, user.ID, milestoneAssistantFirstChangeApplied)
+				} else {
+					first = waitAssistantActivation(t, app, user.ID, milestoneAssistantFirstChangeApplied)
+				}
+				assistantActivationHTTP(t, server, app, user, path, body, 200)
+				if scenario == "noop" {
+					assertNoAssistantActivation(t, app, user.ID, milestoneAssistantFirstChangeApplied)
+				} else if !first.Equal(waitAssistantActivation(t, app, user.ID, milestoneAssistantFirstChangeApplied)) {
+					t.Fatal("replay changed the first timestamp")
+				}
+				replayed, err := app.loadAgentSnapshot(ctx, app.db, user.ID, doc.DocID)
+				if err != nil || replayed.Document.Revision != final.Document.Revision || replayed.SortOrder == nil || *replayed.SortOrder != *final.SortOrder {
+					t.Fatal("replay changed move result", replayed, err)
+				}
+				after, err := app.loadCreditBalance(ctx, user.ID)
+				if err != nil || before != after {
+					t.Fatal("move approval changed credits", before, after, err)
+				}
+			})
+		}
+	}
+}
