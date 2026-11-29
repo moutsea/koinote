@@ -146,6 +146,7 @@ type adminStatsResponse struct {
 	Traffic        adminTraffic         `json:"traffic"`
 	Funnel         adminFunnel          `json:"funnel"`
 	Retention      adminRetention       `json:"retention"`
+	Activation     adminActivationStats `json:"activation"`
 }
 
 type adminFunnel struct {
@@ -187,11 +188,20 @@ func (a *App) requireWechatMember(w http.ResponseWriter, r *http.Request) (model
 }
 
 func (a *App) adminStats(w http.ResponseWriter, r *http.Request) {
+	a.adminStatsAt(w, r, time.Now().UTC())
+}
+
+func (a *App) adminStatsAt(w http.ResponseWriter, r *http.Request, now time.Time) {
 	if _, ok := a.requireAdmin(w, r); !ok {
 		return
 	}
 
-	now := time.Now()
+	activationDays, valid := adminActivationDays(r.URL.Query())
+	if !valid {
+		httpx.ErrorCode(w, http.StatusBadRequest, "invalid_activation_days", "activationDays must be 7, 28 or 90")
+		return
+	}
+
 	location, err := time.LoadLocation(a.cfg.TimeZone)
 	if err != nil {
 		log.Printf("admin stats: invalid TZ %q, using UTC: %v", a.cfg.TimeZone, err)
@@ -259,6 +269,16 @@ func (a *App) adminStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	activation, err := a.loadAdminActivation(r.Context(), activationDays, now)
+	if err != nil {
+		// Keep the existing dashboard usable and let the activation panel retry.
+		log.Printf("admin activation: query_failed")
+		activation = adminActivationStats{
+			Days: activationDays, From: now.UTC().AddDate(0, 0, -activationDays),
+			AsOf: now.UTC(), Error: "unavailable",
+		}
+	}
+
 	traffic := adminTraffic{From: todayStart, To: now.UTC()}
 	if a.siteAnalytics == nil {
 		traffic.Reason = "not_configured"
@@ -286,6 +306,7 @@ func (a *App) adminStats(w http.ResponseWriter, r *http.Request) {
 		Traffic:        traffic,
 		Funnel:         funnel,
 		Retention:      retention,
+		Activation:     activation,
 	})
 }
 
