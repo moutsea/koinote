@@ -72,3 +72,6 @@ assert.match(
 );
 
 console.log("growth UI wiring checks passed");
+
+// Exercise the activation panel through React and the shared HTTP client.
+await import("./_check_admin_activation.mjs");
