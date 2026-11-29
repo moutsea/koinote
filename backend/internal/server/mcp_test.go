@@ -1265,6 +1265,7 @@ func TestMCPPushWechatDraftEndToEnd(t *testing.T) {
 		t.Fatalf("draft article=%#v", article[0])
 	}
 
+	firstMilestone := assertActionMilestones(t, app, user.ID, map[productMilestone]string{milestoneFirstSyncWechatDraft: ""})
 	var documentID int
 	if err := pool.QueryRow(context.Background(), `SELECT id FROM documents WHERE doc_id = $1`, doc.DocID).Scan(&documentID); err != nil {
 		t.Fatalf("读取 GEO 文档 ID: %v", err)
@@ -1319,6 +1320,10 @@ func TestMCPPushWechatDraftEndToEnd(t *testing.T) {
 	}
 	// The same publishing endpoint must support an operator-authorized integration
 	// at zero balance, while rejecting a client-only request for free publishing.
+	paidMilestone := assertActionMilestones(t, app, user.ID, map[productMilestone]string{milestoneFirstSyncWechatDraft: ""})
+	if !paidMilestone[milestoneFirstSyncWechatDraft].At.Equal(firstMilestone[milestoneFirstSyncWechatDraft].At) {
+		t.Fatal("MCP repeated sync overwrote first time")
+	}
 	beforeFreeCalls := len(requestPaths)
 	freeArgs := map[string]any{"docId": doc.DocID, "accountId": accountID, "requireNoCredits": true}
 	denied := callMCPTool(t, session, "push_wechat_draft", freeArgs)
@@ -1342,7 +1347,12 @@ func TestMCPPushWechatDraftEndToEnd(t *testing.T) {
 	if len(accounts.Accounts) != 1 || !slices.Equal(accounts.Accounts[0].CreditFreeFolderIDs, []string{folderPublicID}) {
 		t.Fatalf("missing integration capability: %+v", accounts)
 	}
+	// Reset only the fixture's event to independently exercise first-time free sync.
+	if _, err := pool.Exec(ctx, `DELETE FROM product_milestones WHERE user_id=$1 AND event_name='first_sync_wechat_draft'`, user.ID); err != nil {
+		t.Fatal(err)
+	}
 	callMCPToolOK(t, session, "push_wechat_draft", freeArgs)
+	assertActionMilestones(t, app, user.ID, map[productMilestone]string{milestoneFirstSyncWechatDraft: ""})
 	balance, err = app.loadCreditBalance(ctx, user.ID)
 	if err != nil || balance.Balance != 0 || balance.Reserved != 0 {
 		t.Fatalf("free sync changed balance: %+v %v", balance, err)

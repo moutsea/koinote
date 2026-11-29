@@ -36,6 +36,9 @@ func assertActionMilestones(t *testing.T, app *App, userID int, want map[product
 		if err := rows.Scan(&event, &observation.Detail, &observation.At); err != nil {
 			t.Fatal(err)
 		}
+		if _, exists := got[event]; exists {
+			t.Fatalf("duplicate action milestone %s for user %d", event, userID)
+		}
 		got[event] = observation
 	}
 	if err := rows.Err(); err != nil {

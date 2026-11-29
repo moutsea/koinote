@@ -164,6 +164,7 @@ func TestAgentPublicationConfirmationBillingAndReceipts(t *testing.T) {
 			if err := a.finishWritingTask(ctx, task, "completed", "", nil, "请确认发布卡片"); err != nil {
 				t.Fatal(err)
 			}
+			assertActionMilestones(t, a, user.ID, nil)
 			before, _ = a.loadCreditBalance(ctx, user.ID)
 			for range 2 {
 				if sent := publicationTestAction(t, a, user, p, "confirm"); sent.Status != "sent" || (channel == "wechat" && sent.ResultID != "wechat-draft") {
@@ -174,6 +175,15 @@ func TestAgentPublicationConfirmationBillingAndReceipts(t *testing.T) {
 			if sends.Load() != 1 || before.Balance-after.Balance != target.Credits || after.Reserved != before.Reserved {
 				t.Fatal("send charged incorrectly or repeated", sends.Load(), before, after)
 			}
+			wantActions := map[productMilestone]string{}
+			switch channel {
+			case "wechat":
+				wantActions[milestoneFirstSyncWechatDraft] = ""
+			case "x":
+				wantActions[milestoneFirstSyncXDraft] = "oauth2_article"
+				wantActions[milestoneFirstPublishX] = "oauth2_article"
+			}
+			assertActionMilestones(t, a, user.ID, wantActions)
 			// A new conversation asking for the same saved revision reuses the
 			// receipt rather than publishing/charging a second time.
 			next := agentTestTask(t, a, user, agentTestSession(t, a, user, "review"), doc, "发送这篇文章", http.Header{agentPublishingHeader: {"1"}})
@@ -385,6 +395,11 @@ func TestAgentPublicationXFailureBilling(t *testing.T) {
 			} else if result.Status != "uncertain" || result.ErrorCode != "x_article_draft_only" || calls != 2 || before.Balance-after.Balance != 20 {
 				t.Fatal("created X draft lost its cost or uncertain state", result, calls, before, after)
 			}
+			wantActions := map[productMilestone]string{}
+			if !insufficient {
+				wantActions[milestoneFirstSyncXDraft] = "oauth2_article"
+			}
+			assertActionMilestones(t, a, user.ID, wantActions)
 			if after.Reserved != 0 {
 				t.Fatal("publication leaked a credit reservation", after)
 			}
