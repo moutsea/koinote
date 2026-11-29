@@ -392,6 +392,8 @@ func (a *App) configSnapshotWrite(w http.ResponseWriter, r *http.Request, updati
 	status := http.StatusCreated
 	if updating {
 		status = http.StatusOK
+	} else {
+		a.recordActivationMilestoneAsync(user.ID, milestoneConfigFirstSnapshot)
 	}
 	httpx.JSON(w, status, map[string]any{"snapshot": item})
 }
