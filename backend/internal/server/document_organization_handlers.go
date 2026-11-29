@@ -351,6 +351,8 @@ func (a *App) documentOrganizationCreate(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if len(prompts) > 0 {
+		// Credits and the durable task are accepted before external generation starts.
+		a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstTask)
 		go a.runOrganization(user.ID, input.RequestID, data, prompts, provider, reservationID)
 	}
 	view, err := a.loadOrganization(r.Context(), user.ID, input.RequestID)

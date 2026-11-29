@@ -1621,6 +1621,9 @@ func (a *App) applyAgentReviewSuggestion(
 	if err := tx.Commit(ctx); err != nil {
 		return agentReviewMutationResult{}, err
 	}
+	if updateResult.Document.Revision > locked.Document.Revision {
+		a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstChangeApplied)
+	}
 	a.finishDocumentUpdate(ctx, user, updateResult)
 	return a.loadAgentReviewMutationResult(
 		ctx, user.ID, reviewID, agentReviewDocumentFromModel(locked.Document.DatabaseID, updateResult.Document),
@@ -1707,6 +1710,9 @@ func (a *App) applyAllAgentReviewSuggestions(
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return agentReviewMutationResult{}, err
+	}
+	if updateResult.Document.Revision > locked.Document.Revision {
+		a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstChangeApplied)
 	}
 	a.finishDocumentUpdate(ctx, user, updateResult)
 	return a.loadAgentReviewMutationResult(

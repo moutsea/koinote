@@ -738,6 +738,9 @@ func (a *App) agentOperationAction(w http.ResponseWriter, r *http.Request) {
 		agentError(w, err)
 		return
 	}
+	if action == "approve" && assistantOperationChanged(o) {
+		a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstChangeApplied)
+	}
 	// The decision unblocks the task's next poll; claim it without the 2s tick.
 	a.notifyWritingAgent()
 	if update != nil {
