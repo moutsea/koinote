@@ -278,3 +278,31 @@ SEO 日志中的 `seo render failed { path: '/docs', error: 'Error: asset fetch 
 - Chromium 四语 × 390/1440px 共 8 组通过，32 次语言切换、8 次指南往返均核对实际正文中的 MCP 快照限定语，页面异常和横向溢出均为零。人工查看法语手机截图，新增句子可读且卡片布局完整。日志为 `/tmp/koinote-home-rework-browser.log`，截图与结果位于 `/tmp/koinote-home-rework-browser/`。
 
 重测试与构建启动前均检查宿主机 load、可用内存和其他重活，按串行顺序执行。浏览器 API 使用未登录模拟响应。本轮真实数据库、实际外部发布/扣费、桌面原生编译及生产验收未执行，远端 CI 在唯一 PR 创建后核对。复审仍须覆盖原 BASE_SHA 到返工提交的完整需求差异，返工提交 SHA 记录于任务计划与阶段交接。
+
+
+## 更新 main 后的集成复验（2026-11-29）
+
+按本卡重新进入「开 PR」时的指令，沿用 `feature/koinote-ai-xik`，将已独立评审通过的 `845ecf8d24f11828db0b57344d604c637327dfdb` 与当时最新的 `origin/main` 合并。实际获取的 main 为 `6f9da63e365db94502c169031a880b6e9d43e6fe`，已包含 #13。采用 merge 保留已推送提交历史，新的提交 SHA 记录在任务计划及独立复审交接中。
+
+### 冲突根因与处理
+
+- `scripts/_check_i18n.mjs` 的文件头同时新增了首页 SEO helper 和定价回归使用的 `readFileSync` 导入。两组导入均保留，首页及上游定价断言均可执行。
+- `worker/seo.ts` 的常量相邻区域由首页提取共享图片路径、Hub 增加 robots 标记分别修改。首页继续使用 `SITE_OG_IMAGE_PATH`，Hub 的 `REPOSITORY_ROBOTS_META` 及其调用完整保留。
+- 受影响链路为四语字典及其回归、Worker 首页实体、Hub robots 输出，以及 AppShell 的社交元数据更新。相对新 main 的本卡 18 文件逐一比对增删内容，全部与旧 BASE→已评审 HEAD 的补丁一致，证据在 `/tmp/koinote-home-main-refresh-patch-preservation.json`。随后仅追加本节集成记录。
+
+### 本轮实际验证
+
+- `PATH="/tmp/d43ace76-tools/go/bin:$PATH" npm test` 退出 0，包含 SPA/Worker 类型检查及 77 个专项入口。SEO、上游定价 SSR/DOM 回归通过，首页 DOM 为 60 次语言渲染及 12 组挂载/卸载，i18n 为 1116 通过、0 失败。完整日志为 `/tmp/koinote-home-main-refresh-test.log`。
+- `npm run build` 退出 0，5.73 秒，复制 20 个 KaTeX 字体。日志为 `/tmp/koinote-home-main-refresh-build.log`。既有超过 500 kB 的 chunk 提示仍存在。
+- 三个首页相关 JS 脚本 `node --check` 及 `git diff --check` 通过。仓库没有独立 lint script。
+- 本地 Wrangler 加载本轮构建产物，五个首页 URL 均为 200，title/description/OG 与两项 JSON-LD 实体一致，四语 MCP 安全快照限定句均存在。编辑器、注册、定价及指南入口可达，下载为既有 GitHub releases 的 302，20 个字体均为 200 且内容非空。日志为 `/tmp/koinote-home-main-refresh-http.log`。
+- Chromium 四语 × 390/1440px 共 8 组通过，32 次语言切换、8 次指南往返，零页面异常和横向溢出。人工复看法语手机及中文桌面截图。日志为 `/tmp/koinote-home-main-refresh-browser.log`，明细与截图位于 `/tmp/koinote-home-main-refresh-browser/`。
+- 141 个前端与 Worker 产物未包含内部需求文档标记，两个 Worker 内部文档路径为 404。真实 Go 路由 overlay 检查三个内部/API 路径均为 404，`TestDocumentVersionSnapshotPolicy` 与 `TestHomepageInternalDocumentIsolation` 均 PASS，包耗时 0.008 秒。日志为 `/tmp/koinote-home-main-refresh-policy.log`。
+
+上述检查针对整合后的产品与测试源码，验证后只追加本节记录。重测试与构建串行执行，每次启动前确认宿主机可用内存超过 24 GiB、没有其他重活。浏览器 API 使用未登录模拟响应，Go 策略与路由检查未连接数据库。真实数据库、外部平台发布/扣费、原生桌面构建、生产验收及新 PR 的远端 CI 仍待对应阶段验证。
+
+### 独立复审与 PR 门槛
+
+当前本卡无父卡、子卡或依赖边，同分支历史 PR 及任务关联 PR 均为空。本轮实查 #10 与 #11 均为 OPEN、非 draft，完整文件清单分别为 18 与 6 个，与本卡文件交集为空。创建 PR 前仍须重新核对开放 PR 与最新文件清单。
+
+本轮承担 main 整合与复验。新 HEAD 必须交由既有「待评审」阶段独立审查，旧 HEAD 的 PASS 仅作历史依据。获得新 HEAD 的独立 PASS 后，再推送并创建唯一 OPEN PR，读回 URL/base/head，关闭自动合并，并等待人工合并。

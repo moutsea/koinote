@@ -43,6 +43,7 @@ const h = globalThis.__sharingTest = {
       renderForkDestination(h.forkDestination);
     }
     if (target.to === "/repositories" || target.to === "/repositories/$repositoryId") {
+      if (target.to === "/repositories") delete h.directoryRawSearch;
       h[key] = search ?? {}; h.hash = target.hash;
       notifyRoute();
     }
@@ -183,12 +184,17 @@ const bundle = await build({
     export { AgentRepositoryForkNotice } from "./spa/src/components/AgentRepositoryForkNotice";
     export { AGENT_REPOSITORY_FORK_NOTICE_QUERY_KEY } from "./spa/src/agentRepositorySyncFeedback";
     export { AgentPublicRepositoriesPage } from "./spa/src/pages/AgentPublicRepositoriesPage";
+    export { HomePage } from "./spa/src/pages/HomePage";
+    export { PricingPage } from "./spa/src/pages/PricingPage";
     export { parseRepositoryDirectorySearch } from "./spa/src/agentRepositoryDirectory";
     export { RepositoryMarkdown } from "./spa/src/components/RepositoryMarkdown";
     export { repositoryResource, repositoryReadme, repositoryPreview, repositoryFileHref, parseRepositorySearch, REPOSITORY_PREVIEW_BYTES } from "./spa/src/agentRepositoryMarkdown";
     export { publicAgentRepositoryTransferSource, publicRepositoryClonePrompt, getPublicAgentRepository, syncPublicAgentRepository, refreshPublicAgentRepository } from "./spa/src/agentRepositorySharing";
     export { loadAgentWorkspaceFiles } from "./spa/src/agentWorkspaceTransfer";
     export { zh } from "./spa/src/i18n/zh";
+    export { en } from "./spa/src/i18n/en";
+    export { fr } from "./spa/src/i18n/fr";
+    export { ja } from "./spa/src/i18n/ja";
   ` }, bundle: true, platform: "node", format: "esm", jsx: "automatic", write: false,
   plugins: [{ name: "sharing-adapters", setup(builder) {
     const api = `export class ApiError extends Error { constructor(status,message,code) { super(message);this.status=status;this.code=code; } }
@@ -196,7 +202,14 @@ const bundle = await build({
       export const apiJson=(...args)=>globalThis.__sharingTest.api(...args);
       export const getAgentWorkspaceSettings=async()=>({enabled:globalThis.__sharingTest.enabled});
       export const getAgentWorkspace=()=>{globalThis.__sharingTest.privateCalls++;throw new Error('Private API used');};
-      export const getAgentWorkspaceFile=getAgentWorkspace;`;
+      export const getAgentWorkspaceFile=getAgentWorkspace;
+      export const getBillingPricing=async()=>({pricing:{prices:[],creditPacks:[]}});
+      export const getMembershipStatus=async()=>({membership:{active:false}});
+      export const createMembershipCheckout=()=>{throw new Error('Unexpected checkout');};
+      export const createAgentCreditsCheckout=createMembershipCheckout;
+      export const confirmAgentCreditsCheckout=createMembershipCheckout;
+      export const getAgentCredits=()=>{throw new Error('Unexpected credits request');};
+      export const AGENT_CREDITS_QUERY_KEY=['agent-credits'];`;
     const adapters = {
       "../api": api, "./api": api,
       "../auth": `import {useSyncExternalStore} from 'react';
@@ -205,11 +218,14 @@ const bundle = await build({
         // useSyncExternalStore needs a stable snapshot per user.
         let seen, snapshot;
         const read=()=>{const user=globalThis.__sharingTest.user;if(user!==seen){seen=user;snapshot={data:{user}};}return snapshot;};
-        export const useSession=()=>useSyncExternalStore(subscribe,read);`,
-      "../i18n": "export const useI18n=()=>({t:globalThis.__sharingTest.labels,locale:'zh'});",
+        export const useSession=()=>useSyncExternalStore(subscribe,read);
+        export const useCurrentUser=()=>useSession().data?.user;`,
+      "../i18n": `export const LOCALES=['en','zh','fr','ja'];
+        export const useI18n=()=>({t:globalThis.__sharingTest.labels,locale:'zh'});
+        export const interpolate=(text,values)=>Object.entries(values).reduce((result,[key,value])=>result.replaceAll('{'+key+'}',String(value)),text);`,
       "../confirmAction": "export const confirmAction=(...args)=>globalThis.__sharingTest.confirm(...args);",
       "../desktop/runtime": "export const isDesktopRuntime=()=>false;",
-      "./desktop/runtime": "export const isDesktopRuntime=()=>false;",
+      "./desktop/runtime": "export const isDesktopRuntime=()=>false; export const desktopAPIOrigin=()=>undefined;",
       "../modalStack": "export const pushModal=()=>()=>{};",
       "@tanstack/react-router": `import {createElement,useSyncExternalStore} from 'react';
         import {defaultStringifySearch} from '@tanstack/router-core';
@@ -223,7 +239,10 @@ const bundle = await build({
         export const useParams=()=>useSyncExternalStore(subscribe,readParams);
         export const useSearch=({from}={})=>useSyncExternalStore(subscribe,()=>globalThis.__sharingTest[from==='/repositories'?'directorySearch':'search']);
         export const useNavigate=()=>globalThis.__sharingTest.navigate;
-        export const useRouterState=({select})=>select({location:{pathname:'/repositories/7',hash:globalThis.__sharingTest.hash??''}});
+        export const useRouterState=({select})=>{
+          const searchStr=useSyncExternalStore(subscribe,()=>globalThis.__sharingTest.directoryRawSearch??defaultStringifySearch(globalThis.__sharingTest.directorySearch));
+          return select({location:{pathname:'/repositories/7',searchStr,hash:globalThis.__sharingTest.hash??''}});
+        };
         export const Link=({to,params,search,children,...props})=>createElement('a',{...props,href:to.replace('$repositoryId',params?.repositoryId??'')+defaultStringifySearch(search??{})},children);`,
     };
     builder.onResolve({ filter: /.*/ }, ({ path }) => Object.hasOwn(adapters,path) ? {path:path==='./api'?'../api':path,namespace:'sharing'} : undefined);
@@ -231,7 +250,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^(?:react(?:-dom)?(?:\/|$)|@tanstack\/(?:react-query|router-core)$|lucide-react$)/ }, ({path})=>({path:pathToFileURL(require.resolve(path)).href,external:true}));
   }}],
 });
-const { createElement, act, createRoot, QueryClient, QueryClientProvider, useQuery, ApiError, githubImportErrorMessage, SystemRepositoriesAdminPanel, AgentGitHubImportForm, AgentGitHubCredentialCard, AgentRepositorySharingCard, AgentPublicRepositoryPage, AgentRepositoryForkNotice, AGENT_REPOSITORY_FORK_NOTICE_QUERY_KEY, AgentPublicRepositoriesPage, RepositoryMarkdown, repositoryResource, repositoryReadme, repositoryPreview, repositoryFileHref, parseRepositorySearch, parseRepositoryDirectorySearch, REPOSITORY_PREVIEW_BYTES, publicAgentRepositoryTransferSource, publicRepositoryClonePrompt, getPublicAgentRepository, syncPublicAgentRepository, refreshPublicAgentRepository, loadAgentWorkspaceFiles, zh } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+const { createElement, act, createRoot, QueryClient, QueryClientProvider, useQuery, ApiError, githubImportErrorMessage, SystemRepositoriesAdminPanel, AgentGitHubImportForm, AgentGitHubCredentialCard, AgentRepositorySharingCard, AgentPublicRepositoryPage, AgentRepositoryForkNotice, AGENT_REPOSITORY_FORK_NOTICE_QUERY_KEY, AgentPublicRepositoriesPage, HomePage, PricingPage, RepositoryMarkdown, repositoryResource, repositoryReadme, repositoryPreview, repositoryFileHref, parseRepositorySearch, parseRepositoryDirectorySearch, REPOSITORY_PREVIEW_BYTES, publicAgentRepositoryTransferSource, publicRepositoryClonePrompt, getPublicAgentRepository, syncPublicAgentRepository, refreshPublicAgentRepository, loadAgentWorkspaceFiles, zh, en, fr, ja } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 h.labels = zh;
 const labels = zh.agentWorkspace;
 assert.equal(githubImportErrorMessage(new ApiError(503, "GitHub unavailable", "github_temporarily_unavailable"), labels), labels.githubTemporarilyUnavailable, "transient GitHub failures use the dedicated retry message");
@@ -319,7 +338,42 @@ try {
   await click(labels.revokeSharing);
   delete h.detailWorkspace;
 
+  // Worker 首屏标记由真实详情组件接管，离开详情时必须清理。
+  const ssrRobots = document.createElement("meta");
+  ssrRobots.name = "robots";
+  ssrRobots.content = "noindex";
+  ssrRobots.setAttribute("data-repository-robots", "");
+  document.head.appendChild(ssrRobots);
   h.user={id:2,membershipTier:'free'};
+  await mount(AgentPublicRepositoryPage);
+  assert.equal(document.querySelectorAll('meta[name="robots"]').length, 1);
+  assert.equal(document.querySelector('meta[data-repository-robots]'), ssrRobots, "reuse the SSR marker");
+  await mount(AgentPublicRepositoriesPage);
+  assert.equal(document.querySelector('meta[data-repository-robots]'), null, "directory navigation removes repository noindex");
+  // 从站内进入详情时也添加标记，清理仅作用于本页拥有的节点。
+  const otherRobots = document.createElement("meta");
+  otherRobots.name = "robots";
+  otherRobots.content = "noindex, nofollow";
+  document.head.appendChild(otherRobots);
+  await mount(AgentPublicRepositoryPage);
+  assert.equal(document.querySelector('meta[data-repository-robots]')?.content, "noindex");
+  await mount(AgentPublicRepositoriesPage);
+  assert.equal(document.querySelector('meta[data-repository-robots]'), null);
+  assert.equal(document.querySelector('meta[name="robots"]'), otherRobots, "preserve other page policies");
+  otherRobots.remove();
+  // 同一个 React 根节点往返真实页面组件，覆盖匿名访客与详情组件重新挂载。
+  for (const destination of [AgentPublicRepositoriesPage, HomePage, PricingPage]) {
+    await mount(AgentPublicRepositoryPage);
+    await act(async () => h.setUser(null)); await settle();
+    assert.equal(document.querySelectorAll('meta[name="robots"]').length, 1);
+    assert.equal(document.querySelector('meta[data-repository-robots]')?.content, 'noindex');
+    await act(async () => h.setRepository('8')); await settle();
+    assert.equal(document.querySelectorAll('meta[name="robots"]').length, 1);
+    await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(destination))));
+    await settle();
+    assert.equal(document.querySelectorAll('meta[name="robots"]').length, 0, `${destination.name} has no repository noindex`);
+    await act(async () => h.setUser({ id: 2, membershipTier: 'free' }));
+  }
   await mount(AgentPublicRepositoryPage);
   assert.equal(document.querySelector('.repository-markdown h1')?.textContent,'Shared skill','SKILL.md is a rendered fallback when README is absent');
   await click(labels.readmeSource);
@@ -1004,6 +1058,54 @@ try {
   assert.equal(collectedLink.linkOnly, true, 'admin collection saves a link, never a mirror');
   assert.ok(collectedLink.requestId);
   assert.equal(document.querySelector('#system-github-link').value, '');
+  // The introductory content stays available in every locale when the API fails.
+  h.failDirectoryPage = 'first';
+  for (const [locale, messages] of Object.entries({ en, zh, fr, ja })) {
+    h.labels = messages;
+    await mount(AgentPublicRepositoriesPage);
+    for (const key of ['hubProductIntro', 'hubIntro', 'hubMemberAccess', 'hubInstallAccess', 'hubFreeFeatures', 'hubSnapshotHelp', 'hubUpdatesHelp', 'hubLoadingHelp']) {
+      assert.ok(document.body.textContent.includes(messages.agentWorkspace[key]), `${locale} SPA contains ${key} during listing failure`);
+    }
+    assert.ok(document.querySelector('[role="alert"]'));
+    assert.equal(document.querySelectorAll('#hub-category-uses + dl > div').length, 8);
+  }
+  h.labels = zh;
+  delete h.failDirectoryPage;
+  const directoryRobots = document.createElement('meta');
+  directoryRobots.name = 'robots';
+  directoryRobots.content = 'noindex,follow';
+  directoryRobots.setAttribute('data-repository-directory-robots', '');
+  document.head.appendChild(directoryRobots);
+  h.directoryRawSearch = '?lang=fr&page=2';
+  await mount(AgentPublicRepositoriesPage);
+  assert.equal(document.querySelector('meta[data-repository-directory-robots]'), directoryRobots, 'reuse the directory SSR marker');
+  for (const raw of ['?q=', '?q=null', '?source=unknown', '?category=unknown', '?koiInstallable=false', '?page=2', '?cursor=next', '?lang=ja&q=123']) {
+    await act(async () => { h.directoryRawSearch = raw; notifyRoute(); });
+    assert.equal(document.querySelector('meta[data-repository-directory-robots]')?.content, 'noindex,follow', raw);
+    assert.equal(document.querySelectorAll('meta[name="robots"]').length, 1);
+  }
+  for (const raw of ['', '?lang=zh', '?lang=en', '?lang=fr', '?lang=ja', '?lang=de&utm_source=test']) {
+    await act(async () => { h.directoryRawSearch = raw; notifyRoute(); });
+    assert.equal(document.querySelector('meta[data-repository-directory-robots]'), null, raw);
+  }
+  h.directoryRawSearch = '?cursor=next';
+  await mount(AgentPublicRepositoriesPage);
+  await mount(AgentPublicRepositoryPage);
+  assert.equal(document.querySelector('meta[data-repository-directory-robots]'), null);
+  assert.equal(document.querySelector('meta[data-repository-robots]')?.content, 'noindex');
+  delete h.directoryRawSearch;
+  await mount(AgentPublicRepositoriesPage);
+  assert.equal(document.querySelectorAll('meta[name="robots"]').length, 0);
+  h.directoryRawSearch = '?lang=fr&q=writing';
+  h.directorySearch = { q: 'writing', lang: 'fr' };
+  await mount(AgentPublicRepositoriesPage);
+  await click(labels.hubClearFilters);
+  assert.deepEqual(h.directorySearch, { lang: 'fr' }, 'clearing filters preserves an explicit supported language');
+  assert.equal(document.querySelector('meta[data-repository-directory-robots]'), null);
+  await input('input[type="search"]', 'design'); await submit();
+  assert.equal(h.directorySearch.lang, 'fr', 'changing filters preserves an explicit supported language');
+  h.directorySearch = {};
+
   h.user=null;h.directoryPageSize=2;
   h.directory=[
     {workspaceId:101,name:'Design one',systemManaged:true,category:'design',koiInstallable:true},
@@ -1078,6 +1180,7 @@ try {
   h.extraFiles={...h.extraFiles,'/api/agent/repositories/7/files/31?revision=3':guideFile};
   h.search={...detailSearch,file:guideFile.path};h.hash='';
   await act(async()=>root.render(createElement(QueryClientProvider,{client},createElement(AgentPublicRepositoryPage))));await settle();
+  assert.equal(document.querySelector('meta[data-repository-robots]')?.content, 'noindex');
   await click(labels.readmeBack);
   assert.deepEqual(parseRepositoryDirectorySearch(navigations.at(-1).search),savedFilters,'README navigation preserves the directory context');
   const backHref=[...document.querySelectorAll('a')].find(a=>a.textContent===`← ${labels.publicRepositories}`).getAttribute('href');
@@ -1086,11 +1189,14 @@ try {
   publicRepository.files=originalFiles;
   await act(async()=>root.render(createElement(QueryClientProvider,{client},createElement(AgentPublicRepositoriesPage))));await settle();
   assert.deepEqual(cards(),selectedCards,'returning to the directory retains filters and loaded pages');
+  assert.equal(document.querySelector('meta[data-repository-robots]'), null, 'client navigation removes detail noindex');
+  assert.equal(document.querySelector('meta[data-repository-directory-robots]')?.content, 'noindex,follow', 'return to filtered directory has its own policy');
   assert.equal(document.querySelector('input[type="search"]').value,'Portable');
   assert.equal(document.querySelector('.hub-source-button[aria-pressed="true"]').textContent,`${labels.hubSystemBadge}3`);
   assert.equal(document.querySelector('.hub-category-button[aria-pressed="true"]').textContent,`${labels.hubCategory_design}3`);
   await click(labels.hubClearFilters);
   assert.deepEqual(h.directorySearch,{},'clear removes all URL filters');
+  assert.equal(document.querySelector('meta[data-repository-directory-robots]'), null, 'clearing filters restores indexability');
   // Browser Back/Forward can change the URL without remounting the directory.
   await act(async()=>h.navigate({to:'/repositories',search:backSearch}));await settle();
   assert.deepEqual(cards(),selectedCards);
@@ -1448,7 +1554,7 @@ try {
   assert.ok(document.body.textContent.includes(labels.githubUpstreamPrivateNotice));
   assert.ok(!document.body.textContent.includes('已保存的公开版本'), 'the private notice must not claim this workspace is published');
 
-  console.log('Repository sharing/category retention, system ownership, Hub filters/navigation/pagination, real-router URL validation, refetch/page retries, confirmed revisions, Star, Clone, attribution, and late route/account sync races passed');
+  console.log('Repository sharing/category retention, system ownership, Hub filters/navigation/pagination, real-router URL validation, refetch/page retries, confirmed revisions, Star, Clone, attribution, late route/account sync races, and repository robots lifecycle passed');
 } finally {
   await act(async()=>root.unmount());client?.clear();stop();delete globalThis.__sharingTest;
 }

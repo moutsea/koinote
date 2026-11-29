@@ -136,6 +136,7 @@ func (a *App) configSyncCreate(w http.ResponseWriter, r *http.Request) {
 		configSyncServerError(w, err)
 		return
 	}
+	a.recordActivationMilestoneAsync(user.ID, milestoneConfigFirstAgentSync)
 	base := strings.TrimRight(a.cfg.AppURL, "/")
 	httpx.JSON(w, 201, map[string]any{"token": token, "expiresAt": expires, "snapshotId": id, "revision": revision, "mcpUrl": base + "/api/config-sync/mcp", "downloadUrl": base + "/api/config-sync/envelope"})
 }

@@ -161,6 +161,7 @@ func (a *App) newMCPServer(principal mcpPrincipal) *mcp.Server {
 		Name: name, Title: title, Version: mcpServerVersion,
 		WebsiteURL: strings.TrimRight(a.cfg.AppURL, "/"),
 	}, &mcp.ServerOptions{SchemaCache: &a.mcpSchemaCache})
+	server.AddReceivingMiddleware(a.mcpClientTracking(principal))
 	if principal.isAgentWorkspace() {
 		a.addAgentWorkspaceMCPTools(server, principal)
 		return server
@@ -1151,7 +1152,7 @@ func (a *App) auditMCPCallWithWorkspace(principal mcpPrincipal, toolName, docID,
 		log.Printf("mcp audit %s: %v", toolName, err)
 	}
 	if result == "success" {
-		a.recordProductMilestoneAsync(principal.User.ID, milestoneMCPConnected)
+		a.recordMCPSuccessAsync(principal.User.ID, principal.TokenID, toolName)
 	}
 }
 
