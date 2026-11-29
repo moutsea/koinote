@@ -260,7 +260,7 @@ func (a *App) authRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	a.recordProductMilestone(r.Context(), user.ID, milestoneRegistered)
 	if registration.ShareSignup != nil {
-		a.recordProductMilestone(r.Context(), user.ID, milestoneShareSignup, *registration.ShareSignup)
+		a.recordProductMilestone(r.Context(), user.ID, milestoneShareSignup, productMilestoneDetails{ShareSource: *registration.ShareSignup})
 	}
 	a.noteUserActivity(user.ID)
 	a.noteUserClient(user.ID, userClientWeb)
