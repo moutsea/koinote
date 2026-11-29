@@ -4,6 +4,11 @@ export type RepositorySource = "" | "system" | "community";
 export type RepositoryFacet = { category: RepositoryCategory; systemManaged: boolean; count: number; koiInstallableCount?: number };
 export type RepositoryDirectorySearch = { q?: string; source?: Exclude<RepositorySource, "">; category?: RepositoryCategory; koiInstallable?: true };
 
+// Inspect the URL before filter validation so empty or invalid variants are also excluded.
+export function repositoryDirectoryNoindex(search: URLSearchParams): boolean {
+  return ["q", "source", "category", "koiInstallable", "page", "cursor"].some((key) => search.has(key));
+}
+
 export function parseRepositoryDirectorySearch(search: Record<string, unknown>): RepositoryDirectorySearch {
   // The router merges validation results with raw URL values. Explicitly clear
   // invalid fields so numbers, arrays and objects cannot survive that merge.

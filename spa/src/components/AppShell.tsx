@@ -38,7 +38,7 @@ import {
 import { AGENT_CREDITS_QUERY_KEY, getAgentCredits } from "../api";
 import { useSession, useLogout } from "../auth";
 import { applyTheme, readStoredTheme, type Theme } from "../theme";
-import { defaultSiteTitle, notFoundTitle, pageOwnsMeta, publicPageForPath, publicPageMeta } from "../seoMeta";
+import { defaultSiteTitle, HTML_LANG, notFoundTitle, pageOwnsMeta, publicPageForPath, publicPageMeta } from "../seoMeta";
 import { fitHeaderNav, sameNavSet, type HeaderNavKey } from "../headerNavCore";
 import {
   useI18n,
@@ -328,6 +328,24 @@ export function AppShell() {
       const lang = owned ? null : new URLSearchParams(searchStr).get("lang");
       const valid = lang && (LOCALES as readonly string[]).includes(lang) ? lang : null;
       canonical.href = `${window.location.origin}${pathname}${valid ? `?lang=${valid}` : ""}`;
+    }
+    // Keep social metadata aligned when entering the Hub and when leaving it for another public page.
+    if (!notFound && page) {
+      const meta = publicPageMeta(page, t, locale);
+      for (const [attribute, key, content] of [
+        ["property", "og:title", meta.title],
+        ["property", "og:description", meta.description],
+        ["property", "og:url", canonical?.href ?? ""],
+        ["property", "og:type", "website"],
+        ["property", "og:locale", HTML_LANG[locale].replace("-", "_")],
+        ["name", "twitter:title", meta.title],
+        ["name", "twitter:description", meta.description],
+      ]) {
+        const tag = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`) ?? document.createElement("meta");
+        tag.setAttribute(attribute, key);
+        tag.content = content;
+        document.head.appendChild(tag);
+      }
     }
   }, [pathname, searchStr, notFound, t, locale]);
 
