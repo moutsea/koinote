@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
@@ -39,6 +39,7 @@ import { PaperCard } from "../components/Ink";
 import { AnnouncementAdminPanel } from "../components/AnnouncementAdminPanel";
 import { SystemRepositoriesAdminPanel } from "../components/SystemRepositoriesAdminPanel";
 import { AdminLLMSettingsPanel } from "../components/AdminLLMSettingsPanel";
+import { AdminActivationPanel } from "../components/AdminActivationPanel";
 import { FeedbackAdminPanel } from "../components/FeedbackAdminPanel";
 import { PageContainer } from "../components/PageContainer";
 import { useI18n, interpolate, type Locale } from "../i18n";
@@ -64,6 +65,7 @@ type AdminTab =
 
 export function AdminPage() {
   const session = useSession();
+  const queryClient = useQueryClient();
   const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const user = session.data?.user;
@@ -157,7 +159,12 @@ export function AdminPage() {
           <button
             type="button"
             disabled={refreshQuery.isFetching}
-            onClick={() => void refreshQuery.refetch()}
+            onClick={() => {
+              void refreshQuery.refetch();
+              if (activeTab === "growth") {
+                void queryClient.invalidateQueries({ queryKey: ["admin-activation"] });
+              }
+            }}
             className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition hover:bg-[var(--ink-wash-strong)] disabled:opacity-50"
             style={{
               borderColor: "var(--ink-line)",
@@ -462,6 +469,7 @@ function AdminContent({
 
       {activeTab === "growth" && (
         <>
+          <AdminActivationPanel />
           <section>
             <SectionTitle
               icon={<MousePointerClick className="h-5 w-5" />}
