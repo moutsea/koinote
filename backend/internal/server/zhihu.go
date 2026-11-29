@@ -259,6 +259,7 @@ func (a *App) zhihuPublish(w http.ResponseWriter, r *http.Request) {
 		writeZhihuError(w, err)
 		return
 	}
+	a.recordProductMilestone(r.Context(), user.ID, milestoneFirstPublishZhihu)
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"published":    true,
 		"contentToken": result.Data.ContentToken,

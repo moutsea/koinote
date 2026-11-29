@@ -491,6 +491,7 @@ func (a *App) xPublish(w http.ResponseWriter, r *http.Request) {
 				}
 				articleCreditsCommitted = true
 			}
+			a.recordProductMilestone(r.Context(), user.ID, milestoneFirstSyncXDraft, productMilestoneDetails{Detail: "oauth2_article"})
 			writeXError(w, errXArticleDraftOnly)
 			return
 		}
@@ -515,6 +516,14 @@ func (a *App) xPublish(w http.ResponseWriter, r *http.Request) {
 		}
 		articleCreditsCommitted = true
 	}
+	detail := input.Mode + "_thread"
+	if articleRequest {
+		detail = "oauth2_article"
+		if result.DraftID != "" {
+			a.recordProductMilestone(r.Context(), user.ID, milestoneFirstSyncXDraft, productMilestoneDetails{Detail: detail})
+		}
+	}
+	a.recordProductMilestone(r.Context(), user.ID, milestoneFirstPublishX, productMilestoneDetails{Detail: detail})
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"published": true,
 		"url":       result.URL,

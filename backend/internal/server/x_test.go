@@ -771,6 +771,8 @@ func TestXArticlePublishingChargesAndReleasesFixedCredits(t *testing.T) {
 	pool := newGCTestPool(t)
 	tests := []struct {
 		name          string
+		failCommit    bool
+		failMilestone bool
 		failDraft     bool
 		failPublish   bool
 		credits       int64
@@ -779,6 +781,10 @@ func TestXArticlePublishingChargesAndReleasesFixedCredits(t *testing.T) {
 		wantBalance   int64
 		wantDraftCall bool
 	}{
+		{name: "published commit failure", failCommit: true, credits: 20, wantStatus: http.StatusInternalServerError, wantCode: "server_error", wantBalance: 20, wantDraftCall: true},
+		{name: "draft-only commit failure", failCommit: true, failPublish: true, credits: 20, wantStatus: http.StatusInternalServerError, wantCode: "server_error", wantBalance: 20, wantDraftCall: true},
+		{name: "milestone failure preserves published charge", failMilestone: true, credits: 20, wantStatus: http.StatusOK, wantDraftCall: true},
+		{name: "milestone failure preserves draft-only charge", failMilestone: true, failPublish: true, credits: 20, wantStatus: http.StatusBadGateway, wantCode: "x_article_draft_only", wantDraftCall: true},
 		{name: "successful publish charges 20", credits: 20, wantStatus: http.StatusOK, wantBalance: 0, wantDraftCall: true},
 		{name: "draft failure releases 20", credits: 20, failDraft: true, wantStatus: http.StatusBadGateway, wantCode: "x_provider_unavailable", wantBalance: 20, wantDraftCall: true},
 		{name: "created draft charges 20 when publish fails", credits: 20, failPublish: true, wantStatus: http.StatusBadGateway, wantCode: "x_article_draft_only", wantBalance: 0, wantDraftCall: true},
@@ -826,6 +832,9 @@ func TestXArticlePublishingChargesAndReleasesFixedCredits(t *testing.T) {
 			if err != nil {
 				t.Fatalf("create document: %v", err)
 			}
+			if test.failCommit || test.failMilestone {
+				rejectActionWrites(t, app, user.ID, test.failCommit)
+			}
 			request := httptest.NewRequest(
 				http.MethodPost,
 				"/api/documents/"+doc.DocID+"/x/publish",
@@ -853,6 +862,14 @@ func TestXArticlePublishingChargesAndReleasesFixedCredits(t *testing.T) {
 					t.Fatalf("publish code=%q want=%q", payload.Code, test.wantCode)
 				}
 			}
+			wantActions := map[productMilestone]string{}
+			if !test.failMilestone && (test.wantStatus == http.StatusOK || test.wantCode == "x_article_draft_only") {
+				wantActions[milestoneFirstSyncXDraft] = "oauth2_article"
+				if test.wantStatus == http.StatusOK {
+					wantActions[milestoneFirstPublishX] = "oauth2_article"
+				}
+			}
+			assertActionMilestones(t, app, user.ID, wantActions)
 			balance, err := app.loadCreditBalance(context.Background(), user.ID)
 			if err != nil {
 				t.Fatalf("load credit balance: %v", err)
