@@ -68,6 +68,8 @@ type agentOperation struct {
 	Reason    string                `json:"reason"`
 	Result    *agentOperationResult `json:"result"`
 	CreatedAt time.Time             `json:"createdAt"`
+	// Captured during apply for post-commit activation tracking.
+	moveReordered bool
 }
 
 const agentOperationColumns = `id::text,task_id::text,input_hash,input,before_state,status,approval,reason,result,created_at`
@@ -603,7 +605,20 @@ func (a *App) applyAgentOperationTx(ctx context.Context, tx pgx.Tx, user model.U
 		}
 		result = agentOperationResult{DocID: doc.DocID, Revision: doc.Revision, FolderID: in.FolderID, Path: agentDocumentPath(doc.DocID)}
 	case "move":
-		if err := tx.QueryRow(ctx, `UPDATE documents SET folder_id=$3,sort_order=COALESCE((SELECT MAX(sort_order)+1 FROM documents WHERE user_id=$2 AND folder_id IS NOT DISTINCT FROM $3::integer AND trashed_at IS NULL),0),revision=revision+1,updated_at=now() WHERE doc_id=$1 AND user_id=$2 AND revision=$4 AND trashed_at IS NULL RETURNING revision,sort_order`, result.DocID, user.ID, folder, expectedRevision).Scan(&result.Revision, &result.SortOrder); err != nil {
+		// Use the reverse documentsList order to capture the last document before
+		// the write. A larger numeric order can leave the relative position unchanged.
+		if err := tx.QueryRow(ctx, `
+			WITH destination AS (
+				SELECT doc_id,sort_order FROM documents
+				WHERE user_id=$2 AND folder_id IS NOT DISTINCT FROM $3::integer AND trashed_at IS NULL
+				ORDER BY sort_order DESC,updated_at ASC,id ASC LIMIT 1
+			)
+			UPDATE documents SET folder_id=$3,
+				sort_order=COALESCE((SELECT sort_order+1 FROM destination),0),
+				revision=revision+1,updated_at=now()
+			WHERE doc_id=$1 AND user_id=$2 AND revision=$4 AND trashed_at IS NULL
+			RETURNING revision,sort_order,COALESCE((SELECT doc_id<>$1 FROM destination),false)
+		`, result.DocID, user.ID, folder, expectedRevision).Scan(&result.Revision, &result.SortOrder, &o.moveReordered); err != nil {
 			return nil, err
 		}
 		result.FolderID = in.FolderID
@@ -737,6 +752,9 @@ func (a *App) agentOperationAction(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		agentError(w, err)
 		return
+	}
+	if action == "approve" && assistantOperationChanged(o) {
+		a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstChangeApplied)
 	}
 	// The decision unblocks the task's next poll; claim it without the 2s tick.
 	a.notifyWritingAgent()

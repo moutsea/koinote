@@ -331,6 +331,7 @@ func (a *App) applyOrganizationAttempt(ctx context.Context, userID int, id strin
 			return 0
 		})
 	}
+	changed := false
 	for _, i := range indices {
 		item := data.Items[i]
 		choice, chosen := selected[item.DocID]
@@ -404,6 +405,7 @@ func (a *App) applyOrganizationAttempt(ctx context.Context, userID int, id strin
       sort_order=CASE WHEN d.folder_id IS NOT DISTINCT FROM (SELECT id FROM destination) THEN d.sort_order ELSE
         COALESCE((SELECT max(sort_order)+1 FROM documents WHERE user_id=$1 AND folder_id IS NOT DISTINCT FROM (SELECT id FROM destination) AND trashed_at IS NULL),0) END,
       tags=$4,organized_at=now(),updated_at=CASE WHEN d.folder_id IS DISTINCT FROM (SELECT id FROM destination) OR d.tags IS DISTINCT FROM $4 THEN now() ELSE d.updated_at END WHERE d.user_id=$1 AND d.doc_id=$2 RETURNING organization_version`, userID, item.DocID, folderID, choice.Tags).Scan(&version)
+			changed = changed || currentDocuments[item.DocID].folderID != folderID || !slices.Equal(item.Tags, choice.Tags)
 			data.Items[i].AppliedVersion = &version
 			data.Items[i].Suggested = &choice
 		}
@@ -416,6 +418,13 @@ func (a *App) applyOrganizationAttempt(ctx context.Context, userID int, id strin
 			return err
 		}
 		data.AppliedOrders = orders
+		for _, before := range data.OriginalOrders {
+			for _, after := range data.ResultOrders {
+				if before.FolderID == after.FolderID && !slices.Equal(before.DocIDs, after.DocIDs) {
+					changed = true
+				}
+			}
+		}
 	}
 	if undo {
 		if err := undoOrganizationOrders(ctx, tx, userID, data, undoPositions); err != nil {
@@ -454,5 +463,11 @@ func (a *App) applyOrganizationAttempt(ctx context.Context, userID int, id strin
 	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if !undo && (changed || len(data.CreatedFolders) > 0 || len(data.RemovedFolders) > 0) {
+		a.recordActivationMilestoneAsync(userID, milestoneAssistantFirstChangeApplied)
+	}
+	return nil
 }

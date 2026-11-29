@@ -403,6 +403,7 @@ func (a *App) writingTaskCreate(w http.ResponseWriter, r *http.Request) {
 		writingError(w, err)
 		return
 	}
+	a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstTask)
 	a.notifyWritingAgent()
 	t, err := a.loadWritingTask(r.Context(), taskID, user.ID)
 	if err != nil {
@@ -579,6 +580,9 @@ func (a *App) writingTaskApply(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writingError(w, err)
 		return
+	}
+	if result.Document.Revision > currentRevision {
+		a.recordActivationMilestoneAsync(user.ID, milestoneAssistantFirstChangeApplied)
 	}
 	a.finishDocumentUpdate(r.Context(), user, result)
 	httpx.JSON(w, 200, map[string]any{"document": result.Document})
