@@ -50,7 +50,7 @@ func TestHubActivationTrackingMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		if filepath.Base(file) >= "0128_" {
+		if filepath.Base(file) >= "0129_" {
 			continue
 		}
 		content, err := os.ReadFile(file)
@@ -76,7 +76,12 @@ func TestHubActivationTrackingMigration(t *testing.T) {
 		SELECT gen_random_uuid(),id,user_id,0,'agent',now()-interval '10 days' FROM agent_workspaces`); err != nil {
 		t.Fatal(err)
 	}
-	const name = "0128_hub_activation_tracking.sql"
+	var configBefore time.Time
+	var configUnset bool
+	if err := pool.QueryRow(ctx, `SELECT config_tracking_started_at, config_tracking_started_at IS NULL FROM product_analytics_meta`).Scan(&configBefore, &configUnset); err != nil || configUnset || !configBefore.Before(before) {
+		t.Fatalf("baseline should already start config tracking: unset=%v started=%v err=%v", configUnset, configBefore, err)
+	}
+	const name = "0129_hub_activation_tracking.sql"
 	content, err := os.ReadFile(filepath.Join("../../migrations", name))
 	if err != nil {
 		t.Fatal(err)
@@ -89,13 +94,13 @@ func TestHubActivationTrackingMigration(t *testing.T) {
 		if err := Apply(ctx, pool, baseline); err != nil {
 			t.Fatal(err)
 		}
-		var started, now time.Time
+		var started, configStarted, now time.Time
 		var otherMeta string
-		if err := pool.QueryRow(ctx, `SELECT hub_tracking_started_at,clock_timestamp(),(to_jsonb(m)-'hub_tracking_started_at')::text FROM product_analytics_meta m`).Scan(&started, &now, &otherMeta); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT hub_tracking_started_at,config_tracking_started_at,clock_timestamp(),(to_jsonb(m)-'hub_tracking_started_at')::text FROM product_analytics_meta m`).Scan(&started, &configStarted, &now, &otherMeta); err != nil {
 			t.Fatal(err)
 		}
-		if started.Before(before) || started.After(now) || otherMeta != oldMeta {
-			t.Fatalf("migration changed another marker or set a wrong start: %v %s", started, otherMeta)
+		if started.Before(before) || started.After(now) || otherMeta != oldMeta || !configStarted.Equal(configBefore) {
+			t.Fatalf("migration changed another marker or set a wrong start: hub=%v config=%v %s", started, configStarted, otherMeta)
 		}
 		if attempt == 0 {
 			first = started

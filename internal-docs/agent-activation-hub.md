@@ -6,7 +6,7 @@
 
 开发 base 为 `f84b512ccd373f08aa9968a7ca10222239c7ad2a`，分支为 `feature/koinote-hub-clone-fo-wfe`。前驱 A 的独立 atomic PASS 对应 `953e128894fe479151d9b371d59eac10afb496ee`，PR #9 于 2026-11-29 10:42:10 合入 main。当前基线的 writer、0127 契约和需求文件与该评审版本一致。此前阻塞已解除。
 
-开工查询 main 和开放 PR 文件列表。#10 使用 `0127_first_action_milestones.sql`，#8 修改现有 sharing 静态脚本。本卡使用完整文件名 `0128_hub_activation_tracking.sql`，复用 A 的 writer，新增本卡专用测试。提交前再次查询 main 仍为上述 SHA，开放 PR 仍为 #8/#10，与本卡六个文件无交集，迁移完整文件名无冲突。
+开工查询 main 和开放 PR 文件列表。#10 使用 `0127_first_action_milestones.sql`，#8 修改现有 sharing 静态脚本。本卡最初在旧 base 上使用完整文件名 `0128_hub_activation_tracking.sql`，复用 A 的 writer，新增本卡专用测试。该文件名后来与 #12 冲突：当前 main `6f9da63e365db94502c169031a880b6e9d43e6fe` 已有 `0128_config_activation_tracking.sql`，两个文件编号相同、列不同。合入当前 main 后，Hub 迁移 SQL 保持不变，仅更名为 `0129_hub_activation_tracking.sql`。开放 PR 中 #10 仍带 `0127_first_action_milestones.sql`（未改），#14 无迁移，各远程分支均无 0129。迁移测试基线改为包含 0128_config，再应用 0129，并核对 `config_tracking_started_at` 不被 Hub 迁移改写。
 
 ## 根因、实际改动与受影响链路
 
