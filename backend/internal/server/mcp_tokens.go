@@ -245,6 +245,9 @@ func (a *App) mcpTokenCreate(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
 		return
 	}
+	if body.Scope == "read" || body.Scope == "write" || body.Scope == "agent_read" || body.Scope == "agent_write" {
+		a.recordActivationMilestoneAsync(user.ID, milestoneMCPTokenCreated)
+	}
 	httpx.JSON(w, http.StatusCreated, map[string]any{"token": view, "secret": plainToken})
 }
 
