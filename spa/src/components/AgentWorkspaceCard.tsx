@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check, Edit3, LoaderCircle, ShieldCheck, Trash2 } from "lucide-react";
@@ -48,7 +49,7 @@ export function AgentWorkspaceCard({ user, repositoryLinkSource = "settings" }: 
   });
 
   if (localMode) return <WorkspaceShell user={user} title={t.agentWorkspace.title} description={t.agentWorkspace.description}><p className="mt-4 text-sm" style={{ color: "var(--ink-mid)" }}>{t.agentWorkspace.localMode}</p></WorkspaceShell>;
-  if (!member) return <WorkspaceShell user={user} title={t.agentWorkspace.title} description={t.agentWorkspace.membersOnly}><Link to="/pricing" className="mt-5 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}</Link></WorkspaceShell>;
+  if (!member) return <WorkspaceShell user={user} title={t.agentWorkspace.title} description={t.agentWorkspace.membersOnly}><Link to="/pricing" onClick={() => recordFeatureGateHit("repo", user.membershipTier === "free" && !user.isLocalMode)} className="mt-5 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}</Link></WorkspaceShell>;
   if (!enabled) return <WorkspaceShell user={user} title={t.agentWorkspace.title} description={t.agentWorkspace.description}><section className="mt-5 rounded-xl border p-4" style={{ borderColor: "var(--ink-line)" }}><p className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--ink-faint)" }}>{t.agentWorkspace.enableStep}</p><p className="mt-2 text-sm leading-6" style={{ color: "var(--ink-mid)" }}>{t.agentWorkspace.description}</p><button type="button" disabled={enable.isPending} onClick={() => enable.mutate()} className="mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{enable.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{t.agentWorkspace.enable}</button>{enable.isError && <p className="mt-2 text-sm" style={{ color: "var(--cinnabar)" }}>{t.agentWorkspace.enableFailed}</p>}</section></WorkspaceShell>;
 
   const onboarding = workspaces?.length === 0;

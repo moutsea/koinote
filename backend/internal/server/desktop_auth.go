@@ -581,7 +581,7 @@ func desktopRequestAllowed(r *http.Request) bool {
 		return method == http.MethodGet
 	case "/api/agent/credits/checkout", "/api/agent/credits/checkout/confirm":
 		return method == http.MethodPost
-	case "/api/analytics/events":
+	case "/api/analytics/events", "/api/analytics/feature-gates":
 		return method == http.MethodPost
 	case "/api/settings/document-history":
 		return method == http.MethodGet || method == http.MethodPut

@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import {
   Link,
   useNavigate,
@@ -267,7 +268,7 @@ function SettingsSectionContent({
 
   if (section === "ai") {
     if (user.membershipTier !== "lifetime") {
-      return <AIUpgradeCard />;
+      return <AIUpgradeCard user={user} />;
     }
     return (
       <div className="space-y-4">
@@ -498,7 +499,7 @@ function DesktopSecurityCard() {
   );
 }
 
-function AIUpgradeCard() {
+function AIUpgradeCard({ user }: { user: User }) {
   const { t } = useI18n();
   return (
     <PaperCard className="overflow-hidden">
@@ -517,7 +518,7 @@ function AIUpgradeCard() {
           {t.settingsPage.aiLockedDescription}
         </p>
         <Link
-          to="/pricing"
+          to="/pricing" onClick={() => recordFeatureGateHit("assistant", user.membershipTier === "free" && !user.isLocalMode)}
           className="mt-5 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
           style={{ background: "var(--cinnabar)" }}
         >

@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { AgentRepositorySharingCard } from "../components/AgentRepositorySharingCard";
 import { AgentRepositoryForkNotice } from "../components/AgentRepositoryForkNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -176,7 +177,7 @@ export function AgentWorkspaceRepositoryPage() {
   if (session.isLoading) return <PageLoading>{t.dashboard.loading}</PageLoading>;
   if (!user) return <PageMessage><p>{t.dashboard.loginRequired}</p><Link to="/login" className="mt-4 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--cinnabar)", color: "white" }}>{t.dashboard.goLogin}</Link></PageMessage>;
   if (user.isLocalMode) return <PageMessage>{t.agentWorkspace.localMode}</PageMessage>;
-  if (user.membershipTier !== "lifetime") return <PageMessage><p>{t.agentWorkspace.membersOnly}</p><Link to="/pricing" className="mt-4 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}</Link></PageMessage>;
+  if (user.membershipTier !== "lifetime") return <PageMessage><p>{t.agentWorkspace.membersOnly}</p><Link to="/pricing" onClick={() => recordFeatureGateHit("repo", user.membershipTier === "free" && !user.isLocalMode)} className="mt-4 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}</Link></PageMessage>;
   if (!canAccess || detail.isError || detail.data?.workspace === null) return <PageMessage>{t.agentWorkspace.repositoryLoadFailed}</PageMessage>;
   if (detail.isLoading || !detail.data?.workspace) return <PageLoading>{t.agentWorkspace.loading}</PageLoading>;
 
