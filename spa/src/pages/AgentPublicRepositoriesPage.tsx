@@ -1,13 +1,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { ArrowDownToLine, ArrowRight, BookOpen, Bot, Clapperboard, Code2, Compass, FileText, FolderGit2, Github, LayoutGrid, LibraryBig, PenLine, PencilRuler, Search, Shapes, Sparkles, Star, TrendingUp, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSession } from "../auth";
 import { listPublicAgentRepositories, PUBLIC_REPOSITORIES_QUERY_KEY, type PublicRepositorySummary } from "../agentRepositorySharing";
-import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryCategory, repositoryFacetCount, type RepositoryCategory, type RepositoryDirectorySearch } from "../agentRepositoryDirectory";
+import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryCategory, repositoryFacetCount, repositoryDirectoryNoindex, type RepositoryCategory, type RepositoryDirectorySearch } from "../agentRepositoryDirectory";
 import { PageContainer } from "../components/PageContainer";
 import { githubUpstreamLabel, githubUpstreamNotice } from "../components/AgentGitHubAttribution";
-import { useI18n } from "../i18n";
+import { LOCALES, useI18n } from "../i18n";
 
 const CATEGORY_ICONS: Record<RepositoryCategory, LucideIcon> = {
   design: PencilRuler, development: Code2, agents: Bot, writing: PenLine,
@@ -19,12 +19,28 @@ export function AgentPublicRepositoriesPage() {
   const labels = t.agentWorkspace;
   const session = useSession();
   const directorySearch = useSearch({ from: "/repositories" });
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  const lang = new URLSearchParams(searchStr).get("lang");
+  const languageSearch: RepositoryDirectorySearch & { lang?: string } = lang && (LOCALES as readonly string[]).includes(lang) ? { lang } : {};
   const navigate = useNavigate({ from: "/repositories" });
+  useEffect(() => {
+    const existing = document.querySelector<HTMLMetaElement>("meta[data-repository-directory-robots]");
+    if (!repositoryDirectoryNoindex(new URLSearchParams(searchStr))) {
+      existing?.remove();
+      return;
+    }
+    const robots = existing ?? document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex,follow";
+    robots.setAttribute("data-repository-directory-robots", "");
+    document.head.appendChild(robots);
+    return () => robots.remove();
+  }, [searchStr]);
   const { q: search = "", source = "", category = "", koiInstallable } = directorySearch;
   const [input, setInput] = useState(search);
   useEffect(() => { setInput(search); }, [search]);
   function updateFilters(change: RepositoryDirectorySearch) {
-    void navigate({ to: "/repositories", search: (previous) => parseRepositoryDirectorySearch({ ...previous, ...change }), resetScroll: false });
+    void navigate({ to: "/repositories", search: (previous) => ({ ...parseRepositoryDirectorySearch({ ...previous, ...change }), ...languageSearch }), resetScroll: false });
   }
   const repositories = useInfiniteQuery({
     queryKey: [PUBLIC_REPOSITORIES_QUERY_KEY, search, source, category, koiInstallable, session.data?.user?.id],
@@ -39,16 +55,22 @@ export function AgentPublicRepositoriesPage() {
   const total = firstPage?.total ?? items.length;
   const pendingKoi = firstPage?.koiPending ?? 0;
   const hasFilters = Boolean(search || source || category || koiInstallable);
-  function clearFilters() { setInput(""); void navigate({ to: "/repositories", search: {}, resetScroll: false }); }
+  function clearFilters() { setInput(""); void navigate({ to: "/repositories", search: { ...languageSearch }, resetScroll: false }); }
   return <PageContainer className="repository-hub flex-1 py-8 sm:py-12">
     <header className="hub-intro relative overflow-hidden rounded-2xl border p-6 sm:p-8 lg:px-10">
       <div className="relative flex flex-wrap items-end justify-between gap-6">
         <div className="max-w-2xl">
           <p className="mb-4 flex items-center gap-2 text-xs font-medium tracking-wide text-[var(--cinnabar)]"><BookOpen className="h-4 w-4" aria-hidden="true" />{labels.hubEyebrow}</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{labels.publicRepositories}</h1>
+          <p className="mt-3 text-sm leading-7 text-[var(--ink-mid)]">{labels.hubProductIntro}</p>
           <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--ink-mid)]">{labels.hubIntro}</p>
         </div>
         <Link to="/space" search={{ tab: "agent" }} className="inline-flex shrink-0 items-center gap-2 rounded-lg border bg-[var(--ink-paper)] px-4 py-2.5 text-sm transition hover:bg-[var(--ink-wash)]">{labels.hubMyRepositories}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+      </div>
+      <div className="mt-5 space-y-2 border-t pt-4 text-xs leading-6 text-[var(--ink-mid)]">
+        <p>{labels.hubMemberAccess}</p>
+        <p>{labels.hubInstallAccess}</p>
+        <p>{labels.hubFreeFeatures}</p>
       </div>
     </header>
 
@@ -109,6 +131,28 @@ export function AgentPublicRepositoriesPage() {
         </div>}
       </section>
     </div>
+    <section className="mt-10 border-t pt-8" aria-labelledby="hub-category-uses">
+      <h2 id="hub-category-uses" className="text-lg font-semibold">{labels.hubCategoryUses}</h2>
+      <dl className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+        {REPOSITORY_CATEGORIES.map((value) => <div key={value}>
+          <dt className="text-sm font-medium">{categoryLabel(value)}</dt>
+          <dd className="mt-1 text-sm leading-6 text-[var(--ink-mid)]">{labels[`hubCategoryUse_${value}`]}</dd>
+        </div>)}
+      </dl>
+    </section>
+    <section className="mt-8 border-t pt-8" aria-labelledby="hub-usage">
+      <h2 id="hub-usage" className="text-lg font-semibold">{labels.hubUsageTitle}</h2>
+      <div className="mt-4 grid gap-6 lg:grid-cols-3">
+        {(["Snapshot", "Updates", "Loading"] as const).map((topic) => <div key={topic}>
+          <h3 className="text-sm font-medium">{labels[`hub${topic}Title`]}</h3>
+          <p className="mt-2 text-sm leading-7 text-[var(--ink-mid)]">{labels[`hub${topic}Help`]}</p>
+        </div>)}
+      </div>
+      <nav aria-label={t.footer.docsCenter} className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm underline">
+        <Link to="/docs/mcp">{t.footer.mcpGuide}</Link>
+        <Link to="/docs/ai-optimization">{t.footer.aiGuide}</Link>
+      </nav>
+    </section>
   </PageContainer>;
 }
 
