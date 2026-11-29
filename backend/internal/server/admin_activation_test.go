@@ -248,8 +248,12 @@ func TestAdminActivationHTTPWindows(t *testing.T) {
 			if got.Cohort != wantCohort {
 				t.Errorf("cohort = %+v, want %+v", got.Cohort, wantCohort)
 			}
-			if stats.Funnel != funnel || !reflect.DeepEqual(stats.Retention, retention) {
-				t.Error("legacy funnel/retention changed")
+			// pgx uses time.Local while JSON can decode the same instant as UTC.
+			// Compare the timestamp semantically and every retention count exactly.
+			if stats.Funnel != funnel ||
+				!stats.Retention.TrackingStartedAt.Equal(retention.TrackingStartedAt) ||
+				stats.Retention.Day1 != retention.Day1 || stats.Retention.Day7 != retention.Day7 || stats.Retention.Day30 != retention.Day30 {
+				t.Errorf("legacy funnel=%+v want=%+v retention=%+v want=%+v", stats.Funnel, funnel, stats.Retention, retention)
 			}
 			var raw map[string]json.RawMessage
 			if err := json.Unmarshal(body, &raw); err != nil {

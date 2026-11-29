@@ -89,3 +89,11 @@ git diff --check
 ## 回滚与授权
 
 回退本卡新增聚合、访问模块、面板与增长页接线即可恢复旧展示。A 的采集表列和已有事实保留。本卡交付到唯一 OPEN PR 与独立评审，merge、部署和生产操作交由相应流程。
+
+## 首轮 CI 的 UTC 断言修复
+
+首轮 PR CI run 46220425453 的 Web、macOS、Windows、secrets 通过，backend 的全量测试返回失败，server 用时 1072.988s。实际失败集中在本卡固定时钟套件的 7/28/90 三个旧统计一致性断言，其余新增激活聚合断言通过。该轮 CI 失败未计为完成。
+
+在本机设置 `TZ=UTC` 后，使用实际 PostgreSQL 和 HTTP 重现同样的三个失败，证据为 utc-red.log。详细输出显示旧漏斗与留存人数、时间点全部相同。根因是 pgx 用 time.Local 保存时间，JSON 解码可使用 time.UTC，reflect.DeepEqual 比较了内部 Location 表示。本机 Asia/Singapore 下没有触发此差异。
+
+修复限于测试断言，时间用 Time.Equal 比较相同瞬间，旧漏斗及留存各窗口人数仍逐项精确比较。UTC 与 Asia/Singapore 两种环境分别重跑本卡 race，均 13 个含子测试 PASS、0 SKIP/FAIL，证据为 utc-green.log 与 singapore-green.log。生产统计代码没有因本次断言修复而调整。随后推送同一 PR 并等待新 HEAD 的 CI 结果。
