@@ -7,6 +7,7 @@ export type PublicRepositoryAction = {
   icon: LucideIcon;
   onSelect?: () => void;
   href?: string;
+  onNavigate?: () => void;
   disabled?: boolean;
   title?: string;
   danger?: boolean;
@@ -80,7 +81,7 @@ export function PublicRepositoryActionsMenu({ label, actions }: { label: string;
         const className = `flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm transition hover:bg-[var(--ink-wash)] focus-visible:bg-[var(--ink-wash)] disabled:opacity-50 ${action.danger ? "text-[var(--cinnabar)]" : ""}`;
         return <div key={action.id}>
           {action.separator && <div role="separator" className="my-1 border-t border-[var(--ink-line)]" />}
-          {action.href ? <a href={action.href} role="menuitem" tabIndex={-1} onClick={close} className={className}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{action.label}</a>
+          {action.href ? <a href={action.href} role="menuitem" tabIndex={-1} onClick={() => { close(); action.onNavigate?.(); }} className={className}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{action.label}</a>
             : <button type="button" role="menuitem" tabIndex={-1} disabled={action.disabled} title={action.title} onClick={() => { close(); action.onSelect?.(); }} className={className}><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{action.label}</button>}
         </div>;
       })}

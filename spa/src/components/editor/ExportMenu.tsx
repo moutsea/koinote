@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../../activationGateAnalytics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { useQuery } from "@tanstack/react-query";
@@ -177,6 +178,7 @@ export function ExportMenu({
   function runFeishuSync() {
     if (localMode) return;
     if (!member) {
+      recordFeatureGateHit("feishu", !localMode);
       setOpen(false);
       void navigate({ to: "/pricing" });
       return;
@@ -241,6 +243,7 @@ export function ExportMenu({
   async function openWechatDraft(): Promise<string | undefined> {
     setOpen(false);
     if (!member) {
+      recordFeatureGateHit("wechat", !localMode && (enabledPlatforms?.includes("wechat") ?? true));
       await navigate({ to: "/pricing" });
       return undefined;
     }

@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronDown, CircleCheck, Coins, Crown, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
@@ -106,7 +107,7 @@ function AccountKoiSettings({ user, section, install, onInstallClose }: KoiPageP
             </div>}
           </> : <div className="mt-5 rounded-xl p-4" style={{ background: "var(--ink-wash)" }}>
             <p className="text-sm leading-6" style={{ color: "var(--ink-mid)" }}>{labels.membersOnly}</p>
-            <Link to="/pricing" className="mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}><Crown aria-hidden className="h-3.5 w-3.5" />{labels.upgrade}</Link>
+            <Link to="/pricing" onClick={() => recordFeatureGateHit("assistant", user.membershipTier === "free" && !user.isLocalMode)} className="mt-3 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}><Crown aria-hidden className="h-3.5 w-3.5" />{labels.upgrade}</Link>
           </div>}
           <p id="koi-permission-scope" className="mt-4 flex items-start gap-2 border-t pt-4 text-xs leading-5" style={{ borderColor: "var(--ink-line)", color: "var(--ink-mid)" }}><ShieldCheck aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />{labels.defaultsScope}</p>
         </PaperCard>

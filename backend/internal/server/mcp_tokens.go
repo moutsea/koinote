@@ -79,6 +79,7 @@ func (a *App) requireLifetimeMember(w http.ResponseWriter, r *http.Request) (mod
 		return model.User{}, false
 	}
 	if user.MembershipTier != membershipTierLifetime {
+		a.recordFeatureGateAsync(user, featureGateRoutes[r.Pattern])
 		httpx.ErrorCode(w, http.StatusForbidden, "membership_required", "Lifetime membership is required")
 		return model.User{}, false
 	}

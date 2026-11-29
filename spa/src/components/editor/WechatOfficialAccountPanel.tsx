@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../../activationGateAnalytics";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Link2, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
@@ -209,7 +210,7 @@ export function WechatOfficialAccountPanel({
           />
         )}
         <Link
-          to="/pricing"
+          to="/pricing" onClick={() => recordFeatureGateHit("wechat", !member && !localMode)}
           className="mt-4 inline-flex rounded-full bg-[var(--cinnabar)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
         >
           {t.settingsPage.upgrade}

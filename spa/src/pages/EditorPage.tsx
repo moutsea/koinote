@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useDocumentImport } from "../useDocumentImport";
 import { ImportRecoveryActions } from "../components/ImportRecoveryActions";
 import { DesktopAccountMismatchError } from "../desktop/sessionErrors";
@@ -1241,6 +1242,7 @@ export function EditorPage() {
   );
 
   const handleOpenAIOrganizer = () => {
+    recordFeatureGateHit("assistant", !localMode && session.data?.user?.membershipTier === "free");
     if (localMode || session.data?.user?.membershipTier !== "lifetime") {
       setOrganizationNotice({ error: true, message: t.editor.aiOrganizer.member });
       return;

@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -132,7 +133,7 @@ export function MCPAccessCard({ user, agentOnly = false, workspaceEnabled = true
 
         {!active ? (
           <Link
-            to="/pricing"
+            to="/pricing" onClick={() => recordFeatureGateHit("mcp", user.membershipTier === "free" && !user.isLocalMode && (!agentOnly || workspaceEnabled))}
             className="mt-5 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
             style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
           >

@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Check, Github, KeyRound, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
@@ -67,7 +68,7 @@ function AccountGitHubCredentialCard({ user }: { user: User }) {
     </form> : canSave && credential.data && <div className="mt-4">
       <button type="button" disabled={pending} className={action} style={{ borderColor: "var(--ink-line)" }} onClick={() => { setEditing(true); save.reset(); remove.reset(); }}><KeyRound aria-hidden className="h-3.5 w-3.5" />{configured ? labels.githubTokenEdit : labels.githubTokenAdd}</button>
     </div>}
-    {(!canSave || membershipError) && <p role={membershipError ? "alert" : undefined} className="mt-4 text-xs leading-5" style={{ color: "var(--ink-mid)" }}>{labels.githubTokenMembersOnly}{" "}<Link to="/pricing" className="underline underline-offset-4">{t.mcp.upgrade}</Link></p>}
+    {(!canSave || membershipError) && <p role={membershipError ? "alert" : undefined} className="mt-4 text-xs leading-5" style={{ color: "var(--ink-mid)" }}>{labels.githubTokenMembersOnly}{" "}<Link to="/pricing" onClick={() => recordFeatureGateHit("repo", user.membershipTier === "free" && !user.isLocalMode)} className="underline underline-offset-4">{t.mcp.upgrade}</Link></p>}
     {configured && <button type="button" disabled={pending} className="mt-3 inline-flex items-center gap-1.5 rounded py-1 text-xs transition hover:opacity-70 disabled:opacity-50" style={{ color: "var(--cinnabar)" }} onClick={async () => { if (await confirmAction(labels.githubTokenRemoveConfirm)) { save.reset(); remove.mutate(); } }}>{remove.isPending ? <LoaderCircle aria-hidden className="h-3.5 w-3.5 animate-spin" /> : <Trash2 aria-hidden className="h-3.5 w-3.5" />}{labels.githubTokenRemove}</button>}
     {save.isSuccess && <p role="status" className="mt-3 flex items-center gap-1.5 text-xs"><Check aria-hidden className="h-3.5 w-3.5" />{labels.githubTokenSaved}</p>}
     {error && !membershipError && <p role="alert" className="mt-3 text-xs leading-5" style={{ color: "var(--cinnabar)" }}>{githubImportErrorMessage(error, labels, save.isError ? labels.githubTokenSaveFailed : labels.githubTokenRemoveFailed)}</p>}

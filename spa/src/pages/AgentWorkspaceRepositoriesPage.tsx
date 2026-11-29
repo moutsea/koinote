@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { AgentGitHubImportForm } from "../components/AgentGitHubImportForm";
 import { AgentRepositoryActions, AgentRepositoryCreateMenu } from "../components/AgentRepositoryActions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +58,7 @@ export function AgentWorkspaceRepositoriesPage({ embedded = false }: { embedded?
   if (session.isLoading) return <PageLoading>{t.dashboard.loading}</PageLoading>;
   if (!user) return <PageMessage><p>{t.dashboard.loginRequired}</p><Link to="/login" className="mt-4 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--cinnabar)", color: "white" }}>{t.dashboard.goLogin}</Link></PageMessage>;
   if (user.isLocalMode) return <PageMessage>{t.agentWorkspace.localMode}</PageMessage>;
-  if (user.membershipTier !== "lifetime") return <PageMessage><p>{t.agentWorkspace.membersOnly}</p><Link to="/repositories" className="mt-4 block text-sm underline">{t.agentWorkspace.publicRepositories}</Link><Link to="/pricing" className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}<ArrowRight className="h-4 w-4" /></Link></PageMessage>;
+  if (user.membershipTier !== "lifetime") return <PageMessage><p>{t.agentWorkspace.membersOnly}</p><Link to="/repositories" className="mt-4 block text-sm underline">{t.agentWorkspace.publicRepositories}</Link><Link to="/pricing" onClick={() => recordFeatureGateHit("repo", user.membershipTier === "free" && !user.isLocalMode)} className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}<ArrowRight className="h-4 w-4" /></Link></PageMessage>;
   if (settings.isLoading) return <PageLoading>{t.agentWorkspace.loading}</PageLoading>;
   if (settings.isError) return <PageMessage>{t.agentWorkspace.repositoryLoadFailed}</PageMessage>;
 

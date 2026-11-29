@@ -97,6 +97,7 @@ func (a *App) agentRepositorySharingForScope(w http.ResponseWriter, r *http.Requ
 	}
 	if r.Method == http.MethodPut && !system {
 		if user.MembershipTier != membershipTierLifetime {
+			a.recordFeatureGateAsync(user, featureGateRoutes[r.Pattern])
 			httpx.ErrorCode(w, http.StatusForbidden, "membership_required", "Lifetime membership is required")
 			return
 		}
