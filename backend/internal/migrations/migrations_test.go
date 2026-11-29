@@ -13,6 +13,29 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// pgcrypto is database-wide. Keep it outside disposable test schemas so
+// concurrent server tests can resolve digest and schema cleanup cannot remove it.
+func TestMain(m *testing.M) {
+	if dsn := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL")); dsn != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		conn, err := pgx.Connect(ctx, dsn)
+		if err == nil {
+			_, err = conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, migrationAdvisoryLockName)
+			if err == nil {
+				_, err = conn.Exec(ctx, `CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public`)
+			}
+			// Closing this dedicated connection also releases the migration lock.
+			_ = conn.Close(context.Background())
+		}
+		cancel()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "prepare migration test extension:", err)
+			os.Exit(1)
+		}
+	}
+	os.Exit(m.Run())
+}
+
 func TestApplyLegacyAgentWorkspaceMigrations(t *testing.T) {
 	dsn := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
 	if dsn == "" {

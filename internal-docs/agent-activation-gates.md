@@ -101,3 +101,20 @@ node_modules/.bin/esbuild worker/index.ts --bundle --format=esm --platform=neutr
 修复后 `npm run test:saver` 与 `npm run test:wechat-official` 均 exit 0。保存屏障为 27 通过、0 失败，保存竞态、草稿恢复、生命周期、跨标签退出均通过。公众号检查为 70 通过、0 失败，封面传输为 12 通过、0 失败，草稿网关流式检查通过。
 
 随后完整 `npm test` exit 0，包含 SPA/Worker 类型检查与全部现有前端脚本。最终原始输出为 `/tmp/49230b15-gates/npm-test-full-final.log`，保存定向输出为 `saver-fix.log`。修复只涉及两份测试脚本，上游功能、权限和用户文案沿用首个实现提交。此前 HTTP/PostgreSQL、浏览器、相关后端 race、迁移及构建结果适用于该功能实现。新 HEAD 的远端 CI 结果随 PR 与任务计划记录。
+
+
+## CI 数据库扩展隔离修复
+
+提交 `795b51a692024d364ca4bf49ff422863aba8102e` 的 CI run 46266652250 中，web、双平台 desktop 和 secrets 通过，backend 多项用例在旧迁移 0069 报 `digest(bytea, unknown)` 不存在。根因是迁移包在空库的临时 schema 中首次安装数据库级 pgcrypto，其他测试包的 public search_path 无法解析它；临时 schema 清理还会级联删除该扩展。首轮相同后端代码曾通过，说明初始调度顺序会影响复现。
+
+在本卡临时 PostgreSQL 新建空库 `gates_migration_clean`，先执行修复前的门槛迁移测试。该测试本身 PASS，但结束后的实际查询显示 public_digest 为空、crypto_extensions 为 0，确认临时 schema 清理删除了共享扩展。此复现只读写本卡临时数据库。
+
+修复位于已有 `backend/internal/migrations/migrations_test.go`。测试包启动时使用现有 `migrationAdvisoryLockName` 串行保护，在 public schema 预装 pgcrypto，专用连接关闭时释放锁。门槛迁移用例在清理临时 schema 后验证 public.digest 仍可调用。受影响链路为各迁移测试、旧迁移及并发执行的 server 测试初始化；生产迁移和业务实现沿用原提交。核对当时开放 PR 后，该共用测试文件无交集。
+
+在上述空库执行一次定向 race 命令，两个包共用同一库，`-p 2 -count=3` 用于重现 CI 的跨包并发。该命令期间没有另起全量测试或构建。实际结果为 84 个顶层、315 个含子测试 PASS，0 FAIL、0 SKIP。迁移包 17.452s，server 包 80.809s，三轮浏览器各完成 12 次真实统计 HTTP 请求。测试结束数据库读回为 crypto_schema=public、shared_crypto_works=t，Go vet exit 0。日志为 `crypto-before.log`、`crypto-isolation-race.log`、`crypto-isolation-readback.log`、`go-vet-final.log`。
+
+```sh
+go test -race -p 2 -count=3 -timeout 5m ./internal/migrations ./internal/server -run '^(TestFeatureGate|TestConfigActivationTrackingMigration|TestKoiSkillStorageUpgrade|TestApplyLegacy|TestProductActivationUpgrade|TestRegistrationAttributionUpgrade|TestAccountDeletion|TestAdminActivation|TestAdminLLM|TestAdminStats|TestAgentAutomaticOperation)' -v
+```
+
+此命令设置实际 TEST_DATABASE_URL 与 WRITING_TEST_CHROMIUM。数据库与统计 HTTP 均真实执行，浏览器展示数据和外部服务继续采用前文标明的模拟。生产验收仍由后续环节执行。

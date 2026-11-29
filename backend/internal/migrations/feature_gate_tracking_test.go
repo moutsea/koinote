@@ -33,6 +33,10 @@ func TestFeatureGateTrackingMigration(t *testing.T) {
 		if _, err := admin.Exec(ctx, "DROP SCHEMA "+identifier+" CASCADE"); err != nil {
 			t.Error(err)
 		}
+		var sharedCryptoAvailable bool
+		if err := admin.QueryRow(ctx, `SELECT public.digest('gate-regression'::bytea, 'sha256') = sha256('gate-regression'::bytea)`).Scan(&sharedCryptoAvailable); err != nil || !sharedCryptoAvailable {
+			t.Errorf("shared crypto unavailable after schema cleanup: %v", err)
+		}
 	})
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -82,7 +86,7 @@ func TestFeatureGateTrackingMigration(t *testing.T) {
 	var previousMeta string
 	var unset bool
 	if err := pool.QueryRow(ctx, `SELECT (to_jsonb(m)-'gate_tracking_started_at')::text,gate_tracking_started_at IS NULL FROM product_analytics_meta m`).Scan(&previousMeta, &unset); err != nil || !unset {
-		t.Fatalf("config tracking already started: %v %v", unset, err)
+		t.Fatalf("gate tracking already started: %v %v", unset, err)
 	}
 	const filename = "0129_feature_gate_tracking.sql"
 	content, err := os.ReadFile(filepath.Join("../../migrations", filename))
