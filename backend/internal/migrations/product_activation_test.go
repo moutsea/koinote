@@ -77,6 +77,12 @@ func TestProductActivationUpgradeAndConstraints(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Registration attribution landed before this migration. Preserve its facts
+	// and source constraint while extending the shared event CHECK.
+	shareKey := strings.Repeat("a", 64)
+	if _, err := pool.Exec(ctx, `INSERT INTO product_milestones(user_id,event_name,occurred_at,share_source_key) VALUES($1,'share_signup',$2,$3)`, userID, oldTime, shareKey); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `INSERT INTO mcp_tokens(token_id,user_id,name,token_hash,token_hint,scope) VALUES('legacy',$1,'private label',decode('abcd','hex'),'hint','read')`, userID); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +99,7 @@ func TestProductActivationUpgradeAndConstraints(t *testing.T) {
 			t.Fatal(err)
 		}
 		var count int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM product_milestones WHERE user_id=$1 AND occurred_at=$2 AND client IS NULL`, userID, oldTime).Scan(&count); err != nil || count != len(oldEvents) {
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM product_milestones WHERE user_id=$1 AND occurred_at=$2 AND client IS NULL`, userID, oldTime).Scan(&count); err != nil || count != len(oldEvents)+1 {
 			t.Fatalf("legacy facts changed: %d %v", count, err)
 		}
 		var category string
@@ -110,6 +116,10 @@ func TestProductActivationUpgradeAndConstraints(t *testing.T) {
 		} else if !started.Equal(current) {
 			t.Fatal("rerun changed collection start")
 		}
+	}
+	var storedShareKey string
+	if err := pool.QueryRow(ctx, `SELECT share_source_key FROM product_milestones WHERE user_id=$1 AND event_name='share_signup' AND occurred_at=$2`, userID, oldTime).Scan(&storedShareKey); err != nil || storedShareKey != shareKey {
+		t.Fatalf("share signup source changed: %q %v", storedShareKey, err)
 	}
 	newEvents := []string{"mcp_token_created", "mcp_first_read", "mcp_first_write", "assistant_first_task", "assistant_first_change_applied", "hub_first_clone", "hub_first_fork", "config_first_snapshot", "config_first_agent_sync"}
 	// The exact legacy INSERT remains valid after upgrading, including on conflict.
@@ -158,7 +168,7 @@ func TestProductActivationUpgradeAndConstraints(t *testing.T) {
 		})
 	}
 	var milestoneCount, gateCount int
-	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM product_milestones WHERE user_id=$1), (SELECT count(*) FROM product_feature_gate_hits WHERE user_id=$1 AND occurred_at=$2)`, userID, oldTime).Scan(&milestoneCount, &gateCount); err != nil || milestoneCount != len(oldEvents)+len(newEvents) || gateCount != 7 {
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM product_milestones WHERE user_id=$1), (SELECT count(*) FROM product_feature_gate_hits WHERE user_id=$1 AND occurred_at=$2)`, userID, oldTime).Scan(&milestoneCount, &gateCount); err != nil || milestoneCount != len(oldEvents)+len(newEvents)+1 || gateCount != 7 {
 		t.Fatalf("facts count=%d/%d err=%v", milestoneCount, gateCount, err)
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID); err != nil {

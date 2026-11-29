@@ -3,7 +3,7 @@ ALTER TABLE product_milestones
     DROP CONSTRAINT product_milestones_event_name_check,
     ADD CONSTRAINT product_milestones_event_name_check CHECK (event_name IN (
         'registered', 'first_document', 'first_upload', 'first_export',
-        'mcp_connected', 'checkout_started', 'checkout_completed',
+        'mcp_connected', 'checkout_started', 'checkout_completed', 'share_signup',
         'mcp_token_created', 'mcp_first_read', 'mcp_first_write',
         'assistant_first_task', 'assistant_first_change_applied',
         'hub_first_clone', 'hub_first_fork',
