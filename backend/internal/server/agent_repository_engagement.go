@@ -155,6 +155,9 @@ func (a *App) publicAgentRepositoryClone(w http.ResponseWriter, r *http.Request)
 			writeAgentWorkspaceError(w, err)
 			return
 		}
+		if viewer != nil {
+			a.recordActivationMilestoneAsync(*viewer, milestoneHubFirstClone)
+		}
 		httpx.JSON(w, http.StatusOK, engagement)
 		return
 	}
@@ -205,6 +208,9 @@ func (a *App) publicAgentRepositoryClone(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		writeAgentWorkspaceError(w, err)
 		return
+	}
+	if viewer != nil {
+		a.recordActivationMilestoneAsync(*viewer, milestoneHubFirstClone)
 	}
 	httpx.JSON(w, 200, result)
 }

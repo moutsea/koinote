@@ -478,6 +478,7 @@ func (a *App) publicAgentRepositoryFork(w http.ResponseWriter, r *http.Request) 
 		writeAgentWorkspaceError(w, err)
 		return
 	}
+	a.recordActivationMilestoneAsync(user.ID, milestoneHubFirstFork)
 	httpx.JSON(w, 201, map[string]any{"workspace": workspace})
 }
 
@@ -507,6 +508,7 @@ func (a *App) writeCompletedAgentRepositoryFork(w http.ResponseWriter, ctx conte
 	if workspace == nil {
 		return false
 	}
+	a.recordActivationMilestoneAsync(userID, milestoneHubFirstFork)
 	httpx.JSON(w, http.StatusCreated, map[string]any{"workspace": workspace})
 	return true
 }
