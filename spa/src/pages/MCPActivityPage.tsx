@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Activity, ArrowLeft, FileText, KeyRound, LoaderCircle } from "lucide-react";
@@ -75,7 +76,7 @@ export function MCPActivityPage() {
       {user.membershipTier !== "lifetime" ? (
         <PaperCard className="mt-8 p-6">
           <p className="text-sm" style={{ color: "var(--ink-mid)" }}>{t.mcpActivity.membersOnly}</p>
-          <Link to="/pricing" className="mt-4 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}</Link>
+          <Link to="/pricing" onClick={() => recordFeatureGateHit("mcp", user.membershipTier === "free" && !user.isLocalMode)} className="mt-4 inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcp.upgrade}</Link>
         </PaperCard>
       ) : activities.length === 0 && loading ? (
         <div className="flex items-center justify-center py-24 text-sm" style={{ color: "var(--ink-faint)" }}><LoaderCircle className="mr-2 h-4 w-4 animate-spin" />{t.mcpActivity.loading}</div>

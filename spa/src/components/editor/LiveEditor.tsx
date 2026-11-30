@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../../activationGateAnalytics";
 import { AGENT_DOCUMENT_CHANGED, setAgentFocus } from "../../agentContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
@@ -86,6 +87,7 @@ export function LiveEditor({
   const remoteUpdatedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function openAgentReview() {
+    recordFeatureGateHit("assistant", !member && !localMode);
     setAgentReviewOpen(true);
   }
 

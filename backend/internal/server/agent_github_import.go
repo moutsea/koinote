@@ -242,6 +242,7 @@ func (a *App) agentGitHubCredentialPut(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if !user.IsAdmin && user.MembershipTier != membershipTierLifetime {
+		a.recordFeatureGateAsync(user, featureGateRoutes[r.Pattern])
 		httpx.ErrorCode(w, http.StatusForbidden, "membership_required", "Lifetime membership is required")
 		return
 	}
@@ -879,6 +880,7 @@ func (a *App) agentGitHubImportWithTimeouts(w http.ResponseWriter, r *http.Reque
 		}
 	} else {
 		if user.MembershipTier != membershipTierLifetime {
+			a.recordFeatureGateAsync(user, featureGateRoutes[r.Pattern])
 			httpx.ErrorCode(w, http.StatusForbidden, "membership_required", "Lifetime membership is required")
 			return
 		}

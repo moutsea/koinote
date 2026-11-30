@@ -2,8 +2,11 @@
 // 避免两边各写一套、改了一边另一边静默过期。
 // 只依赖 i18n 的类型，不碰 window/document，Worker 里也能直接引用。
 import type { Locale, Messages } from "./i18n/types";
+import { mcpKnowledge } from "./i18n/mcpKnowledge";
+import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
 
 export type PublicPage =
+  | MCPClientPage
   | "home"
   | "pricing"
   | "docs"
@@ -23,6 +26,10 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   pricing: "/pricing",
   docs: "/docs",
   mcpGuide: "/docs/mcp",
+  mcpCodex: "/docs/mcp/codex",
+  mcpClaudeCode: "/docs/mcp/claude-code",
+  mcpOpenCode: "/docs/mcp/opencode",
+  mcpOpenClaw: "/docs/mcp/openclaw",
   versionGuide: "/docs/version-history",
   aiGuide: "/docs/ai-optimization",
   aiCase: "/docs/ai-optimization/case",
@@ -44,10 +51,10 @@ export function publicPageForPath(pathname: string): PublicPage | null {
 
 /** 首页标题里的品类词。搜索词靠它命中，i18n 里没有现成的短语。 */
 export const SITE_TAGLINE: Record<Locale, string> = {
-  zh: "在线 Markdown 编辑器",
-  en: "Online Markdown Editor",
-  fr: "Éditeur Markdown en ligne",
-  ja: "オンライン Markdown エディタ",
+  zh: "个人 AI 知识文档库",
+  en: "Personal AI Knowledge-Document Library",
+  fr: "Bibliothèque personnelle de documents et de connaissances pour l’IA",
+  ja: "AI と使う個人用ナレッジ・ドキュメントライブラリ",
 };
 
 /** <html lang> 与 hreflang 使用的 BCP 47 代码 */
@@ -107,7 +114,14 @@ export function publicPageMeta(
     case "docs":
       return page(t.footer.docsCenter, t.docsCenter.title, t.docsCenter.subtitle);
     case "mcpGuide":
-      return page(t.footer.mcpGuide, t.mcpGuide.title, t.mcpGuide.subtitle);
+      return page(mcpKnowledge[locale].title, null, mcpKnowledge[locale].positioning);
+    case "mcpCodex":
+    case "mcpClaudeCode":
+    case "mcpOpenCode":
+    case "mcpOpenClaw": {
+      const client = MCP_CLIENTS.find((item) => item.page === target)!;
+      return page(client.name, mcpKnowledge[locale].clientTitle, mcpKnowledge[locale].positioning);
+    }
     case "versionGuide":
       return page(t.footer.versionHistoryGuide, t.versionGuide.title, t.versionGuide.subtitle);
     case "aiGuide":
@@ -126,7 +140,38 @@ export function publicPageMeta(
       return page(
         t.agentWorkspace.publicRepositories,
         t.agentWorkspace.hubEyebrow,
-        t.agentWorkspace.hubIntro,
+        t.agentWorkspace.hubMetaDescription,
       );
   }
+}
+
+/** 首页实体与社交图片由 Worker 和浏览器共用。 */
+export const SITE_OG_IMAGE_PATH = "/og-image.png";
+export const PAGE_STRUCTURED_DATA_ID = "koinote-page-structured-data";
+
+export function homeStructuredData(t: Messages, locale: Locale, origin: string) {
+  const meta = publicPageMeta("home", t, locale);
+  const identity = {
+    name: meta.title,
+    alternateName: SITE_TAGLINE[locale],
+    description: meta.description,
+    url: `${origin}/`,
+    inLanguage: HTML_LANG[locale],
+  };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", ...identity },
+      {
+        "@type": "SoftwareApplication",
+        ...identity,
+        applicationCategory: "ProductivityApplication",
+        operatingSystem: "Web, macOS, Windows",
+        downloadUrl: `${origin}/download`,
+        image: `${origin}${SITE_OG_IMAGE_PATH}`,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        publisher: { "@type": "Organization", name: t.footer.companyName },
+      },
+    ],
+  };
 }

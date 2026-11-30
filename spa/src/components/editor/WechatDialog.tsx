@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../../activationGateAnalytics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -510,6 +511,7 @@ export function MediaExportDialog({
     )
       return;
     if (!member) {
+      recordFeatureGateHit("wechat", !localMode && (enabledPlatforms?.includes("wechat") ?? true));
       setWechatUpgradePromptOpen(true);
       return;
     }

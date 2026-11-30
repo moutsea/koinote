@@ -137,7 +137,7 @@ ok(
 ok(
   "免费用户推送入口显示升级提示并提供付款链接",
   dialog.includes("wechatUpgradePromptOpen") &&
-    /if \(!member\) \{\s*setWechatUpgradePromptOpen\(true\);\s*return;\s*\}/.test(
+    /if \(!member\) \{\s*recordFeatureGateHit\("wechat", [^\n;]+\);\s*setWechatUpgradePromptOpen\(true\);\s*return;\s*\}/.test(
       dialog,
     ) &&
     dialog.includes('to="/pricing"') &&

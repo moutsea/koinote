@@ -339,6 +339,7 @@ func (a *App) configSnapshotWrite(w http.ResponseWriter, r *http.Request, updati
 			return
 		}
 		if count >= configSnapshotFreeLimit {
+			a.recordFeatureGateAsync(user, "config")
 			httpx.ErrorCode(w, http.StatusConflict, "config_snapshot_limit", "Free accounts can save one configuration snapshot")
 			return
 		}
@@ -392,6 +393,8 @@ func (a *App) configSnapshotWrite(w http.ResponseWriter, r *http.Request, updati
 	status := http.StatusCreated
 	if updating {
 		status = http.StatusOK
+	} else {
+		a.recordActivationMilestoneAsync(user.ID, milestoneConfigFirstSnapshot)
 	}
 	httpx.JSON(w, status, map[string]any{"snapshot": item})
 }

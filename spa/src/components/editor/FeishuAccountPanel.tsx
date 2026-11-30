@@ -1,3 +1,4 @@
+import { recordFeatureGateHit } from "../../activationGateAnalytics";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Link2, Loader2, Unlink } from "lucide-react";
@@ -115,7 +116,7 @@ export function FeishuAccountPanel({ member, localMode }: { member: boolean; loc
       <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
         <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">{t.feishu.name}</h3>
         <p className="mt-1.5 text-sm leading-6 text-amber-700 dark:text-amber-300">{t.feishu.membersOnly}</p>
-        <Link to="/pricing" className="mt-4 inline-flex rounded-full bg-[var(--cinnabar)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90">
+        <Link to="/pricing" onClick={() => recordFeatureGateHit("feishu", !member && !localMode)} className="mt-4 inline-flex rounded-full bg-[var(--cinnabar)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90">
           {t.settingsPage.upgrade}
         </Link>
       </section>

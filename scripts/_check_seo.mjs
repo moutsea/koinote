@@ -1,9 +1,46 @@
 import assert from "node:assert/strict";
+import { parseHTML } from "linkedom";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DOMParser } from "linkedom";
+import { build, stop } from "esbuild";
 import worker from "./_seo_bundle.mjs";
 import { classifyPath, SEO_GUARD_SCRIPT, SEO_GUARD_SCRIPT_HASH } from "./_seo_routes_bundle.mjs";
+
+const copyBundle = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { en } from './spa/src/i18n/en';
+    export { zh } from './spa/src/i18n/zh';
+    export { fr } from './spa/src/i18n/fr';
+    export { ja } from './spa/src/i18n/ja';
+    export { publicPageMeta } from './spa/src/seoMeta';
+    export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
+  ` },
+  bundle: true, format: "esm", write: false,
+});
+const copy = await import(`data:text/javascript;base64,${Buffer.from(copyBundle.outputFiles[0].text).toString("base64")}`);
+stop();
+
+function checkDirectoryCopy(html, locale) {
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const messages = copy[locale];
+  const labels = messages.agentWorkspace;
+  const meta = copy.publicPageMeta("repositories", messages, locale);
+  assert.equal(document.title, meta.title);
+  assert.equal(document.querySelector('meta[name="description"]').content, meta.description);
+  assert.equal(document.querySelector('meta[property="og:title"]').content, meta.title);
+  assert.equal(document.querySelector('meta[property="og:description"]').content, meta.description);
+  for (const key of ["hubProductIntro", "hubIntro", "hubMemberAccess", "hubInstallAccess", "hubFreeFeatures", "hubSnapshotHelp", "hubUpdatesHelp", "hubLoadingHelp"]) {
+    assert.ok(document.body.textContent.includes(labels[key]), `${locale} HTML contains ${key}`);
+  }
+  for (const category of copy.REPOSITORY_CATEGORIES) {
+    assert.ok(document.body.textContent.includes(labels[`hubCategoryUse_${category}`]), `${locale} category ${category}`);
+  }
+  for (const path of ["/docs/mcp", "/docs/ai-optimization"]) {
+    assert.ok([...document.querySelectorAll("a")].some((link) => link.getAttribute("href").startsWith(path)));
+  }
+  return document;
+}
 
 // 用与 spa/index.html 同形的外壳，确认注入点（title/description/root）都能命中
 const shell = readFileSync(new URL("../spa/index.html", import.meta.url), "utf8");
@@ -64,7 +101,7 @@ globalThis.fetch = async (input, init) => {
   }
   if (url.pathname === "/api/billing/pricing") {
     return Response.json({
-      pricing: { freeStorageQuotaBytes: 2 * 1024 * 1024 * 1024, lifetimeStorageQuotaBytes: 50 * 1024 * 1024 * 1024 },
+      pricing: { billingEnabled: true, prices: [{ amount: 399, currency: "usd" }, { amount: 2900, currency: "cny" }], freeStorageQuotaBytes: 2 * 1024 * 1024 * 1024, lifetimeStorageQuotaBytes: 50 * 1024 * 1024 * 1024 },
     });
   }
   if (url.pathname === "/api/agent/repositories/404") {
@@ -74,6 +111,80 @@ globalThis.fetch = async (input, init) => {
 };
 
 try {
+  const clientPaths = ["codex", "claude-code", "opencode", "openclaw"].map((id) => `/docs/mcp/${id}`);
+  const backendBeforeMCP = backendCalls;
+  const toolNames = [
+    "mcp.go", "mcp_agent_workspace_tools.go", "config_sync.go",
+  ].flatMap((file) => {
+    let source = readFileSync(new URL(`../backend/internal/server/${file}`, import.meta.url), "utf8");
+    if (file === "mcp.go") source = source.split("func (a *App) newMCPServer")[1].split("type mcpDocumentHistorySettingsInput")[0];
+    if (file === "config_sync.go") source = source.split("func (a *App) configSyncMCPHandler")[1].split("type configSyncInfo")[0];
+    return [...source.matchAll(/\bName:\s*"([a-z][a-z0-9_]+)"/g)].map((match) => match[1]);
+  });
+  assert.equal(new Set(toolNames).size, 49);
+  for (const [locale, htmlLanguage] of Object.entries({ en: "en", zh: "zh-CN", fr: "fr", ja: "ja" })) {
+    const overview = await get(`/docs/mcp?lang=${locale}`);
+    assert.equal(overview.status, 200);
+    const overviewHTML = await overview.text();
+    const overviewDOM = new DOMParser().parseFromString(overviewHTML, "text/html");
+    for (const name of toolNames) assert.ok(overviewDOM.querySelector("main").textContent.includes(name), `${locale} HTML 缺少 ${name}`);
+    assert.equal(overviewDOM.documentElement.lang, htmlLanguage);
+    for (const term of ["OAuth", "RAG", "folderId", "expectedRevision", "180"]) assert.ok(overviewHTML.includes(term));
+    for (const path of clientPaths) {
+      assert.ok(overviewHTML.includes(`${path}?lang=${locale}`));
+      const response = await get(`${path}?lang=${locale}`);
+      assert.equal(response.status, 200, path);
+      const html = await response.text();
+      const dom = new DOMParser().parseFromString(html, "text/html");
+      assert.equal(dom.documentElement.lang, htmlLanguage);
+      assert.ok(dom.querySelector("h1").textContent.trim());
+      assert.ok(dom.querySelector("pre code").textContent.includes("export KOINOTE_MCP_TOKEN="));
+      assert.match([...dom.querySelectorAll("pre code")].slice(1).map((node) => node.textContent).join("\n"), /https:\/\/koinote\.app\/mcp/);
+      assert.equal(dom.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}?lang=${locale}`);
+      assert.equal(dom.querySelectorAll('link[rel="alternate"]').length, 5);
+      assert.ok(html.includes(`/docs/mcp?lang=${locale}`));
+      assert.doesNotMatch(dom.querySelector("title").textContent, /Koi AI/);
+      assert.doesNotMatch(html, /c29e20c7|internal-docs|MCP 知识库中心与 llms.txt 需求评审/);
+      const head = await worker.fetch(new Request(`https://koinote.app${path}?lang=${locale}`, { method: "HEAD" }), env());
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), "");
+    }
+  }
+  const llms = await get("/llms.txt");
+  assert.equal(llms.status, 200);
+  assert.match(llms.headers.get("content-type"), /^text\/plain; charset=utf-8$/i);
+  assert.ok(llms.headers.get("x-content-type-options"));
+  const llmsText = await llms.text();
+  assert.match(llmsText, /^# Koinote\n/);
+  assert.ok(llmsText.includes("个人 AI 知识文档库：Markdown 写作与整理，并通过 MCP 让你的 Agent 安全检索、读取和修改文档。"));
+  for (const locale of ["en", "zh", "fr", "ja"]) assert.ok(llmsText.includes(`## ${locale}\n`));
+  for (const path of clientPaths) assert.ok(llmsText.includes(`https://koinote.app${path}`));
+  for (const term of ["OAuth", "RAG", "180", "koinote-config-sync", "30 minutes"]) assert.ok(llmsText.includes(term));
+  assert.doesNotMatch(llmsText, /<html|c29e20c7|internal-docs/);
+  const llmsHead = await worker.fetch(new Request("https://koinote.app/llms.txt", { method: "HEAD" }), env());
+  assert.equal(llmsHead.status, 200);
+  assert.equal(llmsHead.headers.get("content-type"), llms.headers.get("content-type"));
+  assert.equal(await llmsHead.text(), "");
+  const independent = await worker.fetch(new Request("https://koinote.app/llms.txt"), env({ ASSETS: { fetch() { throw new Error("llms must not need assets"); } } }));
+  assert.equal(await independent.text(), llmsText);
+  assert.equal(backendCalls, backendBeforeMCP, "公开 MCP 文档不得读取账号数据或依赖后端");
+  const previewLlms = await worker.fetch(new Request("https://koinote.example.workers.dev/llms.txt"), env());
+  assert.equal(previewLlms.headers.get("x-robots-tag"), "noindex");
+  assert.equal((await get("/llms-full.txt")).status, 404);
+  for (const path of ["/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms"]) {
+    const privatePage = await get(path);
+    assert.equal(privatePage.status, 404);
+    assert.doesNotMatch(await privatePage.text(), /c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审/);
+  }
+  const publicBackendMock = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    assert.equal(new URL(input.url ?? input).pathname, "/api/docs");
+    return Response.json({ error: "not_found" }, { status: 404 });
+  };
+  const docsAPI = await get("/api/docs");
+  assert.equal(docsAPI.status, 404);
+  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs/);
+  globalThis.fetch = publicBackendMock;
   // robots.txt / sitemap.xml 不能再落到 SPA 外壳
   const robots = await get("/robots.txt");
   assert.equal(robots.status, 200);
@@ -99,6 +210,7 @@ try {
     "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-optimization",
     "/docs/ai-optimization/case", "/docs/wechat-official-account", "/changelog",
     "/privacy", "/terms", "/cookies", "/repositories",
+    "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
   const expectedUrls = publicPaths.flatMap((path) => [
@@ -160,10 +272,60 @@ try {
   assert.equal(enHome.headers.get("vary"), "Accept-Language");
   const enHTML = await enHome.text();
   assert.match(enHTML, /<html lang="en"/);
-  assert.match(enHTML, /<title>Koinote — Online Markdown Editor<\/title>/);
+  assert.match(enHTML, /<title>Koinote — Personal AI Knowledge-Document Library<\/title>/);
   assert.match(enHTML, /<link rel="canonical" href="https:\/\/koinote\.app\/">/);
   assert.match(enHTML, /"@type":"SoftwareApplication"/);
   assert.match(enHTML, /<a href="\/pricing">/);
+
+  // 四语首页既核对独立的产品语义，也核对 head、实体和可见正文之间的一致性。
+  const homeLocales = {
+    zh: { category: "个人 AI 知识文档库", membership: /终身会员/, assistant: /站内 AI 助手/, draft: /微信公众号草稿箱/, feishu: /单向同步到飞书/ },
+    en: { category: "Personal AI Knowledge-Document Library", membership: /[Ll]ifetime membership/, assistant: /built-in AI assistant/, draft: /WeChat Official Account drafts/, feishu: /one way to Feishu/ },
+    fr: { category: "Bibliothèque personnelle de documents et de connaissances pour l’IA", membership: /adhésion à vie/, assistant: /assistant IA intégré/, draft: /brouillons WeChat Official Account/, feishu: /sens unique vers Feishu/ },
+    ja: { category: "AI と使う個人用ナレッジ・ドキュメントライブラリ", membership: /終身会員/, assistant: /内蔵 AI アシスタント/, draft: /WeChat 公式アカウントの下書き/, feishu: /飛書へ一方向/ },
+  };
+  for (const [locale, expected] of Object.entries(homeLocales)) {
+    const response = await get(`/?lang=${locale}`, { "accept-language": "de" });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const { document } = parseHTML(html);
+    const content = (selector) => document.querySelector(selector)?.getAttribute("content");
+    const title = `Koinote — ${expected.category}`;
+    assert.equal(document.title, title);
+    assert.equal(document.querySelectorAll("title").length, 1);
+    assert.equal(document.querySelectorAll('meta[name="description"]').length, 1);
+    const description = content('meta[name="description"]');
+    assert.ok(description.length <= 160 && !description.endsWith("…"), `${locale} 摘要应完整`);
+    assert.match(description, /Markdown/);
+    assert.match(description, /MCP/);
+    assert.equal(content('meta[property="og:title"]'), title);
+    assert.equal(content('meta[property="og:description"]'), description);
+    assert.equal(content('meta[name="twitter:description"]'), description);
+    assert.equal(document.querySelectorAll("h1").length, 1);
+    assert.equal(document.querySelector('link[rel="canonical"]').href, `https://koinote.app/?lang=${locale}`);
+    const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+    assert.equal(scripts.length, 1);
+    assert.equal(scripts[0].id, "koinote-page-structured-data");
+    const graph = JSON.parse(scripts[0].textContent)["@graph"];
+    assert.deepEqual(graph.map((entity) => entity["@type"]), ["WebSite", "SoftwareApplication"]);
+    for (const entity of graph) {
+      assert.equal(entity.name, title);
+      assert.equal(entity.alternateName, expected.category);
+      assert.equal(entity.description, description);
+      assert.equal(entity.inLanguage, locale === "zh" ? "zh-CN" : locale);
+    }
+    assert.equal(graph[1].applicationCategory, "ProductivityApplication");
+    assert.equal(graph[1].offers.price, "0");
+    const body = document.getElementById("root").textContent;
+    for (const pattern of [expected.membership, expected.assistant, expected.draft, expected.feishu, /Markdown \/ HTML \/ DOCX \/ PDF/, /OpenAPI/, /X/, /credits/]) {
+      assert.match(body, pattern, `${locale} 首页缺少能力或条件`);
+    }
+    assert.doesNotMatch(body, /接你自己的图床|own image host|propre hébergeur|自分の画像ホスト|语义检索|RAG|双向链接/);
+    assert.doesNotMatch(html, /Online Markdown Editor|在线 Markdown 编辑器|Éditeur Markdown en ligne|オンライン Markdown エディタ/);
+  }
+  const internalDocument = await get("/internal-docs/koinote-home-positioning.md");
+  assert.equal(internalDocument.status, 404);
+  assert.doesNotMatch(await internalDocument.text(), /需求评审|BASE_SHA|PR 负责人/);
 
   const weighted = await (await get("/docs", { "accept-language": "en;q=0.4, ja;q=0.9" })).text();
   assert.match(weighted, /<html lang="ja"/);
@@ -226,11 +388,32 @@ try {
       }
     }
   }
-  for (const query of ["", "?lang=zh", "?lang=en", "?lang=fr", "?lang=ja"]) {
-    const directory = await get(`/repositories${query}`);
-    assert.equal(directory.status, 200);
-    assert.equal(directory.headers.get("x-robots-tag"), null);
-    assert.doesNotMatch(await directory.text(), /name="robots"[^>]*noindex/);
+  const directoryVariants = [
+    ["", false], ["utm_source=newsletter&gclid=test", false],
+    ["q=writing", true], ["q=", true], ["q=%7B%22text%22%3A%22x%22%7D", true],
+    ["source=system", true], ["source=invalid", true], ["category=research", true],
+    ["koiInstallable=true", true], ["koiInstallable=false", true],
+    ["page=2", true], ["cursor=next", true], ["cursor=", true],
+    ["q=a&q=b&source=community&category=writing&koiInstallable=true&page=2&cursor=next&utm_source=test", true],
+  ];
+  for (const language of ["", "zh", "en", "fr", "ja", "de"]) {
+    const validLanguage = ["zh", "en", "fr", "ja"].includes(language);
+    const canonical = `https://koinote.app/repositories${validLanguage ? `?lang=${language}` : ""}`;
+    for (const [variant, noindex] of directoryVariants) {
+      const query = [language && `lang=${language}`, variant].filter(Boolean).join("&");
+      for (const method of ["GET", "HEAD"]) {
+        const directory = await worker.fetch(new Request(`https://koinote.app/repositories${query ? `?${query}` : ""}`, { method }), env());
+        assert.equal(directory.status, 200, query);
+        assert.equal(directory.headers.get("x-robots-tag"), noindex ? "noindex,follow" : null, query);
+        const html = await directory.text();
+        if (method === "HEAD") { assert.equal(html, ""); continue; }
+        const document = checkDirectoryCopy(html, validLanguage ? language : "en");
+        assert.equal(document.querySelector('link[rel="canonical"]').href, canonical, query);
+        assert.equal(document.querySelector('meta[property="og:url"]').content, canonical, query);
+        assert.equal(document.querySelectorAll('meta[name="robots"]').length, noindex ? 1 : 0, query);
+        assert.equal(document.querySelector('meta[data-repository-directory-robots]')?.content, noindex ? "noindex,follow" : undefined);
+      }
+    }
   }
   assert.doesNotMatch(robotsText, /Disallow:.*repositories|Disallow:.*file/);
   // 同号模拟数据只验证路由策略；这些生产仓库的状态由上线后验收。
@@ -302,6 +485,21 @@ try {
   clearTimeout(keepAlive);
   assert.equal(hanging.status, 200);
   assert.ok(Date.now() - started < 2500, `后端挂起时等了 ${Date.now() - started}ms`);
+  checkDirectoryCopy(await hanging.text(), "en");
+  for (const failure of [
+    async () => { throw new Error("backend down"); },
+    async () => new Response("unavailable", { status: 503 }),
+    async () => new Response("not JSON"),
+    async () => Response.json({}),
+  ]) {
+    globalThis.fetch = failure;
+    for (const locale of ["zh", "en", "fr", "ja"]) {
+      const response = await get(`/repositories?lang=${locale}&q=writing`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("x-robots-tag"), "noindex,follow");
+      checkDirectoryCopy(await response.text(), locale);
+    }
+  }
   globalThis.fetch = async () => { throw new Error("backend down"); };
   const fallback = await get("/repositories/7");
   assert.equal(fallback.status, 200);
@@ -508,3 +706,5 @@ assert.ok(classifyPath("/editor/doc-1"));
 assert.equal(classifyPath("/definitely-not-a-route"), null);
 
 console.log("SEO checks passed");
+
+await import("./_check_pricing.mjs");

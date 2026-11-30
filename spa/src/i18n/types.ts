@@ -154,6 +154,8 @@ export interface Messages {
     badge: string;
     title: string;
     subtitle: string;
+    access: string;
+    desktop: string;
     ctaStart: string;
     ctaDownload: string;
     ctaRegister: string;
@@ -2158,7 +2160,6 @@ export interface Messages {
     logoutSaveFailed: string;
   };
   footer: {
-    tagline: string;
     brandCn: string;
     product: string;
     editor: string;

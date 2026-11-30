@@ -8,6 +8,7 @@ const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
 const require = createRequire(import.meta.url);
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
 const storage = new Map();
+const analyticsRequests = globalThis.__saverRaceAnalyticsRequests = [];
 window.localStorage = {
   get length() { return storage.size; },
   key: index => [...storage.keys()][index] ?? null,
@@ -50,6 +51,7 @@ const bundle = await build({
       ? `export const useSaveDocument = () => ({ mutateAsync: input => globalThis.__saverRaceSave(input) });
         export const useDocument = () => ({ data: globalThis.__saverRaceQuery });`
       : `export class ApiError extends Error {}
+        export const apiJson = async (...args) => { globalThis.__saverRaceAnalyticsRequests.push(args); return { success: true }; };
         export const getDocument = () => globalThis.__saverRaceGet();
         export const getRemoteDocument = () => globalThis.__saverRaceGetRemote();
         export const uploadImage = async () => { throw new Error("Unexpected upload"); };
@@ -225,6 +227,7 @@ try {
   });
   assert.equal(acceptedRemote, 1, "late Agent response must not be persisted over a newer local save");
   assert.equal(saver.peek(refreshDocId).content, "New draft while Agent refresh is pending");
+  assert.deepEqual(analyticsRequests, [], "editor rendering, saving and background refresh must not report feature gates");
   console.log("document saver cache and image race checks passed");
 } finally {
   await act(async () => root.unmount());
@@ -233,4 +236,5 @@ try {
   delete globalThis.__saverRaceGetRemote;
   delete globalThis.__saverRaceAcceptRemote;
   delete globalThis.__saverRaceQuery;
+  delete globalThis.__saverRaceAnalyticsRequests;
 }

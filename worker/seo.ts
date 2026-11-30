@@ -16,6 +16,9 @@
  * detectLocale 的规则保持一致，渲染结果才不会和 JS 接管后的页面打架。
  */
 import { en } from "../spa/src/i18n/en";
+import { mcpKnowledge } from "../spa/src/i18n/mcpKnowledge";
+import { MCP_CLIENTS, MCP_CONNECTIONS, MCP_TOOL_GROUPS, MCP_TOKEN_SETUP } from "../spa/src/mcpKnowledge";
+import { llmsTxt } from "./llms";
 import { backendHeaders } from "./backend";
 import { fr } from "../spa/src/i18n/fr";
 import { ja } from "../spa/src/i18n/ja";
@@ -28,17 +31,26 @@ import {
   notFoundTitle,
   publicPageMeta,
   repositoryPageTitle,
-  SITE_TAGLINE,
+  homeStructuredData,
+  SITE_OG_IMAGE_PATH,
+  PAGE_STRUCTURED_DATA_ID,
   clipDescription,
   type PublicPage,
 } from "../spa/src/seoMeta";
 import {
+  DEFAULT_CURRENCY_BY_LOCALE,
+  billingPriceAmount,
+  billingPriceFor,
+  formatBillingPrice,
+  validMembershipPrices,
+  type BillingPrice,
   DEFAULT_FREE_STORAGE_QUOTA_BYTES,
   DEFAULT_LIFETIME_STORAGE_QUOTA_BYTES,
 } from "../spa/src/billingCore";
 import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
+import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
 // 测试直接核对脚本与 CSP 哈希
 export { SEO_GUARD_SCRIPT, SEO_GUARD_SCRIPT_HASH } from "./seoGuard";
@@ -64,7 +76,6 @@ const CHANGELOGS: Record<Locale, { markdown: string; file: string }> = {
 };
 /** 静态正文只放最近几个版本：够爬虫理解页面，又不至于把 HTML 撑到几百 KB */
 const CHANGELOG_RELEASES = 8;
-const OG_IMAGE_PATH = "/og-image.png";
 // 详情组件接管并在离开时移除，避免 SPA 导航把 noindex 留在公开页。
 const REPOSITORY_ROBOTS_META = '<meta name="robots" content="noindex" data-repository-robots>';
 /** 这些页面以前是纯静态资源，后端慢时宁可少一段正文，也不能拖住首字节 */
@@ -185,6 +196,9 @@ const titled = (items: Array<{ title: string; desc: string }>) =>
   `<ul>${items
     .map((item) => `<li><strong>${escapeHTML(item.title)}</strong> — ${escapeHTML(item.desc)}</li>`)
     .join("")}</ul>`;
+function codeBlock(label: string, code: string): string {
+  return `<section><h3>${escapeHTML(label)}</h3><pre><code>${escapeHTML(code)}</code></pre></section>`;
+}
 function section(title: string, ...content: string[]): string {
   return `<section><h2>${escapeHTML(title)}</h2>${content.join("")}</section>`;
 }
@@ -252,6 +266,8 @@ type RenderContext = {
   origin: string;
   env: SeoEnv;
   request: Request;
+  pricing?: PublicPricing;
+  membershipPrice?: BillingPrice;
 };
 
 /** 站内链接：显式指定了语言就沿用，爬虫顺着链接才能爬完同一语言的整站 */
@@ -282,19 +298,43 @@ function siteNav(ctx: RenderContext): string {
 
 async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
   const { t } = ctx;
+  const copy = mcpKnowledge[ctx.locale];
   switch (page) {
+    case "mcpCodex":
+    case "mcpClaudeCode":
+    case "mcpOpenCode":
+    case "mcpOpenClaw": {
+      const client = MCP_CLIENTS.find((item) => item.page === page)!;
+      return [
+        link(localHref(ctx, "/docs/mcp"), copy.back),
+        h1(`${client.name} · ${copy.clientTitle}`),
+        p(copy.clientDescriptions[client.id]),
+        p(copy.membership),
+        link("/settings?section=ai#mcp", t.mcpGuide.tokensCta),
+        section(copy.environmentTitle, p(copy.environmentHelp), codeBlock("Bash", MCP_TOKEN_SETUP)),
+        ...client.blocks.map((block) => codeBlock(block.label, block.code)),
+        p(copy.clientNotes[client.id]),
+        link(client.source, copy.official),
+        section(copy.verifyTitle, p(copy.verify), p(copy.repositorySetup)),
+        link(localHref(ctx, "/docs/mcp"), copy.back),
+      ].join("");
+    }
     case "home":
       return [
         p(t.home.badge),
         h1(t.home.title),
         p(t.home.subtitle),
+        p(t.home.access),
         titled(t.home.features),
+        p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
         `<p>${link("/editor", t.home.ctaStart)} · ${link("/download", t.home.ctaDownload)}</p>`,
       ].join("");
     case "pricing": {
       // 容量的真值在后端，与前端价格页读同一个接口；读不到时用同一组兜底常量
-      const quota = await pricingQuota(ctx);
+      const quota = ctx.pricing;
+      const price = ctx.membershipPrice;
+      const currency = price?.currency ?? DEFAULT_CURRENCY_BY_LOCALE[ctx.locale];
       const free = {
         storage: formatBytes(positiveBytes(quota?.freeStorageQuotaBytes) ?? DEFAULT_FREE_STORAGE_QUOTA_BYTES, ctx.locale),
       };
@@ -308,13 +348,16 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
         h1(t.pricing.title),
         p(t.pricing.subtitle),
         section(
-          `${t.pricing.freeName} · ${t.pricing.freePrice}`,
+          `${t.pricing.freeName} · ${formatBillingPrice(0, currency, ctx.locale)}`,
           p(t.pricing.freeDescription),
           ul(t.pricing.freeFeatures.map((item) => fill(item, free))),
         ),
         section(
-          `${t.pricing.lifetimeName} · ${t.pricing.lifetimePeriod}`,
+          `${t.pricing.lifetimeName} · ${price ? formatBillingPrice(price.amount, price.currency, ctx.locale) : "—"}`,
+          p(t.pricing.lifetimePeriod),
           p(t.pricing.lifetimeDescription),
+          ...(!price ? [p(t.pricing.loadFailed)] : []),
+          ...(price && !quota?.billingEnabled ? [p(t.pricing.unavailable)] : []),
           ul(t.pricing.lifetimeFeatures.map((item) => fill(item, lifetime))),
         ),
         section(t.pricing.creditsTitle, p(t.pricing.creditsDescription), p(t.pricing.creditsNote)),
@@ -349,16 +392,27 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
       ].join("");
     }
     case "mcpGuide": {
-      const g = t.mcpGuide;
+      const connections = MCP_CONNECTIONS.map((connection) => section(
+        copy.connections[connection.id].title,
+        p(copy.connections[connection.id].description),
+        p(`${connection.name} · ${connection.endpoint}`),
+        connection.id === "repositories" ? link("/space/settings", t.agentWorkspace.tokenSettingsTitle) : "",
+        section(copy.toolsTitle, ...MCP_TOOL_GROUPS.filter((group) => group.connection === connection.id).map((group) =>
+          `<h3>${escapeHTML(copy.kinds[group.kind])} (${group.tools.length})</h3>${p(`${copy.scopeLabel} ${group.scopes.join(" / ")}`)}${ul([...group.tools])}`,
+        )),
+      ));
       return [
-        p(g.eyebrow),
-        h1(g.title),
-        p(g.subtitle),
-        section(g.overviewTitle, p(g.overviewBody)),
-        section(g.setupTitle, titled(g.setupSteps)),
-        section(g.clientsTitle, p(g.clientsSubtitle), ul(g.clientDescriptions)),
-        section(g.usageTitle, p(g.usageBody), p(g.verifyLabel), ul(g.prompts)),
-        section(g.permissionsTitle, ul(g.permissions)),
+        h1(copy.title), p(copy.positioning),
+        link("/settings?section=ai#mcp", t.mcpGuide.tokensCta),
+        link(localHref(ctx, "/docs/version-history"), t.mcpGuide.historyCta),
+        link(localHref(ctx, "/pricing"), t.mcpGuide.pricingCta),
+        section(copy.connectionsTitle, p(copy.membership), p(copy.toolsIntro), ...connections),
+        section(copy.clientTitle, p(copy.environmentHelp),
+          ...MCP_CLIENTS.map((item) => `<h3>${link(localHref(ctx, item.path), item.name)}</h3>${p(copy.clientDescriptions[item.id])}`)),
+        section(copy.genericTitle, p(copy.genericHelp)),
+        section(copy.effectsTitle, ul(copy.effects)),
+        section(copy.boundariesTitle, ul(copy.boundaries)),
+        link("/llms.txt", "llms.txt"),
       ].join("");
     }
     case "versionGuide": {
@@ -464,7 +518,11 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
       return [
         p(labels.hubEyebrow),
         h1(labels.publicRepositories),
+        p(labels.hubProductIntro),
         p(labels.hubIntro),
+        p(labels.hubMemberAccess),
+        p(labels.hubInstallAccess),
+        p(labels.hubFreeFeatures),
         items.length
           ? `<ul>${items
               .map(
@@ -475,6 +533,14 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
               )
               .join("")}</ul>`
           : "",
+        section(labels.hubCategoryUses, ...REPOSITORY_CATEGORIES.map((category) =>
+          section(labels[`hubCategory_${category}`], p(labels[`hubCategoryUse_${category}`])),
+        )),
+        section(labels.hubUsageTitle,
+          ...["Snapshot", "Updates", "Loading"].map((topic) => section(labels[`hub${topic}Title`], p(labels[`hub${topic}Help`]))),
+          link(localHref(ctx, PUBLIC_PAGE_PATHS.mcpGuide), t.footer.mcpGuide),
+          link(localHref(ctx, PUBLIC_PAGE_PATHS.aiGuide), t.footer.aiGuide),
+        ),
       ].join("");
     }
   }
@@ -538,18 +604,27 @@ async function backendJSON<T>(
   }
 }
 
-type PricingQuota = { freeStorageQuotaBytes?: number; lifetimeStorageQuotaBytes?: number };
-let pricingCache: { backend: string; expires: number; value: PricingQuota } | null = null;
+type PublicPricing = {
+  freeStorageQuotaBytes?: number;
+  lifetimeStorageQuotaBytes?: number;
+  prices: BillingPrice[];
+  billingEnabled?: boolean;
+};
+let pricingCache: { backend: string; expires: number; value: PublicPricing } | null = null;
 
-async function pricingQuota(ctx: { env: SeoEnv; request: Request }): Promise<PricingQuota | undefined> {
+async function publicPricing(ctx: { env: SeoEnv; request: Request }): Promise<PublicPricing | undefined> {
   const now = Date.now();
   if (pricingCache && pricingCache.backend === ctx.env.BACKEND_URL && pricingCache.expires > now) {
     return pricingCache.value;
   }
-  const response = await backendJSON<{ pricing?: PricingQuota }>(ctx, "/api/billing/pricing", { optional: true });
-  const value = response?.status === 200 ? response.data?.pricing : undefined;
-  if (value && typeof value === "object") {
-    pricingCache = { backend: ctx.env.BACKEND_URL, expires: now + PRICING_CACHE_MS, value };
+  const response = await backendJSON<{ pricing?: PublicPricing }>(ctx, "/api/billing/pricing", { optional: true });
+  const pricing = response?.status === 200 ? response.data?.pricing : undefined;
+  if (pricing && typeof pricing === "object") {
+    const value = { ...pricing, prices: validMembershipPrices(pricing.prices) };
+    // Let the next request retry an empty/invalid price list.
+    if (value.prices.length > 0) {
+      pricingCache = { backend: ctx.env.BACKEND_URL, expires: now + PRICING_CACHE_MS, value };
+    }
     return value;
   }
   return undefined;
@@ -573,7 +648,7 @@ function renderDocument(template: string, origin: string, meta: DocumentMeta): s
   const title = escapeHTML(meta.title);
   const description = escapeHTML(meta.description);
   const canonical = escapeHTML(meta.canonical);
-  const image = escapeHTML(`${origin}${OG_IMAGE_PATH}`);
+  const image = escapeHTML(`${origin}${SITE_OG_IMAGE_PATH}`);
   const tags = [`<link rel="canonical" href="${canonical}">`];
   if (meta.alternatesPath !== undefined) {
     for (const locale of LOCALES) {
@@ -603,7 +678,7 @@ function renderDocument(template: string, origin: string, meta: DocumentMeta): s
     `<meta name="twitter:image" content="${image}">`,
   );
   if (meta.jsonLd) {
-    tags.push(`<script type="application/ld+json">${jsonForScript(meta.jsonLd)}</script>`);
+    tags.push(`<script type="application/ld+json" id="${PAGE_STRUCTURED_DATA_ID}">${jsonForScript(meta.jsonLd)}</script>`);
   }
   tags.push(STATIC_HEAD);
 
@@ -625,31 +700,7 @@ function renderDocument(template: string, origin: string, meta: DocumentMeta): s
 function structuredData(page: PublicPage, ctx: RenderContext, meta: { title: string; description: string }, url: string) {
   const home = `${ctx.origin}/`;
   if (page === "home") {
-    return {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          name: "Koinote",
-          alternateName: ctx.t.footer.brandCn,
-          url: home,
-          inLanguage: HTML_LANG[ctx.locale],
-        },
-        {
-          "@type": "SoftwareApplication",
-          name: "Koinote",
-          alternateName: SITE_TAGLINE[ctx.locale],
-          url: home,
-          description: meta.description,
-          applicationCategory: "UtilitiesApplication",
-          operatingSystem: "Web, macOS, Windows",
-          downloadUrl: `${ctx.origin}/download`,
-          image: `${ctx.origin}${OG_IMAGE_PATH}`,
-          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-          publisher: { "@type": "Organization", name: ctx.t.footer.companyName },
-        },
-      ],
-    };
+    return homeStructuredData(ctx.t, ctx.locale, ctx.origin);
   }
   const crumbs: Array<{ name: string; item: string }> = [{ name: ctx.t.footer.home, item: home }];
   if (PUBLIC_PAGE_PATHS[page].startsWith("/docs/")) {
@@ -659,7 +710,7 @@ function structuredData(page: PublicPage, ctx: RenderContext, meta: { title: str
     crumbs.push({ name: ctx.t.footer.aiGuide, item: `${ctx.origin}${PUBLIC_PAGE_PATHS.aiGuide}` });
   }
   crumbs.push({ name: meta.title.replace(/ — Koinote$/, ""), item: url });
-  return {
+  const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: crumbs.map((crumb, index) => ({
@@ -668,6 +719,39 @@ function structuredData(page: PublicPage, ctx: RenderContext, meta: { title: str
       name: crumb.name,
       item: crumb.item,
     })),
+  };
+  if (page !== "pricing") return breadcrumb;
+  const price = ctx.membershipPrice;
+  const currency = (price?.currency ?? DEFAULT_CURRENCY_BY_LOCALE[ctx.locale]).toUpperCase();
+  const offers = [{
+    "@type": "Offer",
+    name: ctx.t.pricing.freeName,
+    description: ctx.t.pricing.freeDescription,
+    price: "0",
+    priceCurrency: currency,
+    url,
+  }];
+  if (price) {
+    offers.push({
+      "@type": "Offer",
+      name: ctx.t.pricing.lifetimeName,
+      description: ctx.t.pricing.lifetimePeriod,
+      price: billingPriceAmount(price.amount, price.currency),
+      priceCurrency: currency,
+      url,
+    });
+  }
+  return {
+    "@context": "https://schema.org",
+    "@graph": [breadcrumb, {
+      "@type": "SoftwareApplication",
+      name: "Koinote",
+      url: home,
+      description: meta.description,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Web, macOS, Windows",
+      offers,
+    }],
   };
 }
 
@@ -749,9 +833,20 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
   const path = PUBLIC_PAGE_PATHS[page];
   const canonical = `${url.origin}${path}${explicit ? `?lang=${explicit}` : ""}`;
   const meta = publicPageMeta(page, ctx.t, locale);
-  const [shell, body] = await Promise.all([fetchShell(request, env), pageBody(page, ctx)]);
+  const [shell, pricing] = await Promise.all([
+    fetchShell(request, env),
+    page === "pricing" ? publicPricing(ctx) : undefined,
+  ]);
   if (!shell.ok) return shell;
-  const html = renderDocument(await shell.text(), url.origin, {
+  if (page === "pricing") {
+    ctx.pricing = pricing;
+    const prices = ctx.pricing?.prices ?? [];
+    if (prices.length > 0) {
+      ctx.membershipPrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
+    }
+  }
+  const body = await pageBody(page, ctx);
+  let html = renderDocument(await shell.text(), url.origin, {
     locale,
     title: meta.title,
     description: meta.description,
@@ -761,8 +856,15 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     jsonLd: structuredData(page, ctx, meta, canonical),
     body: body + siteNav(ctx),
   });
+  const noindex = page === "repositories" && repositoryDirectoryNoindex(url.searchParams);
+  if (noindex) {
+    html = html.replace("</head>", '<meta name="robots" content="noindex,follow" data-repository-directory-robots>\n</head>');
+  }
   // x-default 的内容随 Accept-Language 变，告诉缓存别把一种语言发给所有人
-  return htmlResponse(request, shell, html, 200, explicit ? {} : { vary: "Accept-Language" });
+  return htmlResponse(request, shell, html, 200, {
+    ...(!explicit ? { vary: "Accept-Language" } : {}),
+    ...(noindex ? { "x-robots-tag": "noindex,follow" } : {}),
+  });
 }
 
 function repositoryFallbackResponse(id: string, request: Request, shell: Response, template: string): Response {
@@ -898,6 +1000,7 @@ async function routeSeoRequest(
 ): Promise<Response | null> {
   const { pathname } = url;
 
+  if (pathname === "/llms.txt") return llmsTxt(request);
   if (pathname === "/robots.txt") return robotsTxt(url.origin, previewHost);
   if (pathname === "/sitemap.xml") return sitemapXml(request);
 

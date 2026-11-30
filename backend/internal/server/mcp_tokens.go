@@ -79,6 +79,7 @@ func (a *App) requireLifetimeMember(w http.ResponseWriter, r *http.Request) (mod
 		return model.User{}, false
 	}
 	if user.MembershipTier != membershipTierLifetime {
+		a.recordFeatureGateAsync(user, featureGateRoutes[r.Pattern])
 		httpx.ErrorCode(w, http.StatusForbidden, "membership_required", "Lifetime membership is required")
 		return model.User{}, false
 	}
@@ -244,6 +245,9 @@ func (a *App) mcpTokenCreate(w http.ResponseWriter, r *http.Request) {
 		log.Printf("mcp token create commit: %v", err)
 		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
 		return
+	}
+	if body.Scope == "read" || body.Scope == "write" || body.Scope == "agent_read" || body.Scope == "agent_write" {
+		a.recordActivationMilestoneAsync(user.ID, milestoneMCPTokenCreated)
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]any{"token": view, "secret": plainToken})
 }

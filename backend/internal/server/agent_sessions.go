@@ -557,6 +557,7 @@ func (a *App) agentTaskCreate(w http.ResponseWriter, r *http.Request) {
 		agentError(w, err)
 		return
 	}
+	a.recordActivationMilestoneAsync(u.ID, milestoneAssistantFirstTask)
 	// Wake a worker now that the task is durably queued and visible to FOR UPDATE
 	// SKIP LOCKED. The 2s ticker is only the crash-recovery backstop.
 	a.notifyWritingAgent()

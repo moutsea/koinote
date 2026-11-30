@@ -5,6 +5,8 @@
 //   - body 是空数组或空字符串（渲染出一个只有标题的条款）
 //   - 联系邮箱在某一份译文里写错（法律页上的错邮箱等于没有联系方式）
 //   - 某个语言把 legal 整份复制成了另一语言（漏译时最常见的偷懒）
+import { readFileSync } from "node:fs";
+import { publicPageMeta, SITE_TAGLINE, homeStructuredData } from "./_i18n_bundle.mjs";
 import { en } from "./_i18n_bundle.mjs";
 import { zh } from "./_i18n_bundle.mjs";
 import { fr } from "./_i18n_bundle.mjs";
@@ -32,6 +34,38 @@ function eq(label, got, want) {
   else {
     fail += 1;
     console.error(`FAIL  ${label} —— 得到 ${g}，期望 ${w}`);
+  }
+}
+
+// 快照兜底只适用于 MCP 写入，不能承诺关闭历史后网页编辑仍有恢复点。
+const HOME_SNAPSHOT_SCOPE = {
+  en: /MCP writes[^.]*safety snapshot[^.]*full MCP history is off/,
+  zh: /关闭 MCP 完整历史后，MCP 写入[^。]*安全快照/,
+  fr: /historique complet MCP est désactivé, les écritures MCP[^.]*instantané de sécurité/,
+  ja: /MCP の完全な履歴を無効にしても、MCP による書き込み[^。]*安全スナップショット/,
+};
+
+// 首页摘要完整保留定位、Markdown 和 MCP，四语正文均覆盖会员与发布边界。
+for (const [locale, messages] of Object.entries(LOCALES)) {
+  const home = messages.home;
+  const meta = publicPageMeta("home", messages, locale);
+  eq(`${locale} 首页标题共用定位`, meta.title, `Koinote — ${SITE_TAGLINE[locale]}`);
+  eq(`${locale} 摘要无截断`, meta.description, home.subtitle);
+  ok(`${locale} 摘要包含 Markdown/MCP`, /Markdown/.test(meta.description) && /MCP/.test(meta.description));
+  eq(`${locale} 首页功能卡完整`, home.features.length, 6);
+  ok(
+    `${locale} 关闭历史后的安全快照仅承诺 MCP 写入`,
+    HOME_SNAPSHOT_SCOPE[locale].test(home.features[2].desc),
+    home.features[2].desc,
+  );
+  for (const field of ["access", "desktop"]) ok(`${locale} ${field} 非空`, home[field].trim().length > 0);
+  const text = JSON.stringify(home);
+  for (const format of ["Markdown", "HTML", "DOCX", "PDF", "OpenAPI", "credits"]) ok(`${locale} 首页包含 ${format}`, text.includes(format));
+  ok(`${locale} 清除自定义图床承诺`, !/接你自己的图床|own image host|propre hébergeur|自分の画像ホスト/.test(text));
+  const graph = homeStructuredData(messages, locale, "https://koinote.app")["@graph"];
+  for (const entity of graph) {
+    eq(`${locale} ${entity["@type"]} 标题一致`, entity.name, meta.title);
+    eq(`${locale} ${entity["@type"]} 摘要一致`, entity.description, meta.description);
   }
 }
 
@@ -129,8 +163,8 @@ for (let i = 0; i < legalBlobs.length; i += 1) {
   }
 }
 
-// 页脚同理。tagline 是各语言都要自己写的一段话
-const taglines = Object.entries(LOCALES).map(([name, m]) => [name, m.footer.tagline]);
+// 首页与页脚复用的摘要也必须提供各自译文。
+const taglines = Object.entries(LOCALES).map(([name, m]) => [name, m.home.subtitle]);
 for (let i = 0; i < taglines.length; i += 1) {
   for (let j = i + 1; j < taglines.length; j += 1) {
     const [a, tA] = taglines[i];
@@ -143,7 +177,6 @@ for (let i = 0; i < taglines.length; i += 1) {
 //
 // 页脚是全站唯一的条款入口，这几个 key 空了就等于那三页没人能点到。
 const FOOTER_REQUIRED = [
-  "tagline",
   "brandCn",
   "product",
   "legal",
@@ -189,6 +222,60 @@ for (const [path, tokens] of Object.entries(PLACEHOLDERS)) {
     for (const token of tokens) {
       ok(`${name}.${path} 含 ${token}`, String(value).includes(token), value);
     }
+  }
+}
+
+// Pricing copy is consumed by both Worker SSR and React. Tie the advertised
+// allowances to the existing backend constants so a rule change requires review.
+for (const [file, pattern] of [
+  ["backend/internal/server/credits.go", /lifetimeMembershipGrantCredits\s*=\s*int64\(1_000\)/],
+  ["backend/internal/server/wechat_official_publish.go", /wechatDraftSyncCredits\s*=\s*int64\(20\)/],
+  ["backend/internal/server/wechat_official_publish.go", /wechatCoverGenerationCredits\s*=\s*int64\(20\)/],
+  ["backend/internal/server/x.go", /xArticlePublishCredits\s*=\s*int64\(20\)/],
+  ["backend/internal/server/config_snapshots.go", /configSnapshotFreeLimit\s*=\s*1\b/],
+]) {
+  ok(`pricing rules match ${pattern.source}`, pattern.test(readFileSync(file, "utf8")));
+}
+const disabledWords = { zh: "已停用", en: "disabled", fr: "désactivés", ja: "無効化" };
+const renewalWords = { zh: "无自动续费", en: "no automatic renewal", fr: "sans renouvellement automatique", ja: "自動更新なし" };
+const obsoleteClaims = /不消耗 credits|消費しません|no credits|n’en consomme aucun|sans consommer de credits|ne consomme aucun credit/i;
+for (const [locale, messages] of Object.entries(LOCALES)) {
+  const pricing = messages.pricing;
+  const pricingText = JSON.stringify(pricing);
+  ok(`${locale} pricing explains one-time renewal terms`, pricing.lifetimePeriod.includes(renewalWords[locale]));
+  ok(`${locale} pricing retains membership credit grant`, /1[, ]000 credits/.test(pricingText));
+  ok(`${locale} pricing covers three paid operations`, (pricingText.match(/20 credits/g) ?? []).length >= 3);
+  for (const term of ["MCP", "Hub", "Fork", "LLM", "X Article"]) {
+    ok(`${locale} pricing covers ${term}`, pricingText.includes(term));
+  }
+  eq(`${locale} pricing FAQ count`, pricing.faqs.length, en.pricing.faqs.length);
+  eq(`${locale} lifetime feature count`, pricing.lifetimeFeatures.length, en.pricing.lifetimeFeatures.length);
+  for (const [label, text] of Object.entries({
+    pricing: pricing.creditsDescription,
+    model: messages.agentModelSettings.description,
+    channels: messages.llmChannels.description,
+    oldProviderHint: messages.agentReview.byokHint,
+  })) {
+    ok(`${locale}.${label} explains disabled personal channels`, text.includes(disabledWords[locale]));
+    ok(`${locale}.${label} removes free BYOK claim`, !obsoleteClaims.test(text));
+  }
+  ok(`${locale} pricing removes free BYOK claim`, !obsoleteClaims.test(pricingText));
+  ok(`${locale} X draft error discloses charged credits`, messages.errors.x_article_draft_only.includes("20 credits"));
+}
+
+// Hub copy is a string map with English fallbacks, so missing translations need runtime checks.
+const hubCopyKeys = [
+  "hubEyebrow", "hubIntro", "hubMetaDescription", "hubProductIntro", "hubMemberAccess",
+  "hubInstallAccess", "hubFreeFeatures", "hubKoiInstallableHint", "hubCategoryUses",
+  "hubUsageTitle", "hubSnapshotTitle", "hubSnapshotHelp", "hubUpdatesTitle", "hubUpdatesHelp",
+  "hubLoadingTitle", "hubLoadingHelp",
+  ...["design", "development", "agents", "writing", "product", "research", "media", "other"].map((category) => `hubCategoryUse_${category}`),
+];
+for (const [locale, messages] of Object.entries(LOCALES)) {
+  for (const key of hubCopyKeys) {
+    const value = messages.agentWorkspace[key];
+    ok(`${locale}.${key} 非空`, typeof value === "string" && value.trim().length > 0, value);
+    if (locale !== "en") ok(`${locale}.${key} 已翻译`, value !== en.agentWorkspace[key], value);
   }
 }
 
