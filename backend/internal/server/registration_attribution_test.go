@@ -592,7 +592,7 @@ func TestRegistrationAttributionConcurrentPersistence(t *testing.T) {
 					err = tx.Commit(ctx)
 				}
 				if err == nil {
-					err = app.insertProductMilestone(ctx, id, milestoneShareSignup, *source)
+					err = app.insertProductMilestone(ctx, id, milestoneShareSignup, productMilestoneDetails{ShareSource: *source})
 				}
 			}
 			errs <- err

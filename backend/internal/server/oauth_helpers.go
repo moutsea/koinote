@@ -341,7 +341,7 @@ func (a *App) getOrCreateOAuthUser(
 	if err == nil {
 		a.recordProductMilestone(ctx, user.ID, milestoneRegistered)
 		if registration.ShareSignup != nil {
-			a.recordProductMilestone(ctx, user.ID, milestoneShareSignup, *registration.ShareSignup)
+			a.recordProductMilestone(ctx, user.ID, milestoneShareSignup, productMilestoneDetails{ShareSource: *registration.ShareSignup})
 		}
 		a.noteUserActivity(user.ID)
 	}

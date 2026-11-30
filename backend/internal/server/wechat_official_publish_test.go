@@ -865,18 +865,23 @@ func TestWechatDraftHTTPChargesAndReleasesFixedCredits(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests := []struct {
-		name        string
-		failDraft   bool
-		failImage   bool
-		streamed    bool
-		coverMode   string
-		coverSource string
-		savedSource string
-		credits     int64
-		wantStatus  int
-		wantCode    string
-		wantBalance int64
+		name          string
+		failCommit    bool
+		failMilestone bool
+		failDraft     bool
+		failImage     bool
+		streamed      bool
+		coverMode     string
+		coverSource   string
+		savedSource   string
+		credits       int64
+		wantStatus    int
+		wantCode      string
+		wantBalance   int64
 	}{
+		{name: "commit failure records no milestone", failCommit: true, credits: 20, wantStatus: http.StatusInternalServerError, wantCode: "server_error", wantBalance: 20},
+		{name: "streamed commit failure records no milestone", streamed: true, failCommit: true, credits: 20, wantStatus: http.StatusInternalServerError, wantCode: "server_error", wantBalance: 20},
+		{name: "milestone failure preserves sync and charge", failMilestone: true, credits: 20, wantStatus: http.StatusOK},
 		{name: "successful sync charges 20", credits: 20, wantStatus: http.StatusOK, wantBalance: 0},
 		{name: "draft provider error releases 20", credits: 20, failDraft: true, wantStatus: http.StatusBadGateway, wantCode: "wechat_provider_error", wantBalance: 20},
 		{name: "image upload error releases 20", credits: 20, failImage: true, wantStatus: http.StatusBadGateway, wantCode: "wechat_provider_error", wantBalance: 20},
@@ -970,6 +975,9 @@ func TestWechatDraftHTTPChargesAndReleasesFixedCredits(t *testing.T) {
 			if err != nil {
 				t.Fatalf("create document: %v", err)
 			}
+			if test.failCommit || test.failMilestone {
+				rejectActionWrites(t, app, user.ID, test.failCommit)
+			}
 			content := "<p>Article body</p>"
 			if test.failImage {
 				content += `<img src="` + coverDataURL + `">`
@@ -1040,6 +1048,11 @@ func TestWechatDraftHTTPChargesAndReleasesFixedCredits(t *testing.T) {
 					t.Fatalf("draft code=%q want=%q", payload.Code, test.wantCode)
 				}
 			}
+			wantActions := map[productMilestone]string{}
+			if test.wantStatus == http.StatusOK && !test.failMilestone {
+				wantActions[milestoneFirstSyncWechatDraft] = ""
+			}
+			assertActionMilestones(t, app, user.ID, wantActions)
 			balance, err := app.loadCreditBalance(context.Background(), user.ID)
 			if err != nil {
 				t.Fatalf("load credit balance: %v", err)

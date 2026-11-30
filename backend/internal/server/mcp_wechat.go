@@ -248,6 +248,7 @@ func (a *App) mcpPushWechatDraft(ctx context.Context, _ *mcp.CallToolRequest, in
 	}
 
 	draftCreditsCommitted = true
+	a.recordProductMilestone(ctx, principal.User.ID, milestoneFirstSyncWechatDraft)
 	result = "success"
 	return nil, mcpWechatDraftOutput{
 		MediaID: mediaID, AccountID: account.AccountID, DocID: doc.DocID, Title: doc.Title,

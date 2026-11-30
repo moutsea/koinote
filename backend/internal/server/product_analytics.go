@@ -13,15 +13,26 @@ import (
 
 type productMilestone string
 
+// Optional server-owned fields are constrained to each event by PostgreSQL.
+type productMilestoneDetails struct {
+	ShareSource signupShareSource
+	Detail      string
+}
+
 const (
-	milestoneRegistered        productMilestone = "registered"
-	milestoneShareSignup       productMilestone = "share_signup"
-	milestoneFirstDocument     productMilestone = "first_document"
-	milestoneFirstUpload       productMilestone = "first_upload"
-	milestoneFirstExport       productMilestone = "first_export"
-	milestoneMCPConnected      productMilestone = "mcp_connected"
-	milestoneCheckoutStarted   productMilestone = "checkout_started"
-	milestoneCheckoutCompleted productMilestone = "checkout_completed"
+	milestoneRegistered           productMilestone = "registered"
+	milestoneShareSignup          productMilestone = "share_signup"
+	milestoneFirstShare           productMilestone = "first_share"
+	milestoneFirstSyncWechatDraft productMilestone = "first_sync_wechat_draft"
+	milestoneFirstPublishZhihu    productMilestone = "first_publish_zhihu"
+	milestoneFirstPublishX        productMilestone = "first_publish_x"
+	milestoneFirstSyncXDraft      productMilestone = "first_sync_x_draft"
+	milestoneFirstDocument        productMilestone = "first_document"
+	milestoneFirstUpload          productMilestone = "first_upload"
+	milestoneFirstExport          productMilestone = "first_export"
+	milestoneMCPConnected         productMilestone = "mcp_connected"
+	milestoneCheckoutStarted      productMilestone = "checkout_started"
+	milestoneCheckoutCompleted    productMilestone = "checkout_completed"
 )
 
 // activityTracker 避免编辑器自动保存时反复对同一用户、同一天执行
@@ -81,18 +92,28 @@ func (t *activityTracker) firstToday(userID int, now time.Time) bool {
 	return true
 }
 
-func (a *App) recordProductMilestone(ctx context.Context, userID int, event productMilestone, sources ...signupShareSource) {
+func (a *App) recordProductMilestone(ctx context.Context, userID int, event productMilestone, details ...productMilestoneDetails) {
 	if a.db == nil || userID <= 0 {
 		return
 	}
-	if err := a.insertProductMilestone(ctx, userID, event, sources...); err != nil {
-		log.Printf("product milestone %s: %v", event, err)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := a.insertProductMilestone(ctx, userID, event, details...); err != nil {
+		// Database errors can include rejected row values. Log only their type.
+		log.Printf("product milestone %s failed (%T)", event, err)
 	}
 }
 
-func (a *App) insertProductMilestone(ctx context.Context, userID int, event productMilestone, sources ...signupShareSource) error {
+func (a *App) insertProductMilestone(ctx context.Context, userID int, event productMilestone, details ...productMilestoneDetails) error {
+	if len(details) > 1 {
+		return errors.New("multiple milestone details")
+	}
+	var fields productMilestoneDetails
+	if len(details) == 1 {
+		fields = details[0]
+	}
 	if event == milestoneShareSignup {
-		if len(sources) != 1 || !shareSourceKeyPattern.MatchString(sources[0].Key) {
+		if !shareSourceKeyPattern.MatchString(fields.ShareSource.Key) || fields.Detail != "" {
 			return errors.New("share signup requires verified source")
 		}
 		// 新账号提交后尽力记录，OAuth 期间撤销、轮换或删除的分享不会计数。
@@ -104,14 +125,23 @@ func (a *App) insertProductMilestone(ctx context.Context, userID int, event prod
               AND encode(sha256(convert_to(d.share_token, 'UTF8')), 'hex') = $3::text
             FOR KEY SHARE OF u
             ON CONFLICT (user_id, event_name) DO NOTHING
-        `, userID, sources[0].DocumentID, sources[0].Key)
+        `, userID, fields.ShareSource.DocumentID, fields.ShareSource.Key)
 		return err
 	}
 	_, err := a.db.Exec(ctx, `
-		INSERT INTO product_milestones (user_id, event_name, occurred_at)
-		SELECT id, $2, now() FROM users WHERE id = $1 FOR KEY SHARE
-		ON CONFLICT (user_id, event_name) DO NOTHING
-	`, userID, string(event))
+		WITH recorded AS (
+			INSERT INTO product_milestones (user_id, event_name, occurred_at, detail)
+			SELECT id, $2::text, now(), NULLIF($3::text, '') FROM users WHERE id = $1 FOR KEY SHARE
+			ON CONFLICT (user_id, event_name) DO NOTHING
+			RETURNING occurred_at
+		)
+		UPDATE product_analytics_meta
+		SET action_milestones_started_at = (SELECT occurred_at FROM recorded)
+		WHERE singleton AND action_milestones_started_at IS NULL
+		  AND $2::text IN ('first_share', 'first_sync_wechat_draft', 'first_publish_zhihu',
+		                   'first_publish_x', 'first_sync_x_draft')
+		  AND EXISTS (SELECT 1 FROM recorded)
+	`, userID, string(event), fields.Detail)
 	return err
 }
 

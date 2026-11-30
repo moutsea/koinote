@@ -185,16 +185,23 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 		hashArg = passwordHash.String
 	}
 
-	if _, err := a.db.Exec(r.Context(), `
+	updated, err := a.db.Exec(r.Context(), `
 		UPDATE documents
 		SET share_token = $3, share_access = $4, share_password_hash = $5,
 		    shared_at = COALESCE(shared_at, now())
 		WHERE doc_id = $1 AND user_id = $2 AND trashed_at IS NULL
-	`, docID, user.ID, token, access, hashArg); err != nil {
+	`, docID, user.ID, token, access, hashArg)
+	if err != nil {
 		log.Printf("share create: %v", err)
 		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
 		return
 	}
+
+	if updated.RowsAffected() == 0 {
+		httpx.ErrorCode(w, http.StatusNotFound, "not_found", "Document not found")
+		return
+	}
+	a.recordProductMilestone(r.Context(), user.ID, milestoneFirstShare, productMilestoneDetails{Detail: access})
 
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"share": map[string]any{

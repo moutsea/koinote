@@ -617,6 +617,7 @@ func (a *App) wechatDraftCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	draftCreditsCommitted = true
+	a.recordProductMilestone(r.Context(), user.ID, milestoneFirstSyncWechatDraft)
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"draft": map[string]string{"mediaId": mediaID},
 	})
