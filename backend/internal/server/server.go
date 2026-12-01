@@ -124,6 +124,7 @@ func (a *App) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", a.health)
+	mux.HandleFunc("/api/metrics/", a.metrics)
 	mux.HandleFunc("GET /api/auth/turnstile", a.authTurnstileConfig)
 	mux.HandleFunc("POST /api/auth/register", a.authRegister)
 	mux.HandleFunc("POST /api/auth/verification-code", a.authVerificationCode)
