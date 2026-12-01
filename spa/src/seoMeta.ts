@@ -31,8 +31,8 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   mcpOpenCode: "/docs/mcp/opencode",
   mcpOpenClaw: "/docs/mcp/openclaw",
   versionGuide: "/docs/version-history",
-  aiGuide: "/docs/ai-optimization",
-  aiCase: "/docs/ai-optimization/case",
+  aiGuide: "/docs/ai-assistant",
+  aiCase: "/docs/ai-assistant/case",
   wechatGuide: "/docs/wechat-official-account",
   changelog: "/changelog",
   privacy: "/privacy",
@@ -41,9 +41,11 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   repositories: "/repositories",
 };
 
-const PAGE_BY_PATH = new Map(
-  Object.entries(PUBLIC_PAGE_PATHS).map(([page, path]) => [path, page as PublicPage]),
-);
+const PAGE_BY_PATH = new Map<string, PublicPage>([
+  ...Object.entries(PUBLIC_PAGE_PATHS).map(([page, path]) => [path, page as PublicPage] as const),
+  ["/docs/ai-optimization", "aiGuide"],
+  ["/docs/ai-optimization/case", "aiCase"],
+]);
 
 export function publicPageForPath(pathname: string): PublicPage | null {
   return PAGE_BY_PATH.get(pathname) ?? null;
@@ -125,9 +127,9 @@ export function publicPageMeta(
     case "versionGuide":
       return page(t.footer.versionHistoryGuide, t.versionGuide.title, t.versionGuide.subtitle);
     case "aiGuide":
-      return page(t.footer.aiGuide, t.aiGuide.title, t.aiGuide.subtitle);
+      return page(t.aiGuide.title, null, t.aiGuide.subtitle);
     case "aiCase":
-      return page(t.aiGuide.caseOriginalTitle, null, t.aiGuide.caseOriginalDescription);
+      return page(t.aiGuide.caseOriginalEyebrow, t.aiGuide.caseOriginalTitle, t.aiGuide.caseOriginalDescription);
     case "wechatGuide":
       return page(t.wechatGuide.eyebrow, t.wechatGuide.title, t.wechatGuide.subtitle);
     case "changelog":
@@ -143,6 +145,34 @@ export function publicPageMeta(
         t.agentWorkspace.hubMetaDescription,
       );
   }
+}
+
+/** 助手指南与历史案例的面包屑，浏览器和 Worker 使用同一规范地址与语言。 */
+export function aiAssistantStructuredData(
+  target: "aiGuide" | "aiCase",
+  t: Messages,
+  locale: Locale,
+  canonical: string,
+) {
+  const url = new URL(canonical);
+  const meta = publicPageMeta(target, t, locale);
+  const crumbs = [
+    { name: t.footer.home, item: `${url.origin}/${url.search}` },
+    { name: t.footer.docsCenter, item: `${url.origin}${PUBLIC_PAGE_PATHS.docs}${url.search}` },
+  ];
+  if (target === "aiCase") {
+    crumbs.push({ name: t.footer.aiGuide, item: `${url.origin}${PUBLIC_PAGE_PATHS.aiGuide}${url.search}` });
+  }
+  crumbs.push({ name: meta.title.replace(/ — Koinote$/, ""), item: canonical });
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((crumb, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      ...crumb,
+    })),
+  };
 }
 
 /** 首页实体与社交图片由 Worker 和浏览器共用。 */

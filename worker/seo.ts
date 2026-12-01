@@ -32,6 +32,7 @@ import {
   publicPageMeta,
   repositoryPageTitle,
   homeStructuredData,
+  aiAssistantStructuredData,
   SITE_OG_IMAGE_PATH,
   PAGE_STRUCTURED_DATA_ID,
   clipDescription,
@@ -437,6 +438,8 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
         p(g.subtitle),
         titled(g.checks),
         section(g.faqTitle, ...g.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`)),
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.aiCase), g.caseSourceCta)}</p>`,
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.pricing), g.pricingCta)}</p>`,
       ].join("");
     }
     case "aiCase": {
@@ -702,12 +705,12 @@ function structuredData(page: PublicPage, ctx: RenderContext, meta: { title: str
   if (page === "home") {
     return homeStructuredData(ctx.t, ctx.locale, ctx.origin);
   }
+  if (page === "aiGuide" || page === "aiCase") {
+    return aiAssistantStructuredData(page, ctx.t, ctx.locale, url);
+  }
   const crumbs: Array<{ name: string; item: string }> = [{ name: ctx.t.footer.home, item: home }];
   if (PUBLIC_PAGE_PATHS[page].startsWith("/docs/")) {
     crumbs.push({ name: ctx.t.footer.docsCenter, item: `${ctx.origin}${PUBLIC_PAGE_PATHS.docs}` });
-  }
-  if (page === "aiCase") {
-    crumbs.push({ name: ctx.t.footer.aiGuide, item: `${ctx.origin}${PUBLIC_PAGE_PATHS.aiGuide}` });
   }
   crumbs.push({ name: meta.title.replace(/ — Koinote$/, ""), item: url });
   const breadcrumb = {

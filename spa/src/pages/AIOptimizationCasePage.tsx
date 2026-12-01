@@ -11,7 +11,7 @@ import { useI18n } from "../i18n";
 import { CASE_ORIGINAL_MARKDOWN } from "../aiOptimizationCase";
 
 export function AIOptimizationCasePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const guide = t.aiGuide;
   const extensions = useMemo(() => createEditorExtensions(""), []);
   const content = useMemo(
@@ -32,7 +32,8 @@ export function AIOptimizationCasePage() {
       <PageContainer className="relative flex-1 py-12 sm:py-16">
         <div className="mx-auto max-w-3xl">
           <Link
-            to="/docs/ai-optimization"
+            to="/docs/ai-assistant"
+            search={{ lang: locale }}
             className="inline-flex items-center gap-2 text-sm font-medium transition hover:opacity-75"
             style={{ color: "var(--ink-mid)" }}
           >

@@ -87,6 +87,12 @@ func TestRegistrationAttributionCleaning(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]string{
+		"/docs/ai-assistant?lang=zh&utm_source=search#guide": "/docs/ai-assistant",
+		"/docs/ai-assistant/case/":                           "/docs/ai-assistant/case",
+		"/docs/ai-optimization":                              "/docs/ai-optimization",
+		"/docs/ai-optimization/case":                         "/docs/ai-optimization/case",
+		"/docs/ai-assistant/private-document":                "",
+
 		"/share/" + strings.Repeat("a", 32) + "?password=secret": "/share/:token",
 		"/editor/private-document":                               "/editor/:docId", "/repositories/123": "/repositories/:repositoryId",
 		"/agent/workspaces/42": "/agent/workspaces/:workspaceId", "/editor/a/b": "", "/editor/%2fsecret": "", "/": "/",

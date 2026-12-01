@@ -42,20 +42,20 @@ ok(
 );
 ok(
   "专项指南从文档中心可达",
-  /to="\/docs\/ai-optimization"/.test(page) &&
+  /to="\/docs\/ai-assistant"/.test(page) &&
     /to="\/docs\/mcp"/.test(page) &&
     /to="\/docs\/version-history"/.test(page),
-  "AI 优化、MCP 与版本指南都应保留独立入口",
+  "站内 AI 助手、MCP 与版本指南都应保留独立入口",
 );
 ok(
-  "AI 优化有独立公开指南",
-  /path:\s*["']\/docs\/ai-optimization["']/.test(main) &&
+  "站内 AI 助手有独立公开指南",
+  /path:\s*["']\/docs\/ai-assistant["']/.test(main) &&
     /import\(["'].\/pages\/AIOptimizationGuidePage["']\)/.test(main),
   "指南需要可直接分享的公开路由",
 );
 ok(
   "AI 案例原文有独立只读归档",
-  /path:\s*["']\/docs\/ai-optimization\/case["']/.test(main) &&
+  /path:\s*["']\/docs\/ai-assistant\/case["']/.test(main) &&
     /import\(["'].\/pages\/AIOptimizationCasePage["']\)/.test(main) &&
     /editable:\s*false/.test(aiCase) &&
     /import \{ CASE_ORIGINAL_MARKDOWN \} from "\.\.\/aiOptimizationCase"/.test(aiCase) &&
@@ -65,7 +65,7 @@ ok(
   "公开指南不能链接本地私有文档，应提供稳定且能显示原图的审阅前归档",
 );
 ok(
-  "Koi AI 指南展示文章操作步骤及常见问题",
+  "站内 AI 助手指南展示文章操作步骤及常见问题",
   /guide\.checks\.map/.test(aiGuide) &&
     /guide\.faqs\.map/.test(aiGuide) &&
     /<details/.test(aiGuide) && /<summary/.test(aiGuide),
@@ -79,7 +79,7 @@ ok(
   "指南不应在真实案例后重复展示独立的边界与版本恢复模块",
 );
 ok(
-  "Koi AI 指南保留会员与 credits 入口",
+  "站内 AI 助手指南保留会员与 credits 入口",
   /to="\/pricing"/.test(aiGuide) &&
     !/to="\/editor"/.test(aiGuide) &&
     !/to="\/ai-settings"/.test(aiGuide),
@@ -102,7 +102,7 @@ ok(
 ok(
   "顶部菜单包含文档中心与 AI 指南",
   /<HeaderDocsMenuItem\s+to="\/docs"/.test(shell) &&
-    /<HeaderDocsMenuItem\s+to="\/docs\/ai-optimization"/.test(shell),
+    /<HeaderDocsMenuItem\s+to="\/docs\/ai-assistant"/.test(shell),
   "文档索引和 AI 指南不能只藏在页脚",
 );
 ok(
@@ -114,8 +114,22 @@ ok(
 ok(
   "页脚包含文档中心与 AI 指南",
   /<FooterRoute to="\/docs">\{t\.footer\.docsCenter\}<\/FooterRoute>/.test(footer) &&
-    /<FooterRoute to="\/docs\/ai-optimization">/.test(footer),
+    /<FooterRoute to="\/docs\/ai-assistant">/.test(footer),
   "公开文档和 AI 指南都需要稳定的全站入口",
+);
+
+ok(
+  "旧指南与案例保留客户端兼容跳转",
+  /path: "\/docs\/ai-optimization"/.test(main) &&
+    /path: "\/docs\/ai-optimization\/case"/.test(main) &&
+    /redirect\(\{ to: "\/docs\/ai-assistant", search: true, hash: true, replace: true/.test(main) &&
+    /redirect\(\{ to: "\/docs\/ai-assistant\/case", search: true, hash: true, replace: true/.test(main),
+);
+ok(
+  "指南和历史案例互相可达并保留语言",
+  /to="\/docs\/ai-assistant\/case"/.test(aiGuide) &&
+    /search=\{\{ lang: locale \}\}/.test(aiGuide) &&
+    /search=\{\{ lang: locale \}\}/.test(aiCase),
 );
 
 console.log(`文档中心：${pass} 通过，${fail} 失败`);

@@ -4,7 +4,7 @@ import { PageContainer } from "../components/PageContainer";
 import { useI18n } from "../i18n";
 
 export function AIOptimizationGuidePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const guide = t.aiGuide;
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -39,6 +39,16 @@ export function AIOptimizationGuidePage() {
             </details>
           ))}
         </section>
+        <p>
+          <Link
+            to="/docs/ai-assistant/case"
+            search={{ lang: locale }}
+            className="font-semibold"
+            style={{ color: "var(--cinnabar)" }}
+          >
+            {guide.caseSourceCta}
+          </Link>
+        </p>
         <Link
           to="/pricing"
           className="font-semibold"

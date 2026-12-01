@@ -116,7 +116,7 @@ export function AppFooter() {
                 </FooterExternal>
                 <FooterRoute to="/pricing">{t.footer.pricing}</FooterRoute>
                 <FooterRoute to="/docs">{t.footer.docsCenter}</FooterRoute>
-                <FooterRoute to="/docs/ai-optimization">
+                <FooterRoute to="/docs/ai-assistant">
                   {t.footer.aiGuide}
                 </FooterRoute>
                 <FooterRoute to="/docs/mcp">{t.footer.mcpGuide}</FooterRoute>

@@ -196,7 +196,7 @@ export function DocsPage() {
               icon={<Logo className="h-5 w-5" />}
               title={t.docsCenter.aiTitle}
               description={t.docsCenter.aiDescription}
-              to="/docs/ai-optimization"
+              to="/docs/ai-assistant"
               action={t.docsCenter.readGuide}
             />
             <GuideCard
@@ -256,7 +256,7 @@ function GuideCard({
   title: string;
   description: string;
   to:
-    | "/docs/ai-optimization"
+    | "/docs/ai-assistant"
     | "/docs/mcp"
     | "/docs/version-history"
     | "/docs/wechat-official-account";

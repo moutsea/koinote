@@ -59,6 +59,19 @@ for (const [path, expected] of [
   ["https://koinote.app/docs", undefined], ["//evil.test", undefined],
 ]) assert.equal(current.module.attributionLandingPath(path), expected);
 
+for (const path of ["/docs/ai-assistant", "/docs/ai-assistant/case", "/docs/ai-optimization", "/docs/ai-optimization/case"]) {
+  current = await page(`https://koinote.app${path}?lang=zh&utm_source=guide&query=private#section`);
+  context = await current.module.registrationContext();
+  assert.equal(context.firstTouch.landingPath, path);
+  assert.equal(context.firstTouch.utmSource, "guide");
+  const saved = current.storage.get(storageKey);
+  assert.equal(saved.includes("private"), false);
+  current = await page("https://koinote.app/register", "", current.storage);
+  assert.equal((await current.module.registrationContext()).firstTouch.landingPath, path);
+  assert.equal(current.storage.get(storageKey), saved, "stored legacy first touch remains valid");
+}
+assert.equal(current.module.attributionLandingPath("/docs/ai-assistant/private-document"), undefined);
+
 for (const referrer of ["https://koinote.app/docs", "https://accounts.google.com/", "http://127.0.0.1/", "https://user:password@search.test/query?q=secret"]) {
   current = await page("https://koinote.app/?utm_source=https://evil.test& something=secret", referrer);
   context = await current.module.registrationContext();
