@@ -38,7 +38,7 @@ import {
 import { AGENT_CREDITS_QUERY_KEY, getAgentCredits } from "../api";
 import { useSession, useLogout } from "../auth";
 import { applyTheme, readStoredTheme, type Theme } from "../theme";
-import { defaultSiteTitle, HTML_LANG, notFoundTitle, pageOwnsMeta, publicPageForPath, publicPageMeta } from "../seoMeta";
+import { defaultSiteTitle, HTML_LANG, PUBLIC_PAGE_PATHS, notFoundTitle, pageOwnsMeta, publicPageForPath, publicPageMeta } from "../seoMeta";
 import { fitHeaderNav, sameNavSet, type HeaderNavKey } from "../headerNavCore";
 import {
   useI18n,
@@ -125,7 +125,14 @@ export function AppShell() {
   // canonical 的 lang 从 router 状态读：路由切换时这里的 effect 先于浏览器地址
   // 更新执行，此时读 window.location 拿到的还是上一页的查询串
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
-  const { t, locale, setLocale } = useI18n();
+  // 页面卸载可能还原它接管的社交标签，导航完成后再同步一次最终 head。
+  const resolvedHref = useRouterState({ select: (s) => s.resolvedLocation?.href });
+  const { t, locale, setLocale, setRouteLocale } = useI18n();
+  useEffect(() => {
+    const requested = new URLSearchParams(searchStr).get("lang");
+    const explicit = LOCALES.find((value) => value === requested);
+    if (explicit) setRouteLocale(explicit);
+  }, [searchStr, setRouteLocale]);
   const localModeRouteBlocked = localMode && !isLocalModeAllowedPath(pathname);
   const [desktopBillingNotice, setDesktopBillingNotice] =
     useState<DesktopBillingEventDetail | null>(() =>
@@ -297,13 +304,13 @@ export function AppShell() {
     wechatLabel: t.settingsPage.wechat,
   };
 
-  // 路由切换时同步 title / description / canonical。首屏由 Worker 按同一份
+  // 路由切换时同步 title / description / canonical / hreflang。首屏由 Worker 按同一份
   // seoMeta 渲染好，这里只负责之后的客户端跳转。分享页和仓库详情页的标题和描述
   // 由页面按数据设置（父组件 effect 晚于子组件执行，这里改了会把它覆盖掉），
   // 这里只跳过这两项，canonical 照常更新。
   useEffect(() => {
     const owned = !notFound && pageOwnsMeta(pathname);
-    const page = publicPageForPath(pathname);
+    const page = notFound ? null : publicPageForPath(pathname.toLowerCase().replace(/\/+$/, "") || "/");
     if (!owned) {
       const meta = publicPageMeta(page ?? "home", t, locale);
       document.title = notFound
@@ -323,11 +330,28 @@ export function AppShell() {
       canonical.rel = "canonical";
       document.head.appendChild(canonical);
     }
+    if (canonical && !owned && !page) {
+      canonical.remove();
+      canonical = null;
+    }
     if (canonical) {
       // 只认受支持的 lang，与 Worker 一致；?lang=de 之类的垃圾值不能各自成为规范地址
       const lang = owned ? null : new URLSearchParams(searchStr).get("lang");
       const valid = lang && (LOCALES as readonly string[]).includes(lang) ? lang : null;
-      canonical.href = `${window.location.origin}${pathname}${valid ? `?lang=${valid}` : ""}`;
+      const path = page ? PUBLIC_PAGE_PATHS[page] : pathname;
+      canonical.href = `${window.location.origin}${path}${valid ? `?lang=${valid}` : ""}`;
+    }
+    // 首屏的语言链接属于之前的路径。离开公开页时也清理，避免应用或详情页继承它们。
+    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((link) => link.remove());
+    if (page) {
+      const base = `${window.location.origin}${PUBLIC_PAGE_PATHS[page]}`;
+      for (const language of [...LOCALES, "x-default"] as const) {
+        const link = document.createElement("link");
+        link.rel = "alternate";
+        link.hreflang = language === "x-default" ? language : HTML_LANG[language];
+        link.href = language === "x-default" ? base : `${base}?lang=${language}`;
+        document.head.appendChild(link);
+      }
     }
     // Keep social metadata aligned when entering the Hub and when leaving it for another public page.
     if (!notFound && page) {
@@ -347,7 +371,7 @@ export function AppShell() {
         document.head.appendChild(tag);
       }
     }
-  }, [pathname, searchStr, notFound, t, locale]);
+  }, [pathname, searchStr, resolvedHref, notFound, t, locale]);
 
   const lockRootScroll = shouldLockRootScroll(pathname);
   useEffect(() => {
@@ -1270,7 +1294,7 @@ function LocaleSwitcher({
     // 地址里带着 ?lang= 时一并改掉，否则刷新后又被参数切回旧语言。走 router
     // 的 history 而不是直接 replaceState：后者不通知 router，它记着的地址
     // 还是旧的，之后基于当前 search 的跳转会把旧 lang 写回去。
-    const url = new URL(window.location.href);
+    const url = new URL(router.state.location.href, window.location.origin);
     if (url.searchParams.has("lang")) {
       url.searchParams.set("lang", next);
       router.history.replace(`${url.pathname}${url.search}${url.hash}`, router.history.location.state);

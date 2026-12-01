@@ -47,6 +47,8 @@ function detectLocale(): Locale {
 interface I18nContextValue {
   locale: Locale;
   setLocale: (l: Locale) => void;
+  /** 路由显式语言只作用于当前会话，不覆盖用户主动保存的偏好。 */
+  setRouteLocale: (l: Locale) => void;
   t: Messages;
 }
 
@@ -74,7 +76,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t: MESSAGES[locale] }),
+    () => ({ locale, setLocale, setRouteLocale: setLocaleState, t: MESSAGES[locale] }),
     [locale, setLocale],
   );
 

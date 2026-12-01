@@ -246,6 +246,29 @@ try {
   assert.equal(await sitemapHead.text(), "");
   assert.equal(backendCalls, beforeSitemap, "sitemap GET/HEAD 均不依赖后端仓库 feed");
 
+  // 所有公开语言 URL 都应与 sitemap 的语言组和 Worker 声明一致。
+  for (const path of publicPaths) {
+    const base = `https://koinote.app${path}`;
+    const expectedAlternates = {
+      ...Object.fromEntries(Object.entries(languages).map(([locale, htmlLang]) => [htmlLang, `${base}?lang=${locale}`])),
+      "x-default": base,
+    };
+    for (const locale of [null, "", "de", ...Object.keys(languages)]) {
+      const canonical = base + (languages[locale] ? `?lang=${locale}` : "");
+      const search = locale === null ? "" : `?utm_source=seo&lang=${locale}`;
+      const response = await get(path + search);
+      assert.equal(response.status, 200);
+      const document = new DOMParser().parseFromString(await response.text(), "text/html");
+      assert.deepEqual([...document.querySelectorAll('link[rel="canonical"]')].map((node) => node.getAttribute("href")), [canonical]);
+      const alternates = [...document.querySelectorAll('link[rel="alternate"][hreflang]')];
+      assert.equal(alternates.length, 5);
+      assert.deepEqual(Object.fromEntries(alternates.map((node) => [node.getAttribute("hreflang"), node.getAttribute("href")])), expectedAlternates);
+      const head = await worker.fetch(new Request(base + search, { method: "HEAD" }), env());
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), "");
+    }
+  }
+
   // 公开页：按语言渲染独立的 meta 与正文
   const zhPricing = await get("/pricing?lang=zh", { "if-none-match": '"shell"' });
   assert.equal(zhPricing.status, 200, "条件请求头要剥掉，否则 304 没有正文可注入");
