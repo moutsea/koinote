@@ -158,11 +158,11 @@ https://developers.google.com/webmaster-tools/v1/sitemaps
 
 | 项目 | 根因或依赖 | 实际改动及影响链路 | 验证结果与限制 |
 | --- | --- | --- | --- |
-| SPA alternate 残留 | AppShell 未同步 hreflang | 开发后填写 | 当前仅源码确认，待真实客户端回归 |
-| 路由与语言同步 | provider 初始化与路由后续变动分离 | 开发后填写 | 当前仅源码确认，待导航/菜单/历史回归 |
-| sitemap 干净集合 | 已由 P0 #6 实现，后续 MCP 扩充公开页 | 本卡复用并回归 | 本轮线上 85 loc 核查通过，最终实现回归待执行 |
-| GSC 提交 | 授权写入和 Google 处理 | 操作者执行后填写 | 尚未提交或回读，当前状态未知 |
-| 文档隔离 | 内部需求禁止进入公开输出 | 本轮新增本文 | 源码/入口检查见下节，最终构建产物待查 |
+| SPA alternate 残留 | AppShell 未同步 hreflang，HomePage 卸载还原旧 og:url | 同一路由 effect 更新 canonical、完整语言组和最终社交标签，离开公开页时清理 | 修前残留已复现，修后 106 次客户端 head 检查通过，完整浏览器验收留在上线阶段 |
+| 路由与语言同步 | provider 初始化与路由后续变动分离 | 显式语言导航更新会话状态，菜单主动选择继续保存偏好，菜单 URL 从 router 读取 | 修前 en/zh 不一致已复现，菜单、重挂载刷新、前进后退和偏好隔离通过 |
+| sitemap 干净集合 | 已由 P0 #6 实现，后续 MCP 扩充公开页 | 复用现有生成逻辑，补全部公开路径的语言回归 | 85 loc 完整集合、GET/HEAD 零 feed 回源及 119 组服务端 GET/HEAD 通过 |
+| GSC 提交 | 授权写入和 Google 处理 | 操作者执行后填写，准确地址和步骤已交付 | 尚未提交或回读，当前状态未知，留在授权上线验收阶段 |
+| 文档隔离 | 内部需求禁止进入公开输出 | 本轮新增本文 | SPA 135 个文件、Worker 47 个输入及 7 个产物均扫描通过，相关标识零命中 |
 
 GSC 覆盖异常、语言重复与公开页展示变化在上线后观察，保留卡面原始统计区间和太平洋时区口径。这些长期指标不作为本 PR 合并条件。
 
@@ -197,3 +197,50 @@ GSC 覆盖异常、语言重复与公开页展示变化在上线后观察，保�
 - `npm run typecheck:spa` 退出 0。两个修改测试脚本语法及 git diff --check 通过。
 - 本地 HTTP/ASSETS、账号和无关后台组件采用模拟，实际执行真实 Worker、AppShell、HomePage、I18nProvider 和 TanStack 路由，DOM 为 linkedom。该结果属于运行时代码回归，完整浏览器视觉、真实登录与外部服务未在本项执行。
 - 单独自审了 AppShell 路由输入、规范路径集合、meta effect、首页 effect 清理、页面语言组和现有 noindex 组件职责。第一提交仅覆盖网址标签生命周期，下一提交完成语言状态同步。
+
+
+## 开发记录二 · 2026-12-01
+
+本轮读回卡面为 IN_PROGRESS，前一阶段的流转错误保留为历史。工作流配置为开发完成后进入独立评审，独立 PASS 后进入「开 PR」阶段，由该阶段创建本卡唯一 OPEN PR。实际 BASE_SHA 为 `fb1aa987966ffebfb6466d345f4b69768d7148f7`，第一提交为 `f062a175db3d8a61d949ffee558cd65559892ee4`。最终 HEAD 记录在 Kandev 计划和开发交接中。
+
+第二项根因为 I18nProvider 只在初始化时读取 URL lang，后续路由搜索参数变化没有更新正文和 html lang。修前真实路由由英文首页导航至中文定价时，断言期望 zh、实际 en。修复在现有 context 增加 setRouteLocale，直接复用状态 setter，由 AppShell 监听当前 searchStr 并传入已支持的语言。主动选择继续走 setLocale 保存偏好。菜单构造 URL 时读取 router 当前地址，保留其他查询参数与 hash。
+
+受影响链路为路由搜索参数、I18nProvider 状态、页面翻译、html lang、桌面菜单语言以及 AppShell head 更新。完整客户端回归覆盖所有公开页、有效和无效语言、应用入口、详情往返、未知页、大小写及尾斜杠、四语菜单选择、前进后退和保存偏好隔离。刷新场景使用 provider 重挂载。实际执行 AppShell、HomePage、I18nProvider 和 TanStack Router，其余页面正文用读取同一 context 的简单标题组件承载，账号和无关后台组件使用适配器。DOM 为 linkedom。
+
+服务端新增 17 路径乘以无参数、空 lang、无效 lang 和四种有效 lang，共 119 组 GET/HEAD。沿用 sitemap 的 85 个 loc 完整集合和零 feed 回源断言。test:seo 输出的 asset fetch/body failed 来自既有故障注入场景，各自断言通过。
+
+第二提交自审已检查路由输入、菜单 replace、持久偏好、HomePage 清理、meta 生命周期及相关消费者。运行时代码只改 AppShell 和 I18nProvider。需求范围内复用现有 Worker、路由和 sitemap 实现。
+
+### 已执行的本地验证
+
+- `npm run test:seo` 退出 0。SEO checks passed，Pricing SSR 与 React 原有回归通过，HomePage DOM checks passed，60 次语言渲染和 12 次挂载/卸载，SEO navigation checks passed，106 次公开页 head 检查及菜单、刷新、前进后退、偏好隔离通过。
+- `npm run test:i18n` 退出 0，1116 passed，0 failed。
+- `npm run test:header-nav` 退出 0，header nav checks passed。
+- `npm run test:docs-center` 退出 0，14 通过，0 失败。
+- `npm run test:backend-origin` 退出 0，24 passed，0 failed，0 skipped。记账失败日志来自错误路径模拟。
+- `npm run test:share-og` 退出 0，share OpenGraph checks passed。
+- `npm run test:security-headers` 退出 0，39 通过，0 失败。
+- `npm run test:desktop-menu` 退出 0，22 actions wired。
+- `node --check scripts/_check_seo.mjs`、`node --check scripts/_check_seo_navigation.mjs` 与 `git diff --check` 已通过。
+- package.json 和仓库均未配置 lint 命令或 ESLint/Biome 配置。
+
+- `npm run test:agent-workspace` 退出 0，耗时 24.7 秒，包含 Hub 路由、robots 生命周期、账户/路由切换、导入错误恢复和分享回归。输出包含 MockTimers 实验 API 提示。
+- `npm run typecheck` 退出 0，耗时 13.5 秒，SPA 和 Worker tsc 均通过，Wrangler types --check 输出 Types at worker-configuration.d.ts are up to date。
+- `npm run build` 退出 0，命令耗时 9.0 秒，Vite 输出 built in 8.33s。构建包含字体路径解析和大于 500 kB chunk 的提示，现有字体复制插件输出已复制 20 个字体，随后确认 20 个 woff2、index.html、JS 和 CSS 均存在。
+- 扫描 SPA 全部 135 个产物文件的路径与字节，internal-docs、本文文件名、卡号及本文标题均为零命中。
+
+启动工作区套件、类型检查和构建前分别检查宿主机负载与内存。等待其他 Go/Node 重任务退出后串行执行，三项启动时 MemAvailable 分别为 22,445,068 / 21,428,328 / 22,347,112 kB，一分钟 load 分别为 1.00 / 1.52 / 1.51。
+
+临时日志位于 `/tmp/koinote-gsc-seo-final.log` 与 `/tmp/koinote-gsc-validation/`。两个修前失败分别保存在 `/tmp/koinote-seo-navigation-before.log` 和 `/tmp/koinote-gsc-locale-before.log`。Worker 编译前另一次等待其他 npm 重测试结束，启动时一分钟 load 为 2.07，MemAvailable 为 22,263,908 kB。
+
+执行已核实帮助参数的本地命令如下。
+
+```bash
+WRANGLER_LOG_PATH=/tmp/koinote-gsc-validation/wrangler ./node_modules/.bin/wrangler deploy --dry-run --env production --env-file /dev/null --outdir /tmp/koinote-gsc-validation/worker --metafile /tmp/koinote-gsc-validation/worker-meta.json
+```
+
+命令退出 0，末行输出 `--dry-run: exiting now.`。Wrangler 提示 production.vars 缺少顶层 BACKEND_URL 和 IMAGE_READ_FALLBACK_BASE。wrangler.jsonc 与实际基线一致，其中既有说明将 BACKEND_URL 配为 secret，真实生产绑定需在授权发布时核对。扫描 metafile 的 47 个输入及 7 个输出文件，内部文档路径、文件名、卡号和标题均为零命中。Markdown 产物为四语 CHANGELOG 和 Wrangler 生成的 README。源码检查确认公开目录为 public，Worker assets 读取 spa/dist，运行时没有本文 import、复制规则或 /api/docs 路由。SPA 和 Worker 隔离扫描结果分别保存在 spa-isolation.json 与 worker-isolation.json。
+
+### 验证边界与上线交接
+
+HTTP/ASSETS 和账号属于模拟验证，Worker、React 组件、翻译 provider 与路由执行了实际代码。真实数据库、真实登录和完整浏览器视觉未执行。前述 2026-11-30 生产只读抽查发生在本卡新实现之前。本卡新的生产版本、GSC 提交及回读需在授权发布后另行验收。GSC 操作者、实际提交时间、截图/API 回读和 userCanonical/googleCanonical 均待上线阶段补录。

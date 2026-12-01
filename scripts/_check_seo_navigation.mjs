@@ -73,7 +73,7 @@ function Home() {
   localeControl = useI18n();
   return createElement(HomePage);
 }
-const rootRoute = createRootRoute({ component: AppShell });
+const rootRoute = createRootRoute({ component: AppShell, notFoundComponent: Page });
 const paths = [...Object.values(PUBLIC_PAGE_PATHS), "/login", "/editor", "/repositories/$id", "/share/$token"];
 const routes = paths.map((path) => createRoute({ getParentRoute: () => rootRoute, path, component: path === "/" ? Home : Page }));
 const history = createMemoryHistory({ initialEntries: ["/?lang=en"] });
@@ -84,13 +84,29 @@ const initial = await (await worker.fetch(new Request("https://koinote.app/?lang
   BACKEND_URL: "https://backend.example", ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html" } }) },
 })).text();
 document.head.innerHTML = parseHTML(initial).document.head.innerHTML;
-const root = createRoot(document.getElementById("root"));
+let root = createRoot(document.getElementById("root"));
 let checks = 0;
 
 async function navigate(href) {
   // 不提前改 window.location，确保实现使用 router 已提交的地址。
   await act(async () => { await router.navigate({ href }); });
   window.location = new URL(router.state.location.href, "https://koinote.app");
+}
+async function chooseLanguage(locale) {
+  const trigger = document.querySelector(`button[aria-label="${localeControl.t.common.language}"]`);
+  assert.ok(trigger, "语言菜单入口存在");
+  await act(async () => trigger.click());
+  const option = [...document.querySelectorAll("button")].find((button) => button.textContent === LOCALE_LABELS[locale]);
+  assert.ok(option, "语言选项存在");
+  await act(async () => option.click());
+  window.location = new URL(router.state.location.href, "https://koinote.app");
+}
+async function renderApp() {
+  await act(async () => {
+    await router.load();
+    root.render(createElement(StrictMode, null,
+      createElement(I18nProvider, null, createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })))));
+  });
 }
 function checkLinks(path, locale = null) {
   const base = `https://koinote.app${path}`;
@@ -105,13 +121,16 @@ function checkLinks(path, locale = null) {
     "x-default": base,
   });
   assert.equal(document.querySelector('meta[property="og:url"]').content, canonical);
+  if (locale) {
+    assert.equal(localeControl.locale, locale, "正文语言跟随显式语言 URL");
+    assert.equal(document.documentElement.lang, HTML_LANG[locale]);
+  }
+  assert.equal(document.querySelector("main h1").textContent, localeControl.t.home.title);
   checks++;
 }
 
 try {
-  await router.load();
-  await act(async () => root.render(createElement(StrictMode, null,
-    createElement(I18nProvider, null, createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))))));
+  await renderApp();
   checkLinks("/", "en");
   await navigate("/pricing?lang=zh&utm_source=nav#plans");
   checkLinks("/pricing", "zh");
@@ -122,6 +141,8 @@ try {
   for (const path of ["/editor", "/login", "/repositories/7?file=README.md", "/share/example"]) {
     await navigate(path);
     assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 0, `${path} 清除上一公开页的语言组`);
+    if (path === "/editor" || path === "/login") assert.equal(document.querySelector('link[rel="canonical"]'), null);
+    else assert.equal(document.querySelector('link[rel="canonical"]').href, `https://koinote.app${path.split("?")[0]}`);
     await navigate("/repositories?lang=fr&q=writing");
     checkLinks("/repositories", "fr");
   }
@@ -131,7 +152,61 @@ try {
       checkLinks(path, lang);
     }
   }
-  console.log(`SEO navigation checks passed (${checks} public-page head checks, actual AppShell and router)`);
+  assert.equal(storage.get("koinote-locale"), "ja", "导航显式语言不能覆盖保存的偏好");
+  for (const lang of ["", "de"]) {
+    await navigate(`/docs?lang=${lang}`);
+    checkLinks("/docs");
+    assert.equal(localeControl.locale, "ja", "空或不支持的 lang 保留当前语言");
+  }
+  await navigate("/Pricing/?lang=fr");
+  checkLinks("/pricing", "fr");
+  await navigate("/definitely-missing");
+  assert.equal(document.querySelector('link[rel="canonical"]'), null, "未知页清理旧 canonical");
+  assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 0);
+
+  await navigate("/pricing?lang=en&utm_source=menu#plans");
+  for (const lang of Object.keys(HTML_LANG)) {
+    const length = history.length;
+    await chooseLanguage(lang);
+    checkLinks("/pricing", lang);
+    assert.equal(history.length, length, "语言菜单替换当前历史项");
+    assert.equal(window.location.searchParams.get("utm_source"), "menu");
+    assert.equal(window.location.hash, "#plans");
+    assert.equal(storage.get("koinote-locale"), lang, "主动选择保存偏好");
+  }
+  // 重挂载 provider 模拟刷新，初始语言从更新后的 URL 恢复。
+  await act(async () => root.unmount());
+  root = createRoot(document.getElementById("root"));
+  await renderApp();
+  checkLinks("/pricing", "ja");
+
+  await navigate("/docs?lang=fr");
+  await navigate("/docs/mcp?lang=zh");
+  await act(async () => history.back());
+  checkLinks("/docs", "fr");
+  await act(async () => history.forward());
+  checkLinks("/docs/mcp", "zh");
+  assert.equal(storage.get("koinote-locale"), "ja", "历史语言同步不写偏好");
+  await navigate("/docs");
+  checkLinks("/docs");
+  assert.equal(localeControl.locale, "zh", "无参数导航延续会话语言");
+  await chooseLanguage("en");
+  checkLinks("/docs");
+  assert.equal(localeControl.locale, "en");
+  assert.equal(window.location.searchParams.has("lang"), false, "x-default 菜单选择保留无语言 URL");
+
+  // 从应用外壳首次挂载时没有公开标签，导航后应补全。
+  await navigate("/login?lang=fr");
+  await act(async () => root.unmount());
+  document.head.innerHTML = parseHTML(shell).document.head.innerHTML;
+  root = createRoot(document.getElementById("root"));
+  await renderApp();
+  assert.equal(document.querySelector('link[rel="canonical"]'), null);
+  assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 0);
+  await navigate("/?lang=zh");
+  checkLinks("/", "zh");
+  assert.equal(storage.get("koinote-locale"), "en");
+  console.log(`SEO navigation checks passed (${checks} public-page head checks, language menu, refresh, back/forward and saved preference)`);
 } finally {
   await act(async () => root.unmount());
   client.clear();

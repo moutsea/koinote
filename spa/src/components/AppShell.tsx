@@ -127,7 +127,12 @@ export function AppShell() {
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   // 页面卸载可能还原它接管的社交标签，导航完成后再同步一次最终 head。
   const resolvedHref = useRouterState({ select: (s) => s.resolvedLocation?.href });
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale, setLocale, setRouteLocale } = useI18n();
+  useEffect(() => {
+    const requested = new URLSearchParams(searchStr).get("lang");
+    const explicit = LOCALES.find((value) => value === requested);
+    if (explicit) setRouteLocale(explicit);
+  }, [searchStr, setRouteLocale]);
   const localModeRouteBlocked = localMode && !isLocalModeAllowedPath(pathname);
   const [desktopBillingNotice, setDesktopBillingNotice] =
     useState<DesktopBillingEventDetail | null>(() =>
@@ -1289,7 +1294,7 @@ function LocaleSwitcher({
     // 地址里带着 ?lang= 时一并改掉，否则刷新后又被参数切回旧语言。走 router
     // 的 history 而不是直接 replaceState：后者不通知 router，它记着的地址
     // 还是旧的，之后基于当前 search 的跳转会把旧 lang 写回去。
-    const url = new URL(window.location.href);
+    const url = new URL(router.state.location.href, window.location.origin);
     if (url.searchParams.has("lang")) {
       url.searchParams.set("lang", next);
       router.history.replace(`${url.pathname}${url.search}${url.hash}`, router.history.location.state);

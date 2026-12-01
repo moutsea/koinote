@@ -253,9 +253,9 @@ try {
       ...Object.fromEntries(Object.entries(languages).map(([locale, htmlLang]) => [htmlLang, `${base}?lang=${locale}`])),
       "x-default": base,
     };
-    for (const locale of [null, ...Object.keys(languages)]) {
-      const canonical = base + (locale ? `?lang=${locale}` : "");
-      const search = locale ? `?utm_source=seo&lang=${locale}` : "?lang=de&utm_source=seo";
+    for (const locale of [null, "", "de", ...Object.keys(languages)]) {
+      const canonical = base + (languages[locale] ? `?lang=${locale}` : "");
+      const search = locale === null ? "" : `?utm_source=seo&lang=${locale}`;
       const response = await get(path + search);
       assert.equal(response.status, 200);
       const document = new DOMParser().parseFromString(await response.text(), "text/html");
