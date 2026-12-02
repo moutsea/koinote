@@ -210,3 +210,28 @@ test("both import rollback acknowledgements can be retried without another delet
   const result=await worker.fetch(new Request("https://app.example/api/images",{method:"POST",headers:{cookie:"session=A","X-Koinote-Import-Owner":"account-A","Content-Type":"image/png"},body:png}),env);
   assert.equal(result.status,503);assert.equal(deletes,1);assert.deepEqual(phases,[false,false,true,true]);
 });
+
+test("metrics proxy preserves credential, window, status and no-store", async t => {
+  const statuses = [200, 400, 401, 429, 503];
+  let expectedStatus = 200;
+  mockFetch(t, async (input, init) => {
+    const { url, headers } = backendRequest(input, init);
+    assert.ok(["health", "revenue", "funnel", "agent-usage"].some(path => url.pathname === `/api/metrics/${path}`));
+    assert.equal(url.search, "?window=7");
+    assert.equal(headers.get("authorization"), "Bearer fixture-metrics-token");
+    assert.equal(headers.get("x-auth-user-id"), null);
+    return Response.json({ status: "fixture" }, { status: expectedStatus, headers: { "cache-control": "no-store", "retry-after": "60" } });
+  });
+  for (const path of ["health", "revenue", "funnel", "agent-usage"]) {
+    for (const status of statuses) {
+      expectedStatus = status;
+      const response = await worker.fetch(new Request(`https://app.example/api/metrics/${path}?window=7`, {
+        headers: { authorization: "Bearer fixture-metrics-token", "x-auth-user-id": "forged", "x-koinote-internal-token": "forged" },
+      }), environment());
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(response.headers.get("retry-after"), "60");
+      assert.deepEqual(await response.json(), { status: "fixture" });
+    }
+  }
+});

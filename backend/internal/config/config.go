@@ -15,10 +15,11 @@ import (
 
 // Config 保存后端运行所需的环境配置。
 type Config struct {
-	Port          string
-	DatabaseURL   string
-	InternalToken string // Worker 与后端双向调用使用的内部鉴权令牌
-	SessionSecret string // session HMAC 签名密钥，不允许回退到其他凭据
+	Port             string
+	DatabaseURL      string
+	MetricsReadToken string // Dedicated read-only metrics credential; empty disables access.
+	InternalToken    string // Worker 与后端双向调用使用的内部鉴权令牌
+	SessionSecret    string // session HMAC 签名密钥，不允许回退到其他凭据
 	// MCPTokenEncryptionKey 用于加密需要再次展示的 MCP 个人访问令牌。
 	// 生产环境必须独立配置；开发环境可回退到 SessionSecret，方便本地启动。
 	MCPTokenEncryptionKey string
@@ -175,6 +176,7 @@ func Load() Config {
 		Port:                  getenv("PORT", "8080"),
 		DatabaseURL:           getenv("DATABASE_URL", "postgres://koinote:koinote@localhost:5432/koinote?sslmode=disable"),
 		InternalToken:         os.Getenv("BACKEND_INTERNAL_TOKEN"),
+		MetricsReadToken:      strings.TrimSpace(os.Getenv("METRICS_READ_TOKEN")),
 		SessionSecret:         os.Getenv("SESSION_SECRET"),
 		MCPTokenEncryptionKey: strings.TrimSpace(os.Getenv("MCP_TOKEN_ENCRYPTION_KEY")),
 		LLMCredentialEncryptionKey: strings.TrimSpace(

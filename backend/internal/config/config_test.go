@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -611,5 +612,35 @@ func TestAgentRepositoryStorageConfiguration(t *testing.T) {
 	t.Setenv("AGENT_REPOSITORY_STORAGE", "")
 	if got := Load().AgentRepositoryStorage; got != "r2" {
 		t.Fatalf("default storage=%q", got)
+	}
+}
+
+func TestMetricsReadTokenConfig(t *testing.T) {
+	chdir(t, t.TempDir())
+	t.Setenv("BACKEND_INTERNAL_TOKEN", "fixture-internal")
+	for _, raw := range []string{"", "  ", " fixture-metrics "} {
+		t.Setenv("METRICS_READ_TOKEN", raw)
+		want := ""
+		if raw == " fixture-metrics " {
+			want = "fixture-metrics"
+		}
+		if got := Load().MetricsReadToken; got != want {
+			t.Fatalf("metrics token config got %q want %q", got, want)
+		}
+	}
+}
+
+func TestMetricsTokenDeploymentTemplate(t *testing.T) {
+	for path, expected := range map[string]string{
+		"../../../.env.example":       "\nMETRICS_READ_TOKEN=\n",
+		"../../../docker-compose.yml": "      METRICS_READ_TOKEN: ${METRICS_READ_TOKEN:-}\n",
+	} {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), expected) {
+			t.Fatalf("metrics credential template missing in %s", path)
+		}
 	}
 }
