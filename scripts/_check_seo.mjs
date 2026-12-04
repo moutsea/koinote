@@ -13,6 +13,7 @@ const copyBundle = await build({
     export { zh } from './spa/src/i18n/zh';
     export { fr } from './spa/src/i18n/fr';
     export { ja } from './spa/src/i18n/ja';
+    export { syncAIAssistantStructuredData } from './spa/src/aiAssistantMeta';
     export { publicPageMeta } from './spa/src/seoMeta';
     export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
   ` },
@@ -36,7 +37,7 @@ function checkDirectoryCopy(html, locale) {
   for (const category of copy.REPOSITORY_CATEGORIES) {
     assert.ok(document.body.textContent.includes(labels[`hubCategoryUse_${category}`]), `${locale} category ${category}`);
   }
-  for (const path of ["/docs/mcp", "/docs/ai-optimization"]) {
+  for (const path of ["/docs/mcp", "/docs/ai-assistant"]) {
     assert.ok([...document.querySelectorAll("a")].some((link) => link.getAttribute("href").startsWith(path)));
   }
   return document;
@@ -183,7 +184,7 @@ try {
   };
   const docsAPI = await get("/api/docs");
   assert.equal(docsAPI.status, 404);
-  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs/);
+  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide/);
   globalThis.fetch = publicBackendMock;
   // robots.txt / sitemap.xml 不能再落到 SPA 外壳
   const robots = await get("/robots.txt");
@@ -207,8 +208,8 @@ try {
   assert.equal(sitemap.headers.get("cache-control"), "public, max-age=3600");
   const sitemapXml = await sitemap.text();
   const publicPaths = [
-    "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-optimization",
-    "/docs/ai-optimization/case", "/docs/wechat-official-account", "/changelog",
+    "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
+    "/docs/ai-assistant/case", "/docs/wechat-official-account", "/changelog",
     "/privacy", "/terms", "/cookies", "/repositories",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
   ];
@@ -355,13 +356,120 @@ try {
   const unknownLang = await (await get("/docs?lang=de", { "accept-language": "fr-FR" })).text();
   assert.match(unknownLang, /<html lang="fr"/, "不支持的 lang 参数回落到 Accept-Language");
 
+  // Exercise the actual Worker entry point with both legacy and canonical URLs.
+  const assistantNames = {
+    zh: "站内 AI 助手指南", en: "Built-in AI assistant guide",
+    fr: "Guide de l’assistant IA intégré", ja: "内蔵 AI アシスタントガイド",
+  };
+  let assistantRequests = 0;
+  for (const suffix of ["", "/case"]) {
+    const canonicalPath = `/docs/ai-assistant${suffix}`;
+    const legacyPath = `/docs/ai-optimization${suffix}`;
+    for (const locale of [null, "zh", "en", "fr", "ja"]) {
+      const query = locale ? `?lang=${locale}&utm_source=guide` : "?utm_source=guide";
+      for (const variant of [legacyPath, `${legacyPath}/`, `${legacyPath.toUpperCase()}/`]) {
+        for (const method of ["GET", "HEAD"]) {
+          const response = await worker.fetch(new Request(`https://koinote.app${variant}${query}`, { method }), env());
+          assert.equal(response.status, 301, `${method} ${variant}`);
+          assert.equal(response.headers.get("location"), `https://koinote.app${canonicalPath}${query}`);
+          if (method === "HEAD") assert.equal(await response.text(), "");
+          assistantRequests++;
+        }
+      }
+      const response = await get(`${canonicalPath}${query}`);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const activeLocale = locale ?? "en";
+      const guide = copy[activeLocale].aiGuide;
+      const canonical = `https://koinote.app${canonicalPath}${locale ? `?lang=${locale}` : ""}`;
+      assert.equal(doc.querySelector('link[rel="canonical"]').getAttribute("href"), canonical);
+      assert.equal(doc.querySelector('meta[property="og:url"]').getAttribute("content"), canonical);
+      assert.equal(doc.querySelectorAll('link[rel="alternate"]').length, 5);
+      for (const alternate of doc.querySelectorAll('link[rel="alternate"]')) {
+        assert.equal(new URL(alternate.getAttribute("href")).pathname, canonicalPath);
+      }
+      const meta = copy.publicPageMeta(suffix ? "aiCase" : "aiGuide", copy[activeLocale], activeLocale);
+      assert.equal(doc.title, meta.title);
+      assert.equal(doc.querySelector('meta[name="description"]').getAttribute("content"), meta.description);
+      assert.equal(doc.querySelector('meta[property="og:title"]').getAttribute("content"), meta.title);
+      assert.equal(doc.querySelector('meta[property="og:description"]').getAttribute("content"), meta.description);
+      assert.equal(doc.querySelector('meta[name="twitter:title"]').getAttribute("content"), meta.title);
+      if (!suffix) {
+        assert.equal(doc.querySelector("h1").textContent, assistantNames[activeLocale]);
+        assert.equal(doc.title, `${assistantNames[activeLocale]} — Koinote`);
+        for (const item of guide.checks) assert.ok(doc.body.textContent.includes(item.desc));
+        for (const faq of guide.faqs) assert.ok(doc.body.textContent.includes(faq.answer));
+        assert.ok(doc.body.textContent.includes("Koi AI"));
+        assert.ok(doc.body.textContent.includes("20 credits"));
+        assert.ok(doc.body.textContent.includes("GEO"));
+        assert.ok([...doc.querySelectorAll("a")].some((a) => a.getAttribute("href").startsWith("/docs/ai-assistant/case")));
+        const pricingLink = [...doc.querySelectorAll("main a")].find((a) => a.textContent === guide.pricingCta);
+        assert.equal(pricingLink?.getAttribute("href"), locale ? `/pricing?lang=${locale}` : "/pricing");
+      } else {
+        assert.equal(doc.querySelector("h1").textContent, guide.caseOriginalTitle);
+        assert.ok(doc.body.textContent.includes(guide.caseOriginalDescription));
+      }
+      for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+        assert.doesNotMatch(script.textContent, /\/docs\/ai-optimization/);
+        const data = JSON.parse(script.textContent);
+        assert.equal(data.itemListElement.at(-1).item, canonical);
+        for (const crumb of data.itemListElement) {
+          assert.equal(new URL(crumb.item).search, locale ? `?lang=${locale}` : "");
+        }
+      }
+      const head = await worker.fetch(new Request(`https://koinote.app${canonicalPath}${query}`, { method: "HEAD" }), env());
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), "");
+      assistantRequests += 2;
+    }
+  }
+  assert.doesNotMatch(sitemapXml, /\/docs\/ai-optimization/);
+  for (const unknown of ["/docs/ai-assistant/private", "/docs/ai-optimization/private"]) {
+    assert.equal((await get(unknown)).status, 404);
+  }
+  for (const path of ["/internal-docs/ai-assistant-public-naming-and-guide.md"]) {
+    const response = await get(path);
+    assert.doesNotMatch(await response.text(), /bb994c21-91aa-4ce6-b8fb-932e69d86e5e|工作流交接状态|PR 负责人/);
+  }
+  console.log(`AI assistant Worker checks passed (${assistantRequests} GET/HEAD requests, four locales, redirects, metadata and isolation)`);
+
+  // AppShell 管理语言链接，助手页面只更新和清理自己的结构化数据。
+  const previousDocument = globalThis.document;
+  try {
+    const { document } = parseHTML('<html><head><link rel="alternate" hreflang="en" href="https://koinote.app/docs?lang=en"><script id="koinote-page-structured-data" type="application/ld+json">{"old":true}</script></head><body></body></html>');
+    globalThis.document = document;
+    const alternate = document.querySelector('link[rel="alternate"]');
+    let cleanup = () => {};
+    for (const locale of ["zh", "en", "fr", "ja"]) {
+      for (const target of ["aiGuide", "aiCase", "aiGuide"]) {
+        cleanup();
+        const path = `/docs/ai-assistant${target === "aiCase" ? "/case" : ""}`;
+        const canonical = `https://koinote.app${path}?lang=${locale}`;
+        cleanup = copy.syncAIAssistantStructuredData(target, copy[locale], locale, canonical);
+        const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+        assert.equal(scripts.length, 1);
+        const data = JSON.parse(scripts[0].textContent);
+        assert.equal(data.itemListElement.at(-1).item, canonical);
+        assert.ok(data.itemListElement.every((crumb) => new URL(crumb.item).search === `?lang=${locale}`));
+      }
+    }
+    cleanup();
+    assert.deepEqual([...document.querySelectorAll('link[rel="alternate"]')], [alternate]);
+    assert.equal(document.querySelectorAll('script[type="application/ld+json"]').length, 0);
+  } finally {
+    globalThis.document = previousDocument;
+  }
+  console.log("AI assistant DOM metadata checks passed (12 transitions, cleanup and four locales)");
+
   // 案例页：正文是页面实际显示的审阅前原文
-  const caseHTML = await (await get("/docs/ai-optimization/case?lang=zh")).text();
-  assert.match(caseHTML, /<title>烧了一千刀的在线 markdown，开源了 — Koinote<\/title>/);
+  const caseHTML = await (await get("/docs/ai-assistant/case?lang=zh")).text();
+  assert.match(caseHTML, /<title>站内 AI 助手历史案例原文 · 烧了一千刀的在线 markdown，开源了 — Koinote<\/title>/);
   assert.match(caseHTML, /<h1>烧了一千刀的在线 markdown，开源了<\/h1>/);
   assert.match(caseHTML, /<img src="https:\/\/koinote\.app\/images\/cases\/ai-optimization\/reader-response\.png" alt="" loading="lazy">/);
+  assert.match(caseHTML, /<img src="\/docs\/ai-assistant-editor-themes\.png" alt="" loading="lazy">/);
   assert.match(caseHTML, /<code>claude<\/code>/);
-  assert.match(caseHTML, /"name":"Koi AI 写作指南","item":"https:\/\/koinote\.app\/docs\/ai-optimization"/);
+  assert.match(caseHTML, /"name":"站内 AI 助手指南","item":"https:\/\/koinote\.app\/docs\/ai-assistant\?lang=zh"/);
 
   // 更新日志：渲染真实版本条目，不再只有标题
   const changelogHTML = await (await get("/changelog?lang=zh")).text();

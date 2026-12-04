@@ -39,6 +39,7 @@ import { AGENT_CREDITS_QUERY_KEY, getAgentCredits } from "../api";
 import { useSession, useLogout } from "../auth";
 import { applyTheme, readStoredTheme, type Theme } from "../theme";
 import { defaultSiteTitle, HTML_LANG, PUBLIC_PAGE_PATHS, notFoundTitle, pageOwnsMeta, publicPageForPath, publicPageMeta } from "../seoMeta";
+import { syncAIAssistantStructuredData } from "../aiAssistantMeta";
 import { fitHeaderNav, sameNavSet, type HeaderNavKey } from "../headerNavCore";
 import {
   useI18n,
@@ -369,6 +370,9 @@ export function AppShell() {
         tag.setAttribute(attribute, key);
         tag.content = content;
         document.head.appendChild(tag);
+      }
+      if (canonical && (page === "aiGuide" || page === "aiCase")) {
+        return syncAIAssistantStructuredData(page, t, locale, canonical.href);
       }
     }
   }, [pathname, searchStr, resolvedHref, notFound, t, locale]);
@@ -1464,7 +1468,7 @@ function HeaderDocsMenu({
             {homeLabel}
           </HeaderDocsMenuItem>
           <HeaderDocsMenuItem
-            to="/docs/ai-optimization"
+            to="/docs/ai-assistant"
             onSelect={() => setOpen(false)}
             icon={<Logo className="h-4 w-4" />}
           >
@@ -1590,7 +1594,7 @@ function HeaderMoreMenu({
                 <HeaderDocsMenuItem to="/docs" onSelect={close} icon={<FileText className="h-4 w-4" />}>
                   {docsLabels.homeLabel}
                 </HeaderDocsMenuItem>
-                <HeaderDocsMenuItem to="/docs/ai-optimization" onSelect={close} icon={<Logo className="h-4 w-4" />}>
+                <HeaderDocsMenuItem to="/docs/ai-assistant" onSelect={close} icon={<Logo className="h-4 w-4" />}>
                   {docsLabels.aiLabel}
                 </HeaderDocsMenuItem>
                 <HeaderDocsMenuItem to="/docs/mcp" onSelect={close} icon={<Bot className="h-4 w-4" />}>
@@ -1634,7 +1638,7 @@ function HeaderDocsMenuItem({
 }: {
   to:
     | "/docs"
-    | "/docs/ai-optimization"
+    | "/docs/ai-assistant"
     | "/docs/mcp"
     | "/docs/version-history"
     | "/docs/wechat-official-account";

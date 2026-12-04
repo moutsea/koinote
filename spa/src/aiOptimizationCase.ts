@@ -25,7 +25,7 @@ export const CASE_ORIGINAL_MARKDOWN = `上周和大家分享了正在进行的�
 
 还做了十来个主题，这是我复用了追问 agent 里的。我发现手上项目多了还是挺有好处的，一个功能可以到处搬，一次开发，多次利用。
 
-![](https://koinote.app/images/cases/ai-optimization/editor-themes.png)
+![](/docs/ai-assistant-editor-themes.png)
 
 所以目前是完全免费的，感谢赛博菩萨 cloudflare 低廉的存储价格，并且还免流量费，让我能为每个用户设置 500MB 的存储空间，对于大多数轻量级用户来说，这个容量应该完全够用了。
 

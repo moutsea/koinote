@@ -1,10 +1,16 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { InkClouds } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
-import { useI18n } from "../i18n";
+import { LOCALES, useI18n } from "../i18n";
 
 export function AIOptimizationGuidePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const explicitLocale = useRouterState({
+    select: ({ location }) => {
+      const requested = new URLSearchParams(location.searchStr).get("lang");
+      return LOCALES.find((language) => language === requested);
+    },
+  });
   const guide = t.aiGuide;
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -39,8 +45,19 @@ export function AIOptimizationGuidePage() {
             </details>
           ))}
         </section>
+        <p>
+          <Link
+            to="/docs/ai-assistant/case"
+            search={{ lang: locale }}
+            className="font-semibold"
+            style={{ color: "var(--cinnabar)" }}
+          >
+            {guide.caseSourceCta}
+          </Link>
+        </p>
         <Link
           to="/pricing"
+          search={explicitLocale ? { lang: explicitLocale } : undefined}
           className="font-semibold"
           style={{ color: "var(--cinnabar)" }}
         >

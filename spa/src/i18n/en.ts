@@ -9,7 +9,7 @@ export const en: Messages = {
     pricing: "Upgrade",
     docs: "Docs",
     docsHome: "Documentation home",
-    aiGuide: "Koi AI",
+    aiGuide: "Built-in AI assistant",
     mcpGuide: "MCP integration",
     versionHistoryGuide: "Version control",
     settings: "Settings",
@@ -201,7 +201,7 @@ export const en: Messages = {
     eyebrow: "Simple, transparent pricing",
     title: "Upgrade once, write with confidence",
     subtitle:
-      "Edit, sync, host images, export and share for free. Lifetime membership unlocks MCP document access and the in-app AI assistant, with platform model usage charged in credits.",
+      "Edit, sync, host images, export and share for free. Lifetime membership unlocks MCP document access and the built-in AI assistant, with platform model usage charged in credits.",
     freeName: "Free",
     freeDescription:
       "Everything needed to start writing and try the complete editor workflow.",
@@ -239,7 +239,7 @@ export const en: Messages = {
     unavailable: "Online checkout is not configured for this deployment.",
     creditsTitle: "AI credits",
     creditsDescription:
-      "The in-app AI assistant and platform models consume credits based on actual usage. Personal LLM channels have been disabled.",
+      "The built-in AI assistant and platform models consume credits based on actual usage. Personal LLM channels have been disabled.",
     creditsMembersOnly:
       "Credits are available to lifetime members. Upgrade above before purchasing a pack.",
     creditsNote:
@@ -253,9 +253,9 @@ export const en: Messages = {
           "Lifetime membership is a one-time payment with no automatic renewal.",
       },
       {
-        question: "Can free accounts use MCP and the in-app AI assistant?",
+        question: "Can free accounts use MCP and the built-in AI assistant?",
         answer:
-          "MCP document access and the in-app AI assistant require lifetime membership. Free accounts include editing, sync, image hosting, exports, sharing and 1 encrypted configuration snapshot.",
+          "MCP document access and the built-in AI assistant require lifetime membership. Free accounts include editing, sync, image hosting, exports, sharing and 1 encrypted configuration snapshot.",
       },
       {
         question: "What can MCP do?",
@@ -270,7 +270,7 @@ export const en: Messages = {
       {
         question: "How is in-app AI billed?",
         answer:
-          "Lifetime membership includes 1,000 credits on activation. The in-app AI assistant and platform models consume credits based on actual usage. Personal LLM channels are disabled and models are configured by the administrator.",
+          "Lifetime membership includes 1,000 credits on activation. The built-in AI assistant and platform models consume credits based on actual usage. Personal LLM channels are disabled and models are configured by the administrator.",
       },
       {
         question: "How are publishing and AI covers billed?",
@@ -487,20 +487,27 @@ export const en: Messages = {
       "If binding or delivery fails, check the egress IP, AppID/AppSecret, and account API permissions before trying again.",
   },
   aiGuide: {
-    eyebrow: "Koi AI guide",
-    title: "Edit the current article with instructions",
-    subtitle: "Open Koi AI in the editor, describe the change and review the proposed revision. Other documents can serve as references.",
+    eyebrow: "Built-in AI assistant",
+    title: "Built-in AI assistant guide",
+    subtitle: "The built-in AI assistant helps you revise, chat and organize documents. Called Koi AI in the app, it requires lifetime membership, an internet connection and usage-based credits.",
     checks: [
-      { title: "Give an instruction", desc: "For example: “Keep the figures and quotations, but shorten the introduction to two paragraphs.” You can also ask for feedback alone." },
-      { title: "Choose reference material", desc: "Name the document you want to consult. Koi can search and read accessible documents, and can propose edits only to the current article." },
-      { title: "Review the changes", desc: "Compare the revision with the original in the side panel. Approve to apply it, reject it, or undo a change you have applied." },
+      { title: "Give instructions in the article sidebar", desc: "Open Koi AI in the editor and describe the change, such as shortening the opening while keeping figures and quotations. Name accessible documents as references. Each article has its own conversation, with changes limited to that article, its cover and its GEO summary." },
+      { title: "Review differences and undo changes", desc: "Compare the proposal with the original, then approve or reject it. The article sidebar always requires approval. Applied changes can be undone. If later edits would be overwritten, undo is blocked so you can check the latest version and request a new revision." },
+      { title: "Use the bottom chat", desc: "Open the bottom assistant to search and read documents, then request document creation, edits or moves and folder operations. The conversation uses your selected change permission, within your document access and the scope of the task." },
+      { title: "Organize documents and folders", desc: "Choose AI organization from the document list’s organization menu. The bottom chat opens with an organization prompt. Review and send it to request folders and document moves based on their topics. Check destinations and the action list, then apply according to the conversation’s permission." },
+      { title: "Review every change", desc: "Select Review every change in the bottom chat to inspect each difference or action list before approving it. You can reject a proposal or adjust your request." },
+      { title: "Approve for me", desc: "Select Approve for me to allow a single minor correction or a new draft to be approved automatically after execution checks. Important, uncertain or batch changes still require review." },
+      { title: "Full authorization", desc: "Select Full authorization to apply permitted changes within this conversation’s task directly, with recovery records. Document access and version conflicts are still checked." },
+      { title: "Text usage and credits", desc: "Chat, revision and organization use platform models and consume credits according to actual usage. Reserved credits and final charges are shown separately in task records. Requests for analysis alone can also consume text credits." },
+      { title: "Generate and apply a cover", desc: "The current web app supports cover generation. Each successful image costs an additional 20 credits, with text usage billed separately. Preview the image and ask to apply it as the article cover. Applying an existing generated image adds no image-generation fee and follows the conversation’s permission." },
+      { title: "WeChat GEO summaries", desc: "Request generation, edits or activation of a hidden summary for WeChat Official Accounts. Draft generation incurs additional token-based credits, separate from chat. Approval, rejection and undo add no generation fee and do not refund generation costs. An existing current summary can be reused for free. Only Full authorization applies it directly. Other modes require approval." },
     ],
     caseEyebrow: "A real review record",
     caseTitle:
       "Case study: “The $1,000 online Markdown editor is now open source”",
     caseIntro:
       "This product announcement contained 18 paragraphs. The review preserved its personal voice and core message, corrected a few presentation details, and added the hierarchy the draft lacked. The following figures and examples come from an actual review completed on August 19, 2026.",
-    caseSourceCta: "Read the pre-review original",
+    caseSourceCta: "Read the historical source article",
     caseCarouselLabel: "Real review case",
     casePrevious: "Show the previous review area",
     caseNext: "Show the next review area",
@@ -588,23 +595,23 @@ export const en: Messages = {
       "Applying AI changes creates a complete recovery point for comparison or restoration in version history.",
       "Review history retains the summary, scores, suggestion states, and actual credit usage.",
     ],
-    caseOriginalEyebrow: "AI optimization source article",
+    caseOriginalEyebrow: "Built-in AI assistant historical source article",
     caseOriginalTitle: "烧了一千刀的在线 markdown，开源了",
-    caseOriginalDescription:
-      "The source article is in Chinese. This is the document version saved immediately before the AI review on August 19, 2026. Its original hierarchy, spacing, dividers, and callouts are preserved so you can compare them with every suggestion in the guide.",
-    caseOriginalBack: "Back to the AI optimization guide",
+    caseOriginalDescription: "This Chinese article was saved before a legacy AI review on August 19, 2026. Its original text and images are archived. Historical scores and charges describe that review. Follow the current guide to use the instruction-based assistant.",
+    caseOriginalBack: "Back to the built-in AI assistant guide",
     faqTitle: "Frequently asked questions",
     faqs: [
-      { question: "What happens when I switch articles?", answer: "Each article has its own conversation. Reopen Koi AI to resume that article’s tasks and proposals." },
-      { question: "Who can use Koi AI?", answer: "Signed-in lifetime members can use the cloud assistant while online." },
+      { question: "Who can use it?", answer: "MCP and the built-in AI assistant require lifetime membership. Editing, sync, image hosting, export and sharing are free. The cloud assistant requires an online, signed-in account and is unavailable in fully local mode." },
+      { question: "What happens when I switch articles?", answer: "Each article has its own conversation. Reopen Koi AI to resume its tasks and proposals. The bottom chat has separate conversations and permission settings." },
+      { question: "Does rejecting or undoing refund credits?", answer: "Model usage already incurred is still billed. Successful cover generation and GEO draft generation have already incurred their costs, which are not refunded when you reject application or undo a change. Check the task’s billing record." },
+      { question: "How are reference documents used?", answer: "Specify the documents you want to consult. The assistant searches and reads within your permissions, using relevant content in cloud model processing. The article sidebar can modify only the current article, its cover and its GEO summary." },
     ],
     pricingCta: "View membership and credits",
   },
   docsCenter: {
     eyebrow: "Product documentation",
     title: "From your first document to a complete writing workflow",
-    subtitle:
-      "Learn Koinote editing, migration, sharing, desktop workflows, AI optimization, and data safety in one place. MCP and version control have dedicated deep-dive guides.",
+    subtitle: "Learn Koinote editing, migration, sharing, desktop workflows, the built-in AI assistant and data safety. MCP and version control have dedicated guides.",
     quickStartTitle: "Start writing in five minutes",
     quickStartSteps: [
       {
@@ -667,13 +674,13 @@ export const en: Messages = {
         ],
       },
       {
-        title: "AI optimization",
-        desc: "Review an article like a code change, then choose what to apply.",
+        title: "Built-in AI assistant",
+        desc: "Give instructions in the article sidebar or bottom chat, then review and apply according to the selected permission.",
         items: [
-          "Headline appeal score with model-generated alternatives",
-          "Copy, structure, hierarchy, layout, and mobile readability checks",
-          "Apply individual suggestions, apply all, or dismiss them",
-          "Draft and organize with platform models, billed in credits by actual usage",
+          "Revise the current article with accessible documents as references",
+          "Compare differences, approve, reject or undo applied changes",
+          "Start document and folder organization from the organization menu",
+          "Platform models use usage-based credits, with cover and GEO generation billed separately",
         ],
       },
       {
@@ -705,8 +712,8 @@ export const en: Messages = {
       },
     ],
     deepDiveTitle: "Deep-dive guides",
-    aiTitle: "Koi AI",
-    aiDescription: "Open Koi AI in the editor, describe the change and review the proposed revision. Other documents can serve as references.",
+    aiTitle: "Built-in AI assistant",
+    aiDescription: "The built-in AI assistant helps you revise, chat and organize documents. Called Koi AI in the app, it requires lifetime membership, an internet connection and usage-based credits.",
     mcpTitle: "Let agents work with Koinote documents",
     mcpDescription:
       "Configure Streamable HTTP MCP for Codex, Claude Code, OpenCode, OpenClaw, and other clients, with clear permissions and usage examples.",
@@ -2907,7 +2914,7 @@ function hello(name) {
     download: "Download app",
     pricing: "Pricing",
     docsCenter: "Documentation",
-    aiGuide: "Koi AI guide",
+    aiGuide: "Built-in AI assistant guide",
     mcpGuide: "MCP integration guide",
     versionHistoryGuide: "Version control guide",
     home: "Home",

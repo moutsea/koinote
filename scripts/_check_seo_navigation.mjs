@@ -48,6 +48,7 @@ const bundle = await build({
     export { QueryClient, QueryClientProvider } from '@tanstack/react-query';
     export { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider } from '@tanstack/react-router';
     export { AppShell } from './spa/src/components/AppShell';
+    export { AIOptimizationGuidePage } from './spa/src/pages/AIOptimizationGuidePage';
     export { HomePage } from './spa/src/pages/HomePage';
     export { I18nProvider, useI18n, LOCALE_LABELS } from './spa/src/i18n';
     export { PUBLIC_PAGE_PATHS, HTML_LANG } from './spa/src/seoMeta';
@@ -61,7 +62,7 @@ const bundle = await build({
 });
 const { createElement, act, StrictMode, createRoot, QueryClient, QueryClientProvider,
   createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider,
-  AppShell, HomePage, I18nProvider, useI18n, LOCALE_LABELS, PUBLIC_PAGE_PATHS, HTML_LANG } =
+  AppShell, AIOptimizationGuidePage, HomePage, I18nProvider, useI18n, LOCALE_LABELS, PUBLIC_PAGE_PATHS, HTML_LANG } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 stop();
 let localeControl;
@@ -73,9 +74,14 @@ function Home() {
   localeControl = useI18n();
   return createElement(HomePage);
 }
+function AssistantGuide() {
+  localeControl = useI18n();
+  return createElement(AIOptimizationGuidePage);
+}
 const rootRoute = createRootRoute({ component: AppShell, notFoundComponent: Page });
 const paths = [...Object.values(PUBLIC_PAGE_PATHS), "/login", "/editor", "/repositories/$id", "/share/$token"];
-const routes = paths.map((path) => createRoute({ getParentRoute: () => rootRoute, path, component: path === "/" ? Home : Page }));
+const pageComponents = { "/": Home, [PUBLIC_PAGE_PATHS.aiGuide]: AssistantGuide };
+const routes = paths.map((path) => createRoute({ getParentRoute: () => rootRoute, path, component: pageComponents[path] ?? Page }));
 const history = createMemoryHistory({ initialEntries: ["/?lang=en"] });
 const router = createRouter({ routeTree: rootRoute.addChildren(routes), history, isServer: false, defaultPendingMinMs: 0 });
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -125,7 +131,14 @@ function checkLinks(path, locale = null) {
     assert.equal(localeControl.locale, locale, "正文语言跟随显式语言 URL");
     assert.equal(document.documentElement.lang, HTML_LANG[locale]);
   }
-  assert.equal(document.querySelector("main h1").textContent, localeControl.t.home.title);
+  if (path === PUBLIC_PAGE_PATHS.aiGuide) {
+    const guide = localeControl.t.aiGuide;
+    assert.equal(document.querySelector("main h1").textContent, guide.title);
+    const pricingLink = [...document.querySelectorAll("main a")].find((link) => link.textContent === guide.pricingCta);
+    assert.equal(pricingLink?.getAttribute("href"), locale ? `/pricing?lang=${locale}` : "/pricing", "定价入口仅传递有效的显式语言");
+  } else {
+    assert.equal(document.querySelector("main h1").textContent, localeControl.t.home.title);
+  }
   checks++;
 }
 
@@ -138,6 +151,8 @@ try {
   checkLinks("/docs");
   await navigate("/docs/mcp?lang=ja");
   checkLinks("/docs/mcp", "ja");
+  await navigate(PUBLIC_PAGE_PATHS.aiGuide);
+  checkLinks(PUBLIC_PAGE_PATHS.aiGuide);
   for (const path of ["/editor", "/login", "/repositories/7?file=README.md", "/share/example"]) {
     await navigate(path);
     assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 0, `${path} 清除上一公开页的语言组`);

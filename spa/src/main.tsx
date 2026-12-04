@@ -123,7 +123,7 @@ const versionHistoryGuideRoute = createRoute({
 });
 const aiOptimizationGuideRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/docs/ai-optimization",
+  path: "/docs/ai-assistant",
   component: lazyRouteComponent(
     () => import("./pages/AIOptimizationGuidePage"),
     "AIOptimizationGuidePage",
@@ -131,11 +131,26 @@ const aiOptimizationGuideRoute = createRoute({
 });
 const aiOptimizationCaseRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/docs/ai-optimization/case",
+  path: "/docs/ai-assistant/case",
   component: lazyRouteComponent(
     () => import("./pages/AIOptimizationCasePage"),
     "AIOptimizationCasePage",
   ),
+});
+// Keep saved links working during client-side navigation as well as Worker requests.
+const legacyAIOptimizationGuideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/docs/ai-optimization",
+  beforeLoad: () => {
+    throw redirect({ to: "/docs/ai-assistant", search: true, hash: true, replace: true });
+  },
+});
+const legacyAIOptimizationCaseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/docs/ai-optimization/case",
+  beforeLoad: () => {
+    throw redirect({ to: "/docs/ai-assistant/case", search: true, hash: true, replace: true });
+  },
 });
 const wechatOfficialAccountGuideRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -435,6 +450,8 @@ const routeTree = rootRoute.addChildren([
   versionHistoryGuideRoute,
   aiOptimizationGuideRoute,
   aiOptimizationCaseRoute,
+  legacyAIOptimizationGuideRoute,
+  legacyAIOptimizationCaseRoute,
   wechatOfficialAccountGuideRoute,
   changelogRoute,
   editorRoute.addChildren([editorDocRoute]),

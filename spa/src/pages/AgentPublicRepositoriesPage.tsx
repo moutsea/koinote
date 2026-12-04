@@ -150,7 +150,7 @@ export function AgentPublicRepositoriesPage() {
       </div>
       <nav aria-label={t.footer.docsCenter} className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm underline">
         <Link to="/docs/mcp">{t.footer.mcpGuide}</Link>
-        <Link to="/docs/ai-optimization">{t.footer.aiGuide}</Link>
+        <Link to="/docs/ai-assistant">{t.footer.aiGuide}</Link>
       </nav>
     </section>
   </PageContainer>;
