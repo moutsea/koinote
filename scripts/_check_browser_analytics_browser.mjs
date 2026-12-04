@@ -133,8 +133,31 @@ try {
   const editorContent = failed.locator('[contenteditable="true"]').first();
   const savedDocument = failed.waitForResponse((r) => /\/api\/documents\/[^/]+$/.test(new URL(r.url()).pathname) && ["PATCH","PUT"].includes(r.request().method()) && r.status() === 200);
   await editorContent.fill("Analytics outage keeps editing usable");
-  await savedDocument;
+  const documentURL = (await savedDocument).url();
   assert.ok((await editorContent.textContent()).includes("Analytics outage"));
+
+  const shareAPI = documentURL + "/share";
+  const protectedShare = await unavailable.request.post(shareAPI, { data: { access: "password", password: "fixture-password" } });
+  assert.equal(protectedShare.status(), 200);
+  const sharePath = "/share/" + (await protectedShare.json()).share.token + "?lang=en";
+  const protectedReader = await ctx.newPage();
+  assert.equal((await visit(protectedReader, sharePath)).path, "/share/:token");
+  await protectedReader.locator('input[type="password"]').waitFor();
+  await protectedReader.close();
+  assert.equal((await unavailable.request.delete(shareAPI)).status(), 200);
+
+  const revokedReader = await ctx.newPage();
+  const revoked = await revokedReader.goto(origin + sharePath, { referer: "https://chatgpt.com/" });
+  await revokedReader.getByText("This link is invalid or has been revoked", { exact: true }).waitFor();
+  assert.equal(await revokedReader.evaluate((key) => sessionStorage.getItem(key), firstKey), null, "revoked share saved a first touch");
+  assert.equal(revoked.status(), 404);
+  const homePV = revokedReader.waitForResponse((r) => new URL(r.url()).pathname === "/api/analytics/pageviews");
+  await revokedReader.getByRole("link", { name: "About Koinote", exact: true }).click();
+  assert.equal((await homePV).status(), 204);
+  const afterRevocation = records.filter((r) => r.page === revokedReader).map((r) => [r.body.path, r.body.landingPath]);
+  assert.deepEqual(afterRevocation, [["/", "/"]]);
+  await revokedReader.close();
+
   const desktop = await context();
   // Only the runtime marker is needed to verify telemetry exclusion. Desktop
   // plugin calls are outside this browser harness and can fail independently.

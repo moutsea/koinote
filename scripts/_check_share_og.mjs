@@ -3,7 +3,7 @@ import worker from "./_share_og_bundle.mjs";
 
 const token = "0123456789abcdef0123456789abcdef";
 const baseHTML =
-  '<!doctype html><html><head><title>Koinote</title><meta name="description" content="base"></head><body></body></html>';
+  '<!doctype html><html lang="en"><head><title>Koinote</title><meta name="description" content="base"></head><body></body></html>';
 const originalFetch = globalThis.fetch;
 
 function env() {
@@ -46,6 +46,8 @@ try {
     env(),
   );
   const publicHTML = await publicResponse.text();
+  assert.equal(publicResponse.status, 200);
+  assert.doesNotMatch(publicHTML, /data-page-not-found/);
   assert.match(
     publicHTML,
     /<title>标题 &lt;&quot;测试&quot;&gt;；论文 \$` \/ \$&amp; 笔记 — Koinote<\/title>/,
@@ -76,8 +78,23 @@ try {
     env(),
   );
   const protectedHTML = await protectedResponse.text();
+  assert.equal(protectedResponse.status, 200);
+  assert.doesNotMatch(protectedHTML, /data-page-not-found/);
   assert.match(protectedHTML, /受保护的 Koinote 文档/);
   assert.doesNotMatch(protectedHTML, /绝密/);
+
+  globalThis.fetch = async () => Response.json({ code: "share_not_found" }, { status: 404 });
+  const revoked = await worker.fetch(new Request(`https://koinote.app/share/${token}`), env());
+  assert.match(await revoked.text(), /<html\b[^>]*\bdata-page-not-found\b/);
+  assert.equal(revoked.status, 404);
+  assert.equal(revoked.headers.get("cache-control"), "private, no-store, no-transform");
+
+  for (const status of [404, 503]) {
+    globalThis.fetch = async () => Response.json({ code: "upstream_error" }, { status });
+    const fallback = await worker.fetch(new Request(`https://koinote.app/share/${token}`), env());
+    assert.equal(fallback.status, 200);
+    assert.equal(await fallback.text(), baseHTML);
+  }
 
   let backendCalls = 0;
   globalThis.fetch = async () => { backendCalls++; throw new Error("must not reach backend"); };

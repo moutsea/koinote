@@ -277,14 +277,14 @@ func TestBrowserPageviewBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("persisted browser PV=%d daily browsers=%d unidentified PV=%d", pv, uv, missing)
-	if pv != 32 || uv != 3 || missing != 2 {
+	if pv != 34 || uv != 3 || missing != 2 {
 		t.Fatal("browser traffic did not reach the real database")
 	}
 	var bytes int64
 	if err := app.db.QueryRow(context.Background(), `SELECT pg_total_relation_size('browser_pageviews')`).Scan(&bytes); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("32-event test table including indexes occupies %d bytes (small fixture, not a capacity forecast)", bytes)
+	t.Logf("%d-event test table including indexes occupies %d bytes (small fixture, not a capacity forecast)", pv, bytes)
 	var leaked bool
 	if err := app.db.QueryRow(context.Background(), `SELECT EXISTS(SELECT 1 FROM browser_pageviews WHERE path LIKE '%secret%' OR landing_path LIKE '%secret%' OR referrer_host LIKE '%secret%')`).Scan(&leaked); err != nil || leaked {
 		t.Fatalf("privacy err=%v leak=%v", err, leaked)

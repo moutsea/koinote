@@ -789,7 +789,7 @@ function htmlResponse(
  * 404：仍给 SPA 外壳（前端会渲染 NotFoundPage），但标题、语言和一段静态说明
  * 先在边缘写好，不执行 JS 的访客也看得懂。不加 canonical / OG：这页不该被收录或分享。
  */
-function notFoundResponse(request: Request, shell: Response, template: string): Response {
+export function notFoundResponse(request: Request, shell: Response, template: string): Response {
   const url = new URL(request.url);
   const explicit = requestedLocale(url);
   const locale = explicit ?? acceptLanguageLocale(request.headers.get("accept-language"));
