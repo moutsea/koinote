@@ -152,6 +152,7 @@ func main() {
 	app.StartPaymentNotificationRetry(backgroundCtx)
 	app.StartStripeCheckoutCleanup(backgroundCtx)
 	app.StartMCPAuditCleanup(backgroundCtx)
+	app.StartBrowserPageviewCleanup(backgroundCtx)
 	app.StartConfigSyncCleanup(backgroundCtx)
 	app.StartAgentRepositoryCleanup(backgroundCtx)
 	app.StartAgentRepositoryObjectMaintenance(backgroundCtx)

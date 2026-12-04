@@ -170,6 +170,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /api/announcements/unread", a.announcementsUnread)
 	mux.HandleFunc("POST /api/announcements/{announcementId}/read", a.announcementMarkRead)
 	mux.HandleFunc("POST /api/analytics/events", a.analyticsEvent)
+	mux.HandleFunc("POST /api/analytics/pageviews", a.browserPageview)
 	mux.HandleFunc("POST /api/analytics/feature-gates", a.featureGateEvent)
 	mux.HandleFunc("GET /api/invitations", a.invitationsOverview)
 	mux.HandleFunc("GET /api/mcp/tokens", a.mcpTokensList)
