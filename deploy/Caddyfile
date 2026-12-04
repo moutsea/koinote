@@ -50,6 +50,8 @@ api.koinote.app {
 	# authenticated origin requests can reach protected backend routes.
 
 	encode gzip
+	# 浏览统计只在请求处理中使用访客 IP 和 UA 做限流与机器人过滤。
+	log_skip /api/analytics/pageviews
 	log_append forwarded_client_ip {http.request.header.CF-Connecting-IP}
 	log_append user_agent {http.request.header.User-Agent}
 

@@ -286,6 +286,8 @@ query BrowserTraffic(
 
 随机浏览器 ID 经同源 IndexedDB 事务在标签页间共享，服务端使用收到事件时的 UTC+8 日期与随机 ID 生成 SHA-256 日摘要。原始 ID 熵为 UUID v4 的 122 位，数据库只保存日摘要。缺标识的事件仍计 PV，UV 排除并单列 `pv_without_browser_id`。每个事件 ID 唯一，重复请求并发提交只保留一条。无自动重试或离线队列。
 
+源站 Caddy 跳过该端点的访问日志。首次评审复现了原先通用日志将访客 IP 和 User-Agent 写盘的问题。用真实 Caddy 和模拟上游回归后，正常上报返回 204，上游收到限流及机器人过滤所需请求头，两项测试值均未进入文件日志或运行日志；普通请求的 502 日志仍通过脱敏检查。本项结果来自本地。
+
 `koinote_browser_first_touch_v1` 在 sessionStorage 保存标签页首次来源 host、路径模板和时间。首屏在路由跳转前捕获，已完成的路径导航使用 TanStack onResolved 触发。同路径查询参数或锚点变化不增加 PV，刷新及返回上一页面增加 PV。同源 opener 复制来的首触会重建为子标签页自己的入站，后续刷新及整页导航保留子标签页首触。浏览器会话恢复沿用 sessionStorage 生命周期，关闭标签页后的具体恢复行为取决于浏览器。存储禁用时，当前文档内使用内存首触。
 
 采集 payload 只包含事件 ID、浏览器 ID、路径模板、首次来源 host、首次落地模板、首次时间及规则版本。fetch 使用 omit credentials、no-referrer、error redirect、3 秒 timeout 和 keepalive。Worker 转发时再次去掉 Cookie、Authorization 与 Referer。已知自动化 UA 会过滤，隐匿扫描器、用户伪造事件、拦截插件和网络失败仍会影响统计。
