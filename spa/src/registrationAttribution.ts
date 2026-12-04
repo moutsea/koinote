@@ -15,7 +15,7 @@ export type RegistrationFirstTouch = {
 };
 
 const staticPaths = new Set([
-  "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-optimization",
+  "/", "/pricing", "/docs", "/docs/mcp", "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw", "/docs/version-history", "/docs/ai-optimization",
   "/docs/ai-optimization/case", "/docs/ai-assistant", "/docs/ai-assistant/case", "/docs/wechat-official-account", "/changelog", "/editor",
   "/login", "/register", "/desktop/authorize", "/billing/desktop-return", "/dashboard",
   "/settings", "/repositories", "/agent/workspaces", "/space/settings", "/agent/settings",

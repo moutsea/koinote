@@ -62,7 +62,7 @@ try {
   );
   assert.equal(
     publicResponse.headers.get("cache-control"),
-    "private, no-store",
+    "private, no-store, no-transform",
   );
 
   globalThis.fetch = async () =>
@@ -95,7 +95,7 @@ try {
     }), deniedEnv);
     assert.equal(response.status, 429);
     assert.equal(response.headers.get("retry-after"), "60");
-    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(response.headers.get("cache-control"), path.startsWith("/share/") ? "private, no-store, no-transform" : "private, no-store");
     if (path.startsWith("/share/")) {
       assert.match(response.headers.get("content-type"), /text\/html/);
       assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");

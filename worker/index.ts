@@ -382,6 +382,12 @@ async function proxyToBackend(request: Request, env: Env): Promise<Response> {
     headers.set("x-koinote-internal-token", env.BACKEND_INTERNAL_TOKEN);
   }
 
+  if (decodedPath === "/api/analytics/pageviews") {
+    headers.delete("cookie");
+    headers.delete("authorization");
+    headers.delete("referer");
+  }
+
   const isWechatDraft =
     request.method === "POST" &&
     /^\/api\/documents\/[^/]+\/wechat-draft$/.test(incomingUrl.pathname);

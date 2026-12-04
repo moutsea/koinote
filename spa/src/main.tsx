@@ -1,4 +1,5 @@
 import React from "react";
+import { recordBrowserPageview, startBrowserAnalytics } from "./browserAnalytics";
 import { captureRegistrationFirstTouch } from "./registrationAttribution";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -26,6 +27,7 @@ import { parseSpaceSearch } from "./spaceSearch";
 const queryClient = new QueryClient();
 const desktopRuntime = isDesktopRuntime();
 if (!desktopRuntime) void captureRegistrationFirstTouch();
+startBrowserAnalytics();
 
 installDropNavigationGuard();
 
@@ -487,6 +489,10 @@ const router = createRouter({
   // 默认的 fuzzy 会把 /editor/a/b 这种地址挂到 /editor 上，而编辑器页没有
   // <Outlet>，结果是服务端回 404、页面却照常打开编辑器
   notFoundMode: "root",
+});
+
+router.subscribe("onResolved", ({ toLocation }) => {
+  recordBrowserPageview(toLocation.pathname);
 });
 
 declare module "@tanstack/react-router" {
