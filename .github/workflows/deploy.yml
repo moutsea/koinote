@@ -631,6 +631,41 @@ jobs:
             -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
             "root@$HOST" 'sh /opt/koinote/deploy/sync-system-agent-repositories.sh --check-koi-installability --apply'
 
+      # 先替换需要更新的备份容器，避免旧 pg_dump 在开放采集后读取浏览事件。
+      - name: 更新数据库备份排除规则
+        id: prepare_backup
+        shell: bash .github/scripts/private-deploy-step.sh {0}
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          umask 077
+          connection_log=$(mktemp)
+          trap 'rm -f "$connection_log"' EXIT
+          if ! ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "root@$HOST" \
+            'cd /opt/koinote && sh deploy/run-private-command.sh backup-build docker compose -f docker-compose.yml -f docker-compose.prod.yml up --no-start --no-deps --build database-backup' \
+            >"$connection_log" 2>&1; then
+            echo '::error::数据库备份发布失败；请在服务器 /var/log/koinote-deploy 查看受保护的构建日志，连接失败请核对 SSH 配置'
+            exit 1
+          fi
+
+      # Recreate the file bind mount as well as the origin credential environment.
+      # Reloading the old mount after rsync's atomic rename can retain old config.
+      - name: 更新源站访问保护
+        shell: bash .github/scripts/private-deploy-step.sh {0}
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "root@$HOST" 'sh -s' <<'REMOTE'
+          set -eu
+          cd /opt/koinote
+          # Adapt output includes the origin credential: never print it to CI logs.
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps --entrypoint caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps --force-recreate caddy
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          REMOTE
+
       # 部署 Worker（同时上传 SPA 静态资源，assets 绑定在 wrangler.jsonc 里）。
       # 放在后端健康检查之后，避免新注册页先请求尚不存在的验证码路由。
       - name: 部署 Worker
@@ -651,52 +686,16 @@ jobs:
           BACKEND_INTERNAL_TOKEN: ${{ secrets.BACKEND_INTERNAL_TOKEN }}
           BACKEND_ORIGIN_TOKEN: ${{ secrets.BACKEND_ORIGIN_TOKEN }}
 
-      # Recreate the file bind mount as well as the origin credential environment.
-      # Reloading the old mount after rsync's atomic rename can retain old config.
-      - name: 更新源站访问保护
+      # 备份上传使用 Worker 的 R2 接口。首次安装时须在 Worker 发布后启动；
+      # 若发布失败，也要恢复已更新的备份服务。
+      - name: 启动并验证数据库异地备份
+        if: always() && steps.prepare_backup.outcome == 'success'
         shell: bash .github/scripts/private-deploy-step.sh {0}
         env:
           HOST: ${{ secrets.VPS_HOST }}
         run: |
           ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
-            "root@$HOST" 'sh -s' <<'REMOTE'
-          set -eu
-          cd /opt/koinote
-          # Adapt output includes the origin credential: never print it to CI logs.
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps --entrypoint caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps --force-recreate caddy
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-          REMOTE
-
-      - name: 验证仓库 R2 访问
-        shell: bash .github/scripts/private-deploy-step.sh {0}
-        env:
-          HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts "root@$HOST" 'sh -s' <<'REMOTE'
-          set -eu
-          cd /opt/koinote
-          docker compose exec -T backend sh -c '
-            status=$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w "%{http_code}" -H "X-Koinote-Internal-Token: $BACKEND_INTERNAL_TOKEN" "$WORKER_URL/api/internal/agent-repository-objects/health")
-            test "$status" = "204" || { echo "Repository R2 health check failed: HTTP $status"; exit 1; }
-          '
-          REMOTE
-
-      - name: 启动并验证数据库异地备份
-        shell: bash .github/scripts/private-deploy-step.sh {0}
-        env:
-          HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          umask 077
-          connection_log=$(mktemp)
-          trap 'rm -f "$connection_log"' EXIT
-          if ! ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
-            "root@$HOST" \
-            'cd /opt/koinote && sh deploy/run-private-command.sh backup-build docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build database-backup' \
-            >"$connection_log" 2>&1; then
-            echo '::error::数据库备份发布失败；请在服务器 /var/log/koinote-deploy 查看受保护的构建日志，连接失败请核对 SSH 配置'
-            exit 1
-          fi
+            "root@$HOST" 'cd /opt/koinote && docker compose -f docker-compose.yml -f docker-compose.prod.yml start database-backup' >/dev/null 2>&1
           for i in $(seq 1 60); do
             status=$(ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
               "root@$HOST" '
@@ -722,6 +721,20 @@ jobs:
             fi
             sleep 5
           done
+
+      - name: 验证仓库 R2 访问
+        shell: bash .github/scripts/private-deploy-step.sh {0}
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts "root@$HOST" 'sh -s' <<'REMOTE'
+          set -eu
+          cd /opt/koinote
+          docker compose exec -T backend sh -c '
+            status=$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w "%{http_code}" -H "X-Koinote-Internal-Token: $BACKEND_INTERNAL_TOKEN" "$WORKER_URL/api/internal/agent-repository-objects/health")
+            test "$status" = "204" || { echo "Repository R2 health check failed: HTTP $status"; exit 1; }
+          '
+          REMOTE
 
       # 站点也验一遍：Worker 部署成功但配置错误（比如 BACKEND_URL 没设）时，
       # 上面的后端健康检查照样通过，而用户打开页面是 500
