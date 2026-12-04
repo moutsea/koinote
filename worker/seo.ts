@@ -228,7 +228,7 @@ function markdownBlocks(markdown: string): string {
     .map((block) => block.trim())
     .filter(Boolean)
     .map((block) => {
-      const image = /^!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)$/.exec(block);
+      const image = /^!\[([^\]]*)\]\(((?:https:\/\/|\/docs\/)[^)\s]+)\)$/.exec(block);
       if (image) {
         return `<p><img src="${escapeHTML(image[2])}" alt="${escapeHTML(image[1])}" loading="lazy"></p>`;
       }
