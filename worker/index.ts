@@ -25,7 +25,7 @@ import {
   handleDatabaseBackupUpload,
 } from "./backups";
 import { applySecurityHeaders } from "./securityHeaders";
-import { classifyPath, handleSeoRequest, renderRepositoryFallback } from "./seo";
+import { classifyPath, handleSeoRequest, notFoundResponse, renderRepositoryFallback } from "./seo";
 import {
   readWechatDraftResponse,
   WECHAT_DRAFT_STREAM_TYPE,
@@ -276,6 +276,11 @@ async function handleSharePage(request: Request, env: Env): Promise<Response> {
       redirect: "manual",
       signal: AbortSignal.timeout(SHARE_BACKEND_TIMEOUT_MS),
     });
+    if (response.status === 404 && (await response.json<{ code?: string }>())?.code === "share_not_found") {
+      const missing = notFoundResponse(request, assetResponse, await assetResponse.text());
+      missing.headers.set("cache-control", "private, no-store");
+      return missing;
+    }
     if (response.ok) meta = (await response.json()) as ShareMeta;
   } catch {
     return assetResponse;
@@ -380,6 +385,12 @@ async function proxyToBackend(request: Request, env: Env): Promise<Response> {
 
   if (env.BACKEND_INTERNAL_TOKEN) {
     headers.set("x-koinote-internal-token", env.BACKEND_INTERNAL_TOKEN);
+  }
+
+  if (decodedPath === "/api/analytics/pageviews") {
+    headers.delete("cookie");
+    headers.delete("authorization");
+    headers.delete("referer");
   }
 
   const isWechatDraft =

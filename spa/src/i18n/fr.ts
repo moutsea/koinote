@@ -3093,7 +3093,7 @@ function hello(name) {
             "Paramètres de partage : jetons de partage et mots de passe d’accès hachés",
             "Commentaires des utilisateurs : texte du commentaire, page source et informations client",
             "Journaux d’exploitation : horodatage, IP et User-Agent, nécessaires au débogage et à la lutte contre les abus",
-            "Mesures produit internes : date du premier accomplissement pour l’inscription, le premier document, l’envoi d’image, l’export, l’appel MCP et le paiement ; au plus une date d’activité par compte et par jour ; les pages partagées ne conservent qu’un compteur agrégé de lectures",
+            "Mesures produit internes : date du premier accomplissement pour l’inscription, le premier document, l’envoi d’image, l’export, l’appel MCP et le paiement ; au plus une date d’activité par compte et par jour ; les pages partagées maintiennent aussi un compteur agrégé de lectures",
           ],
         },
         {
@@ -3168,6 +3168,10 @@ function hello(name) {
             "Les demandes relatives à la confidentialité peuvent être envoyées à cfjwlchangji@gmail.com.",
           ],
         },
+        {
+          title: "Mesure du trafic web",
+          body: ["Les statistiques internes enregistrent l’heure de consultation, le type de page anonymisé, ainsi que le premier domaine référent et le type de page d’arrivée de l’onglet. Un identifiant aléatoire du navigateur est envoyé à notre point de collecte de même origine. Le serveur conserve une empreinte calculée pour chaque date Asia/Shanghai (UTC+8). Les consultations sont conservées 30 jours et les données expirées sont supprimées chaque heure. Les agrégats décrivent les pages vues, les navigateurs identifiables et les sources, dont les services d’IA."],
+        },
       ],
     },
     cookies: {
@@ -3215,6 +3219,10 @@ function hello(name) {
           body: [
             "Les questions sur les cookies peuvent être envoyées à cfjwlchangji@gmail.com.",
           ],
+        },
+        {
+          title: "Stockage des statistiques web",
+          body: ["La base IndexedDB koinote_browser_analytics conserve un identifiant aléatoire pour dédupliquer les visites du même jour entre pages et onglets. L’entrée sessionStorage koinote_browser_first_touch_v1 conserve le premier domaine référent, le chemin d’arrivée anonymisé et l’heure de l’onglet, y compris après rechargement et restauration de session. Effacer les données du site réinitialise ces informations. Si le stockage est limité, des consultations peuvent être comptées avec une indication de l’identification manquante."],
         },
       ],
     },

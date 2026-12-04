@@ -101,6 +101,18 @@ jobs:
       - name: Caddy credential redaction
         run: python3 scripts/check_caddy_security.py
 
+      - name: Verify database backup restores without browser events
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: koinote
+          PGPASSWORD: koinote
+        # Use the production pg_dump/pg_restore version with the PostgreSQL 16 service.
+        run: |
+          docker build -t koinote-backup-test deploy/database-backup
+          docker run --rm --network host -e PGHOST -e PGUSER -e PGPASSWORD \
+            -v "$PWD:/workspace:ro" -w /workspace --entrypoint sh \
+            koinote-backup-test scripts/check_database_backup_restore.sh
+
       - name: Deployment trust and private diagnostics
         run: python3 scripts/check_deployment_security.py
 

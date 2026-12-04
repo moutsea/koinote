@@ -45,6 +45,7 @@ const SEAL_LABEL: Record<LegalKind, string> = {
 export function LegalPage({ kind }: { kind: LegalKind }) {
   const { t, locale } = useI18n();
   const doc: LegalDoc = t.legal[kind];
+  const updated = kind === "terms" ? UPDATED : "2026-12-04";
   const others = (["privacy", "terms", "cookies"] as const).filter(
     (k) => k !== kind,
   );
@@ -100,7 +101,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
                 <div className="flex gap-1.5">
                   <dt>{t.legal.updatedLabel}</dt>
                   <dd>
-                    <time dateTime={UPDATED}>{formatDate(UPDATED, locale)}</time>
+                    <time dateTime={updated}>{formatDate(updated, locale)}</time>
                   </dd>
                 </div>
               </dl>

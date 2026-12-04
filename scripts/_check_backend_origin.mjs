@@ -235,3 +235,19 @@ test("metrics proxy preserves credential, window, status and no-store", async t 
     }
   }
 });
+
+test("anonymous pageview proxy strips ambient identity and referrer", async t => {
+  mockFetch(t, async (input, init) => {
+    const { url, headers } = backendRequest(input, init);
+    assert.equal(url.pathname, "/api/analytics/pageviews");
+    for (const name of ["cookie", "authorization", "referer", "x-auth-user-id"]) assert.equal(headers.get(name), null);
+    assert.equal(headers.get("origin"), "https://app.example");
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  });
+  const response = await worker.fetch(new Request("https://app.example/api/analytics/pageviews", {
+    method: "POST", headers: { origin: "https://app.example", cookie: "session=private", authorization: "Bearer private",
+      referer: "https://app.example/share/private-token", "x-auth-user-id": "forged", "content-type": "application/json" }, body: "{}",
+  }), environment());
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});

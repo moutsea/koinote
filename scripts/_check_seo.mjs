@@ -172,10 +172,10 @@ try {
   const previewLlms = await worker.fetch(new Request("https://koinote.example.workers.dev/llms.txt"), env());
   assert.equal(previewLlms.headers.get("x-robots-tag"), "noindex");
   assert.equal((await get("/llms-full.txt")).status, 404);
-  for (const path of ["/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms"]) {
+  for (const path of ["/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
-    assert.doesNotMatch(await privatePage.text(), /c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审/);
+    assert.doesNotMatch(await privatePage.text(), /c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求/);
   }
   const publicBackendMock = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -184,7 +184,7 @@ try {
   };
   const docsAPI = await get("/api/docs");
   assert.equal(docsAPI.status, 404);
-  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide/);
+  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide|5f2448cd|browser-traffic-report/);
   globalThis.fetch = publicBackendMock;
   // robots.txt / sitemap.xml 不能再落到 SPA 外壳
   const robots = await get("/robots.txt");
@@ -560,6 +560,7 @@ try {
   const missingRepository = await get("/repositories/404");
   assert.equal(missingRepository.status, 404);
   assert.equal(missingRepository.headers.get("x-robots-tag"), "noindex");
+  assert.match(await missingRepository.text(), /<html\b[^>]*\bdata-page-not-found\b/);
   assert.equal((await get("/repositories/400")).status, 404, "后端判为非法的 ID 不能成为软 404");
   assert.equal((await get("/repositories/0")).status, 404);
   const zeroPadded = await get("/repositories/0007?lang=en");
@@ -634,7 +635,7 @@ try {
   globalThis.fetch = async () => { throw new Error("backend down"); };
   const fallback = await get("/repositories/7");
   assert.equal(fallback.status, 200);
-  assert.equal(fallback.headers.get("cache-control"), "no-store");
+  assert.equal(fallback.headers.get("cache-control"), "no-store, no-transform");
   assert.equal(fallback.headers.get("x-robots-tag"), "noindex");
   const fallbackHTML = await fallback.text();
   assert.match(fallbackHTML, /<div id="root"><\/div>/);
@@ -654,7 +655,7 @@ try {
         const response = await worker.fetch(new Request("https://koinote.app/repositories/7?file=SKILL.md&lang=zh", { method }), env());
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("x-robots-tag"), "noindex");
-        assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.equal(response.headers.get("cache-control"), "no-store, no-transform");
         const html = await response.text();
         if (method === "HEAD") assert.equal(html, "");
         else {
@@ -701,7 +702,7 @@ try {
     assert.equal(attempts, 2);
     assert.equal(recoveredRepository.status, 200);
     assert.equal(recoveredRepository.headers.get("x-robots-tag"), "noindex");
-    assert.equal(recoveredRepository.headers.get("cache-control"), "no-store");
+    assert.equal(recoveredRepository.headers.get("cache-control"), "no-store, no-transform");
     assert.equal(recoveredRepository.headers.get("etag"), null);
     const html = await recoveredRepository.text();
     if (method === "HEAD") assert.equal(html, "");
@@ -727,7 +728,7 @@ try {
   assert.equal(bodyAttempts, 2);
   assert.equal(brokenContent.status, 200);
   assert.equal(brokenContent.headers.get("x-robots-tag"), "noindex");
-  assert.equal(brokenContent.headers.get("cache-control"), "no-store");
+  assert.equal(brokenContent.headers.get("cache-control"), "no-store, no-transform");
   const brokenHTML = await brokenContent.text();
   assert.match(brokenHTML, /<meta name="robots" content="noindex" data-repository-robots>/);
   assert.match(brokenHTML, /<link rel="canonical" href="https:\/\/koinote\.app\/repositories\/7">/);

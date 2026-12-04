@@ -3052,7 +3052,7 @@ function hello(name) {
             "Share settings: share tokens and hashed access passwords",
             "User feedback: feedback text, source page, and client details",
             "Operational logs: request time, IP, and User-Agent, as needed for debugging and abuse prevention",
-            "First-party product metrics: completion times for registration, first document, first upload, first export, first MCP call, and checkout; at most one activity date per account per day; shared pages retain only an aggregate read count",
+            "First-party product metrics: completion times for registration, first document, first upload, first export, first MCP call, and checkout; at most one activity date per account per day; shared pages also maintain an aggregate read count",
           ],
         },
         {
@@ -3123,6 +3123,10 @@ function hello(name) {
           title: "Contact",
           body: ["Privacy requests can be sent to cfjwlchangji@gmail.com."],
         },
+        {
+          title: "Browser traffic measurement",
+          body: ["First-party browser analytics records visit time, redacted page types, and the current tab’s first referring hostname and landing page type. A random browser identifier is sent to our same-origin endpoint. The server stores a digest calculated for each Asia/Shanghai (UTC+8) date. Pageview records are retained for 30 days, with expired records cleaned hourly. Aggregates describe daily pageviews, identifiable browsers, and sources including AI services."],
+        },
       ],
     },
     cookies: {
@@ -3170,6 +3174,10 @@ function hello(name) {
           body: [
             "Questions about cookies can be sent to cfjwlchangji@gmail.com.",
           ],
+        },
+        {
+          title: "Browser analytics storage",
+          body: ["The koinote_browser_analytics IndexedDB database stores a random browser identifier for same-day deduplication across pages and tabs. The koinote_browser_first_touch_v1 sessionStorage entry stores the tab’s initial referring hostname, redacted landing path, and time, persisting through reloads and browser session restoration. Clearing site data resets these records. When storage is restricted, pageviews may still be recorded, with missing visitor identification reported."],
         },
       ],
     },

@@ -61,6 +61,7 @@ PGPASSWORD=$PGPASSWORD pg_dump \
   --host "$POSTGRES_HOST" \
   --username "$POSTGRES_USER" \
   --dbname "$POSTGRES_DB" \
+  --exclude-table-data=public.browser_pageviews \
   --format custom \
   --compress 9 \
   --no-owner \

@@ -115,8 +115,8 @@ function parseCSP(header) {
     String(csp["script-src"]),
   );
   ok(
-    "script-src 额外放行 Cloudflare Analytics 与 Turnstile 官方脚本域",
-    (csp["script-src"] ?? []).includes("https://static.cloudflareinsights.com") &&
+    "script-src 保留 Turnstile，阻止读取原始 URL 的 RUM",
+    !(csp["script-src"] ?? []).includes("https://static.cloudflareinsights.com") &&
       (csp["script-src"] ?? []).includes("https://challenges.cloudflare.com") &&
       !(csp["script-src"] ?? []).includes("https:"),
     String(csp["script-src"]),
@@ -150,8 +150,8 @@ function parseCSP(header) {
 
   ok("connect-src 保留 self（API 全同源）", (csp["connect-src"] ?? []).includes("'self'"), String(csp["connect-src"]));
   ok(
-    "connect-src 放行 Cloudflare Web Analytics 上报域",
-    (csp["connect-src"] ?? []).includes("https://cloudflareinsights.com") &&
+    "connect-src 仅同源采集",
+    !(csp["connect-src"] ?? []).includes("https://cloudflareinsights.com") &&
       !(csp["connect-src"] ?? []).includes("https:"),
     String(csp["connect-src"]),
   );
@@ -180,7 +180,7 @@ function parseCSP(header) {
   });
   const wrapped = applySecurityHeaders(original, new URL("https://koinote.app/"));
   ok("保留状态码", wrapped.status === 404, String(wrapped.status));
-  ok("保留 cache-control", wrapped.headers.get("cache-control") === "no-store");
+  ok("保留 cache-control", wrapped.headers.get("cache-control") === "no-store, no-transform");
   ok("保留 etag", wrapped.headers.get("etag") === '"abc"');
 }
 
@@ -209,6 +209,20 @@ function parseCSP(header) {
   }
   ok("不会因为头只读而抛异常", threw === null, String(threw));
 }
+
+
+
+for (const cacheControl of ["", "private, no-store", "public, max-age=60", "private, no-transform"]) {
+  const response = applySecurityHeaders(new Response("body", { headers: {
+    "content-type": "text/html", "cache-control": cacheControl,
+  } }), new URL("https://koinote.app/share/test-token"));
+  const directives = response.headers.get("cache-control").split(",").map((v) => v.trim());
+  if (directives.filter((v) => v === "no-transform").length !== 1 ||
+      (cacheControl && !response.headers.get("cache-control").startsWith(cacheControl))) {
+    throw new Error("HTML no-transform must preserve cache/privacy directives");
+  }
+}
+console.log("HTML injection suppression checks passed");
 
 console.log(`\n安全响应头：${pass} 通过，${fail} 失败`);
 process.exit(fail === 0 ? 0 : 1);

@@ -102,6 +102,14 @@ raise SystemExit('unexpected mocked tool')
 
 
 class DeploymentGateTests(unittest.TestCase):
+    def test_pageview_privacy_rules_precede_worker_publication(self):
+        workflow = DEPLOY.read_text()
+        publish = workflow.index('uses: cloudflare/wrangler-action@')
+        for operation in ('--force-recreate caddy', 'caddy validate --config', 'up --no-start --no-deps --build database-backup'):
+            with self.subTest(operation=operation):
+                self.assertLess(workflow.index(operation), publish)
+        self.assertGreater(workflow.index(' start database-backup'), publish)
+
     def test_trusted_main_push_only(self):
         trusted = {'repository': 'moutsea/koinote', 'sha': 'a' * 40, 'event_name': 'workflow_run', 'event': {'workflow_run': {
             'event': 'push', 'conclusion': 'success', 'head_branch': 'main',
@@ -183,7 +191,7 @@ class WorkflowOutputTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
 
     def test_build_connection_errors_are_private(self):
-        for name, scenario in [('重建并重启后端', 'backend-build-failure'), ('启动并验证数据库异地备份', 'backup-build-failure')]:
+        for name, scenario in [('重建并重启后端', 'backend-build-failure'), ('更新数据库备份排除规则', 'backup-build-failure')]:
             with self.subTest(name=name):
                 result, calls, _ = self.run_step(name, scenario)
                 self.assertEqual(result.returncode, 1)
