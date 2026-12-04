@@ -560,6 +560,7 @@ try {
   const missingRepository = await get("/repositories/404");
   assert.equal(missingRepository.status, 404);
   assert.equal(missingRepository.headers.get("x-robots-tag"), "noindex");
+  assert.match(await missingRepository.text(), /<html\b[^>]*\bdata-page-not-found\b/);
   assert.equal((await get("/repositories/400")).status, 404, "后端判为非法的 ID 不能成为软 404");
   assert.equal((await get("/repositories/0")).status, 404);
   const zeroPadded = await get("/repositories/0007?lang=en");

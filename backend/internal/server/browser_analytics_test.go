@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -241,7 +242,7 @@ func TestBrowserPageviewBrowser(t *testing.T) {
 	}
 	api := app.Routes()
 	files := http.FileServer(http.Dir(root))
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			api.ServeHTTP(w, r)
 			return
@@ -252,13 +253,16 @@ func TestBrowserPageviewBrowser(t *testing.T) {
 		}
 		http.ServeFile(w, r, filepath.Join(root, "index.html"))
 	}))
-	defer srv.Close()
-	app.cfg.AppURL = srv.URL
+	app.cfg.AppURL = "http://" + srv.Listener.Addr().String()
 	_, shareToken := attributionShare(t, app.db, app)
+	_, repository, _ := hubActivationRepository(t, app)
 	editorUser := seedMCPUser(t, app.db, app, membershipTierFree)
 	editorCookie := mcpSessionCookie(app, editorUser.AuthUserID)
+	srv.Start()
+	defer srv.Close()
 	cmd := exec.Command("node", runner)
-	cmd.Env = append(os.Environ(), "BROWSER_TRAFFIC_ORIGIN="+srv.URL, "BROWSER_TRAFFIC_SHARE="+shareToken, "BROWSER_TRAFFIC_SESSION="+editorCookie.Value)
+	cmd.Env = append(os.Environ(), "BROWSER_TRAFFIC_ORIGIN="+srv.URL, "BROWSER_TRAFFIC_SHARE="+shareToken,
+		"BROWSER_TRAFFIC_REPOSITORY="+strconv.FormatInt(repository.WorkspaceID, 10), "BROWSER_TRAFFIC_SESSION="+editorCookie.Value)
 	output, err := cmd.CombinedOutput()
 	t.Log(string(output))
 	if err != nil {

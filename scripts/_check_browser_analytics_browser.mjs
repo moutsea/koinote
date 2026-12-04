@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
-const securityBundle = await build({ entryPoints: [fileURLToPath(new URL("../worker/securityHeaders.ts", import.meta.url))], bundle: true, write: false, format: "esm", logLevel: "error" });
-const { applySecurityHeaders } = await import(`data:text/javascript;base64,${Buffer.from(securityBundle.outputFiles[0].text).toString("base64")}`);
+const workerBundle = await build({ entryPoints: [fileURLToPath(new URL("../worker/index.ts", import.meta.url))], bundle: true, write: false, format: "esm", loader: { ".md": "text" }, logLevel: "error" });
+const { default: worker } = await import(`data:text/javascript;base64,${Buffer.from(workerBundle.outputFiles[0].text).toString("base64")}`);
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const origin = process.env.BROWSER_TRAFFIC_ORIGIN;
 const share = process.env.BROWSER_TRAFFIC_SHARE;
-assert.ok(origin && share, "Run via TestBrowserPageviewBrowser");
+const repository = process.env.BROWSER_TRAFFIC_REPOSITORY;
+assert.ok(origin && share && repository, "Run via TestBrowserPageviewBrowser");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
 const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36";
 const firstKey = "koinote_browser_first_touch_v1";
@@ -16,9 +17,9 @@ async function context() {
   const ctx = await browser.newContext({ userAgent:ua });
   await ctx.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") { await route.continue(); return; }
-    const response = await route.fetch();
-    const secured = applySecurityHeaders(new Response(await response.body(), {status:response.status(),headers:response.headers()}),new URL(route.request().url()));
-    await route.fulfill({response,headers:Object.fromEntries(secured.headers)});
+    const request = new Request(route.request().url(), { headers: await route.request().allHeaders() });
+    const response = await worker.fetch(request, { ASSETS: { fetch }, BACKEND_URL: origin });
+    await route.fulfill({status:response.status, headers:Object.fromEntries(response.headers), body:await response.text()});
   });
   ctx.on("page",(page) => page.on("request",(request) => {
     if (new URL(request.url()).pathname !== "/api/analytics/pageviews") return;
@@ -28,7 +29,7 @@ async function context() {
 }
 async function visit(page,path,options) {
   const response = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/analytics/pageviews",{timeout:15000});
-  await page.goto(origin+path,options);
+  assert.equal((await page.goto(origin+path,options)).status(),200,path);
   assert.equal((await response).status(),204);
   await page.waitForTimeout(150);
   return records.filter((r) => r.page === page).at(-1).body;
@@ -73,13 +74,19 @@ try {
   assert.equal(editor.path,"/editor");
   const doc = await visit(page,"/editor/secret-document?secret=query");
   assert.equal(doc.path,"/editor/:docId");
-  for (const path of ["/","/login","/register","/repositories","/repositories/123","/docs/mcp/codex","/docs/mcp/claude-code","/docs/mcp/opencode","/docs/mcp/openclaw"]) {
+  for (const path of ["/","/login","/register","/repositories",`/repositories/${repository}`,"/docs/mcp/codex","/docs/mcp/claude-code","/docs/mcp/opencode","/docs/mcp/openclaw"]) {
     const result = await visit(page,path);
     assert.equal(result.browserId,first.browserId);assert.equal(result.referrerHost,"chatgpt.com");
   }
   const independent = await ctx.newPage();
-  const direct = await visit(independent,"/docs");
+  const missing = await independent.goto(origin+"/repositories/987654321?lang=en");
+  assert.equal(missing.status(), 404);
+  await independent.getByRole("alert").first().waitFor();
+  assert.equal(await independent.evaluate((key) => sessionStorage.getItem(key), firstKey), null, "404 saved a first touch");
+  const direct = await click(independent,"/docs");
+  assert.deepEqual(records.filter((r) => r.page === independent).map((r) => r.body.path), ["/docs"]);
   assert.equal(direct.browserId,first.browserId);assert.equal(direct.referrerHost,"");assert.equal(direct.landingPath,"/docs");
+  console.log(`Repository HTTP ${missing.status()}: no PV or first touch; next pageview and landing both ${direct.path}`);
   const popupPromise = ctx.waitForEvent("page");
   await page.evaluate((url) => window.open(url,"_blank"),origin+"/docs?popup=1");
   const popup = await popupPromise;

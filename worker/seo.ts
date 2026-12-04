@@ -797,7 +797,7 @@ function notFoundResponse(request: Request, shell: Response, template: string): 
   const html = template
     .replace(
       /<html([^>]*?)\slang="[^"]*"/i,
-      (_m, attrs: string) => `<html${attrs} lang="${HTML_LANG[locale]}" data-seo-locale="${locale}"`,
+      (_m, attrs: string) => `<html${attrs} lang="${HTML_LANG[locale]}" data-seo-locale="${locale}" data-page-not-found`,
     )
     .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHTML(notFoundTitle(t))}</title>`)
     .replace("</head>", () => `    ${STATIC_HEAD}\n  </head>`)

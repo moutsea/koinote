@@ -100,12 +100,19 @@ function browserIdentifier(): Promise<string | undefined> {
 let firstTouch: FirstTouch | undefined;
 let identifier: Promise<string | undefined> | undefined;
 let lastPath: string | undefined;
+let notFoundPath: string | undefined;
 let started = false;
+
+function pageviewPath(pathname: string): string | undefined {
+  return pathname === notFoundPath ? undefined : attributionLandingPath(pathname);
+}
 
 export function startBrowserAnalytics(): void {
   if (started || isDesktopRuntime() || !["https:", "http:"].includes(location.protocol) || !globalThis.crypto?.randomUUID) return;
   started = true;
-  const path = attributionLandingPath(location.pathname);
+  // The Worker serves the SPA on a 404. Later paths in this document can still be valid.
+  if (document.documentElement.hasAttribute("data-page-not-found")) notFoundPath = location.pathname;
+  const path = pageviewPath(location.pathname);
   try { if (path) firstTouch = captureFirstTouch(path); } catch { /* Browser restrictions are best effort. */ }
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
@@ -120,7 +127,7 @@ export function recordBrowserPageview(pathname: string): void {
   if (isDesktopRuntime() || !["https:", "http:"].includes(location.protocol) || !globalThis.crypto?.randomUUID) return;
   if (pathname === lastPath) return;
   lastPath = pathname;
-  const path = attributionLandingPath(pathname);
+  const path = pageviewPath(pathname);
   if (!path) return;
   try {
     firstTouch ??= captureFirstTouch(path);

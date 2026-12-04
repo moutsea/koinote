@@ -8,13 +8,13 @@ const storage = () => {
   const map = new Map();
   return { getItem: (k) => map.get(k) ?? null, setItem: (k,v) => map.set(k,v) };
 };
-async function page({ path = "/docs/mcp/codex", referrer = "https://CHATGPT.COM./private?q=secret", store = storage(), opener = null, navigation = "navigate", desktop = false } = {}) {
+async function page({ path = "/docs/mcp/codex", referrer = "https://CHATGPT.COM./private?q=secret", store = storage(), opener = null, navigation = "navigate", desktop = false, notFound = false } = {}) {
   const posts = [];
   globalThis.location = new URL("https://koinote.app"+path);
   globalThis.sessionStorage = store;
   globalThis.window = { location, sessionStorage, opener, addEventListener() {} };
   if (desktop) window.__TAURI_INTERNALS__ = {};
-  globalThis.document = { referrer };
+  globalThis.document = { referrer, documentElement: { hasAttribute: (name) => notFound && name === "data-page-not-found" } };
   Object.defineProperty(globalThis,"performance",{ value: { getEntriesByType: () => [{type:navigation}] }, configurable:true });
   globalThis.fetch = async (url, options) => { posts.push({url,...options,body:JSON.parse(options.body)}); return {ok:true}; };
   const module = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}#${serial++}`);
@@ -50,6 +50,13 @@ assert.equal(JSON.parse(current.store.getItem(key)).referrerHost,"koinote.app");
 const child = current.store.getItem(key);
 current = await page({store:current.store,opener:{sessionStorage:{getItem:()=>first}},path:"/pricing"});
 assert.equal(current.store.getItem(key),child);
+const missing = await page({path:"/repositories/404",notFound:true});
+missing.module.recordBrowserPageview("/repositories/404");
+assert.equal(missing.store.getItem(key),null);
+missing.module.recordBrowserPageview("/repositories/7");
+await settle();
+assert.equal(missing.posts.length,1);
+assert.equal(missing.posts[0].body.landingPath,"/repositories/:repositoryId");
 for (const path of ["/docs/mcp/codex","/docs/mcp/claude-code","/docs/mcp/openclaw","/docs/mcp/opencode"]) {
   current = await page({path});current.module.recordBrowserPageview(path);await settle();assert.equal(current.posts[0].body.path,path);
 }
