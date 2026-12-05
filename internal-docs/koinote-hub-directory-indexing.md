@@ -187,7 +187,7 @@ A 负责将本评估文件随自己的 PR 交付，并在其中登记 A 的验�
 2. loadPublicAgentRepositoryForViewer 在现有只读 RepeatableRead 事务内调用共用判定。读取同一公开快照的版本、发布时间、许可证及文件摘要，核对 Unicode 非空白字符数至少 300、当前 blob 扫描策略及结果、现有可安装缓存的 rulesVersion 与当前 curation revision。敏感路径和元数据检查复用既有纯函数。未知、缺失、旧版本和任一失败均关闭。读取资格只访问数据库保存的证据。
 3. 公开详情增加显式 indexable 和通过资格后才返回的 originalDescription。sitemap 的 indexable=true 模式只遍历启用的审核项，并调用同一个公开详情 loader。原来的无参数 feed 保持原字段和全目录行为。Worker 对 feed 的每一项要求 indexable 严格等于 true，并核对正整数 ID，过滤重复项。缺字段、无效 JSON、错误或超时时继续输出静态公开 URL。
 4. Worker 与 SPA 共用 agentRepositoryIndexing.ts 处理显式结果、纯文本说明及参数策略。沿用既有不带查询参数的详情 canonical，仅裸详情可开启索引。file、安装、筛选、分页、lang 和跟踪参数详情均为 noindex，并 canonical 至裸详情。语言协商使用 Accept-Language，四语标签对应同一审核正文。A 的目录语言与筛选策略继续由原目录函数处理。
-5. 原创说明经 Worker HTML 转义和 React 文本节点展示。详情 GET/HEAD 与 sitemap 每次重新回源，响应为 no-store，HTML 经既有安全头处理后另含 no-transform。资格链路没有新增持久缓存。SPA 使用既有 React Query 内存数据，挂载强制重新获取，后台刷新期间及错误时关闭索引，完成请求后采用新结果。已打开页面通过现有刷新、窗口重新聚焦或重新导航获取变化，没有新增轮询。
+5. 原创说明经 Worker HTML 转义和 React 文本节点展示。详情 GET/HEAD 与 sitemap 每次重新回源，响应为 no-store，HTML 经既有安全头处理后另含 no-transform。SPA 使用现有 React Query 内存缓存。进入详情、从带参数的详情返回规范 URL、窗口重新聚焦或恢复联网时，页面重新读取公开快照。复核期间、离线暂停或请求失败时，页面使用 noindex 并隐藏原创说明。复核成功后按返回的资格展示。持续停留且没有刷新事件的页面会保留上次结果，直到下次复核。
 
 ### 审核清单维护与本地演示
 
@@ -222,3 +222,14 @@ A 负责将本评估文件随自己的 PR 交付，并在其中登记 A 的验�
 npm ci 按原 package-lock.json 安装 389 个包，审计输出为 51 项依赖问题，包含 4 moderate、46 high、1 critical。本卡没有依赖版本改动，该审计结果作为既有依赖限制记录。真实外部 R2/GitHub、生产 curl、生产灰度范围及 GSC 效果仍待上线验收。生产审核清单为空，测试临时批准由 cleanup 恢复。交付遵循本次用户“不要另开 PR、不要合并”的指令，开发成果提交到现有任务分支，进入独立评审。
 
 提交前自审覆盖公开快照事务、扫描缓存、安装兼容缓存、内容 API 授权、Worker 回源和渲染、SPA 缓存生命周期、参数 canonical 及内部需求文档隔离。最终 HEAD_SHA 以任务交付回执为准。
+
+### B 返工验证（2026-12-06）
+
+评审在 5ef33d4 上复现了两条路径。从文件预览后退到规范详情时，组件保持挂载，详情查询也沿用原缓存。同 revision 重发已使公开 API、Worker 和 sitemap 撤销资格，SPA 却没有发起详情请求。另一条路径是离线从目录重访，React Query 保留了上次成功的数据，暂停中的请求也满足原来的展示条件。
+
+详情组件现使用同一个查询在返回规范 URL 时重新读取公开快照。从返回的首帧到请求结束，robots 和原创正文共用关闭状态。离线暂停及刷新失败同样关闭，成功后采用当前发布的审核结果。该改动保留了文件预览、安装和 Clone/Fork 操作所用的组件状态与查询键。
+
+- 组件回归使用真实 React Query 和模拟 API。两条新增断言在修前分别得到在线请求数 0、离线 robots 为 `index,follow`。修后 `npm run test:agent-workspace` 通过，覆盖后退时恰好一次查询、慢响应期间隐藏旧正文、重发撤销，以及重连后恢复仍有效的批准。
+- 隔离 PostgreSQL 16 的相关 Go 回归使用 `-race -count=1`，83 个顶层测试，含子测试 1,258 项通过、0 失败、0 跳过。R2 和 GitHub 使用测试适配器。
+- 复用评审样例，通过本机 PostgreSQL、Go HTTP、Worker 和构建后的 SPA 在 Chromium 中重走两条路径。同 revision 重发后，从 LICENSE 后退发出 1 次详情请求，页面得到 `noindex`，旧正文消失，sitemap 已移除该 URL。断网从目录重访同样是 `noindex` 且无旧正文，重连拿到已撤销的响应后仍保持关闭。两项测试均通过，日志为 `/tmp/koinote-b-rework-live.log`。生产验收留给上线阶段。
+- SEO、后端来源（26 项）、Koi Skills、文档中心（16 项）、四语文案（1,147 项）、完整类型检查、Go vet、后端与 SPA 构建及 Worker dry-run 均通过。仓库未配置 lint。新构建包含 136 个 SPA 文件、7 个 Worker 文件及 48 个 Worker 打包输入，均未检出内部文档标记。模拟页面 API 下的四语桌面和手机 Chromium 交互共 8 组通过。

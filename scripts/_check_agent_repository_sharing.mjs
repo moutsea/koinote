@@ -174,7 +174,7 @@ const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { createElement, act } from "react";
     export { createRoot } from "react-dom/client";
-    export { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+    export { QueryClient, QueryClientProvider, onlineManager, useQuery } from "@tanstack/react-query";
     export { ApiError } from "./api";
     export { githubImportErrorMessage } from "./spa/src/agentGitHubImport";
     export { AgentGitHubImportForm } from "./spa/src/components/AgentGitHubImportForm";
@@ -251,7 +251,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^(?:react(?:-dom)?(?:\/|$)|@tanstack\/(?:react-query|router-core)$|lucide-react$)/ }, ({path})=>({path:pathToFileURL(require.resolve(path)).href,external:true}));
   }}],
 });
-const { createElement, act, createRoot, QueryClient, QueryClientProvider, useQuery, ApiError, githubImportErrorMessage, SystemRepositoriesAdminPanel, AgentGitHubImportForm, AgentGitHubCredentialCard, AgentRepositorySharingCard, AgentPublicRepositoryPage, AgentRepositoryForkNotice, AGENT_REPOSITORY_FORK_NOTICE_QUERY_KEY, AgentPublicRepositoriesPage, HomePage, PricingPage, RepositoryMarkdown, repositoryResource, repositoryReadme, repositoryPreview, repositoryFileHref, parseRepositorySearch, parseRepositoryDirectorySearch, REPOSITORY_PREVIEW_BYTES, publicAgentRepositoryTransferSource, publicRepositoryClonePrompt, getPublicAgentRepository, syncPublicAgentRepository, refreshPublicAgentRepository, loadAgentWorkspaceFiles, zh, en, fr, ja } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+const { createElement, act, createRoot, QueryClient, QueryClientProvider, onlineManager, useQuery, ApiError, githubImportErrorMessage, SystemRepositoriesAdminPanel, AgentGitHubImportForm, AgentGitHubCredentialCard, AgentRepositorySharingCard, AgentPublicRepositoryPage, AgentRepositoryForkNotice, AGENT_REPOSITORY_FORK_NOTICE_QUERY_KEY, AgentPublicRepositoriesPage, HomePage, PricingPage, RepositoryMarkdown, repositoryResource, repositoryReadme, repositoryPreview, repositoryFileHref, parseRepositorySearch, parseRepositoryDirectorySearch, REPOSITORY_PREVIEW_BYTES, publicAgentRepositoryTransferSource, publicRepositoryClonePrompt, getPublicAgentRepository, syncPublicAgentRepository, refreshPublicAgentRepository, loadAgentWorkspaceFiles, zh, en, fr, ja } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 h.labels = zh;
 const labels = zh.agentWorkspace;
 assert.equal(githubImportErrorMessage(new ApiError(503, "GitHub unavailable", "github_temporarily_unavailable"), labels), labels.githubTemporarilyUnavailable, "transient GitHub failures use the dedicated retry message");
@@ -383,6 +383,39 @@ try {
   }
   await act(async () => { h.detailRawSearch = ""; notifyRoute(); }); await settle();
   assert.equal(document.querySelector('meta[data-repository-robots]').content, "index,follow");
+  // Return from a file in the same component after the same revision is republished.
+  await act(async () => { h.detailRawSearch = "?file=LICENSE"; notifyRoute(); }); await settle();
+  const originalPublication = publicRepository.publicationId;
+  publicRepository.publicationId = "2026-10-10T00:00:00Z";
+  publicRepository.indexable = false;
+  const releaseDetail = hold("GET", "/api/agent/repositories/7");
+  const beforeBack = calls.length;
+  await act(async () => { h.detailRawSearch = ""; notifyRoute(); }); await settle();
+  assert.equal(calls.slice(beforeBack).filter(call => call.path === "/api/agent/repositories/7").length, 1, "returning from a file must recheck the published snapshot");
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex");
+  assert.equal(document.querySelector('#repository-original-description'), null, "hide approval while checking");
+  await act(async () => releaseDetail()); await settle();
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex");
+  assert.equal(document.querySelector('#repository-original-description'), null, "republishing invalidates the reviewed text");
+  publicRepository.publicationId = originalPublication;
+  publicRepository.indexable = true;
+  await mount(AgentPublicRepositoryPage);
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "index,follow");
+  // Keep the same query cache while visiting the directory and returning offline.
+  await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(AgentPublicRepositoriesPage))));
+  await settle();
+  onlineManager.setOnline(false);
+  try {
+    await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(AgentPublicRepositoryPage))));
+    await settle();
+    assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex", "a paused detail refresh cannot reuse cached approval");
+    assert.equal(document.querySelector('#repository-original-description'), null);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
+  await settle();
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "index,follow", "reconnecting restores confirmed approval");
+  assert.equal(document.querySelector('#repository-original-description + p').textContent, reviewedDescription);
   h.detailError = true;
   await act(async () => { await client.invalidateQueries({ queryKey: ["public-agent-repository", 7] }); }); await settle();
   assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex", "failed refresh cannot retain cached approval");

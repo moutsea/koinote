@@ -52,9 +52,20 @@ function AgentPublicRepositoryDetail({ repositoryId, user }: { repositoryId: str
   const navigate = useNavigate();
   const member = user?.membershipTier === "lifetime" && !user.isLocalMode;
   const settings = useQuery({ queryKey: ["agent-workspace-settings"], queryFn: getAgentWorkspaceSettings, enabled: Boolean(member), retry: false });
-  const detail = useQuery({ queryKey: ["public-agent-repository", id, user?.id], queryFn: () => getPublicAgentRepository(id), staleTime: 0, refetchOnMount: "always", enabled: Number.isSafeInteger(id) && id > 0, retry: false });
+  const validID = Number.isSafeInteger(id) && id > 0;
+  const detail = useQuery({ queryKey: ["public-agent-repository", id, user?.id], queryFn: () => getPublicAgentRepository(id), staleTime: 0, refetchOnMount: "always", enabled: validID, retry: false });
+  // Search-only navigation keeps this observer mounted. Recheck the existing
+  // detail query before showing a cached approval on return to the canonical URL.
+  const hasSearch = Boolean(searchStr);
+  const [hadSearch, setHadSearch] = useState(hasSearch);
+  const returningToCanonical = hadSearch && !hasSearch;
+  const { refetch } = detail;
+  useEffect(() => {
+    if (returningToCanonical && validID) void refetch();
+    setHadSearch(hasSearch);
+  }, [hasSearch, returningToCanonical, validID, refetch]);
   const repository = detail.data?.repository;
-  const indexingRepository = detail.isSuccess && !detail.isFetching ? repository : undefined;
+  const indexingRepository = !returningToCanonical && detail.isSuccess && detail.fetchStatus === "idle" ? repository : undefined;
   const originalDescription = repositoryIndexingDescription(indexingRepository);
   const robotsContent = window.location.hostname.endsWith(".workers.dev") ? "noindex" : repositoryDetailRobots(searchStr, indexingRepository);
   const koi = useQuery({ queryKey: [KOI_SETTINGS_QUERY_KEY, user?.authUserId], queryFn: getKoiOverview, enabled: Boolean(user && !user.isLocalMode), retry: false });
@@ -100,7 +111,6 @@ function AgentPublicRepositoryDetail({ repositoryId, user }: { repositoryId: str
   // 数据设置，与 Worker 首屏渲染的保持一致。
   // 数据回来之前不改：首屏已由 Worker 按仓库写好，先改成通用标题会闪一下。
   // 打不开时换掉，否则站内点进来的会一直挂着上一页的标题
-  const validID = Number.isSafeInteger(id) && id > 0;
   const missing = !validID || (detail.error instanceof ApiError && detail.error.status === 404);
   const unavailable = !repository && (missing || detail.isError);
   useEffect(() => {
