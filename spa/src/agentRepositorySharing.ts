@@ -4,7 +4,15 @@ export { publicRepositoryClonePrompt } from "./agentRepositoryClonePrompt";
 import type { AgentWorkspaceTransferSource } from "./agentWorkspaceTransfer";
 
 export type AgentRepositoryEngagement = { starCount: number; starred: boolean; cloneCount: number };
-export type PublicAgentRepository = AgentWorkspace & AgentRepositoryEngagement & { license: string; url: string; manifestUrl: string; publicationId: string; syncDisabledReason?: string };
+export type PublicAgentRepository = AgentWorkspace & AgentRepositoryEngagement & {
+  indexable?: boolean;
+  originalDescription?: string;
+  license: string;
+  url: string;
+  manifestUrl: string;
+  publicationId: string;
+  syncDisabledReason?: string;
+};
 export type AgentRepositorySource = { workspaceId: number | null; revision: number; name: string; license: string };
 export const REPOSITORY_SHARING_QUERY_KEY = "agent-repository-sharing";
 export const PUBLIC_REPOSITORIES_QUERY_KEY = "public-agent-repositories";

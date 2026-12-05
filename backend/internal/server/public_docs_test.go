@@ -13,6 +13,8 @@ func TestInternalAssistantGuideNotPublished(t *testing.T) {
 	handler := New(config.Config{}, nil).Routes()
 	for _, path := range []string{
 		"/api/docs",
+		"/api/docs?path=internal-docs/koinote-hub-directory-indexing.md",
+		"/internal-docs/koinote-hub-directory-indexing.md",
 		"/api/docs/ai-assistant-public-naming-and-guide.md",
 		"/api/docs?path=internal-docs/ai-assistant-public-naming-and-guide.md",
 		"/internal-docs/ai-assistant-public-naming-and-guide.md",
@@ -24,7 +26,7 @@ func TestInternalAssistantGuideNotPublished(t *testing.T) {
 				if response.Code != http.StatusNotFound {
 					t.Fatalf("status = %d, want 404", response.Code)
 				}
-				for _, private := range []string{"bb994c21-91aa-4ce6-b8fb-932e69d86e5e", "ai-assistant-public-naming-and-guide", "评审结论与责任"} {
+				for _, private := range []string{"bb994c21-91aa-4ce6-b8fb-932e69d86e5e", "ai-assistant-public-naming-and-guide", "评审结论与责任", "b1028d18-e5ac-467d-96d0-c7b3438e3024", "koinote-hub-directory-indexing"} {
 					if strings.Contains(response.Body.String(), private) {
 						t.Fatalf("internal requirement leaked %q", private)
 					}

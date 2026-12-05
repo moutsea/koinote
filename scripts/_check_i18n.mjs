@@ -265,7 +265,7 @@ for (const [locale, messages] of Object.entries(LOCALES)) {
 
 // Hub copy is a string map with English fallbacks, so missing translations need runtime checks.
 const hubCopyKeys = [
-  "hubEyebrow", "hubIntro", "hubMetaDescription", "hubProductIntro", "hubMemberAccess",
+  "repositoryOriginalDescription", "hubEyebrow", "hubIntro", "hubMetaDescription", "hubProductIntro", "hubMemberAccess",
   "hubInstallAccess", "hubFreeFeatures", "hubKoiInstallableHint", "hubCategoryUses",
   "hubUsageTitle", "hubSnapshotTitle", "hubSnapshotHelp", "hubUpdatesTitle", "hubUpdatesHelp",
   "hubLoadingTitle", "hubLoadingHelp",

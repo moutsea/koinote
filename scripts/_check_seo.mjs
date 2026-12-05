@@ -81,6 +81,8 @@ const repositories = [
   { workspaceId: "9", name: "String id" },
 ];
 let backendCalls = 0;
+let indexingDetail = {};
+let indexingFeed = repositories;
 globalThis.fetch = async (input, init) => {
   backendCalls++;
   const url = new URL(input.url ?? input);
@@ -92,12 +94,16 @@ globalThis.fetch = async (input, init) => {
   if (url.pathname === "/api/agent/repositories/400") {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
+  if (url.pathname === "/api/agent/repositories/sitemap") {
+    assert.equal(url.search, "?indexable=true");
+    return Response.json({ repositories: indexingFeed });
+  }
   if (url.pathname === "/api/agent/repositories") {
     return Response.json({ repositories, nextCursor: null });
   }
   if (/^\/api\/agent\/repositories\/(7|117|130|168|224|530)$/.test(url.pathname)) {
     return Response.json({
-      repository: { ...repositories[0], license: "MIT", files: [{ path: "SKILL.md" }] },
+      repository: { ...repositories[0], ...indexingDetail, license: "MIT", files: [{ path: "SKILL.md" }] },
     });
   }
   if (url.pathname === "/api/billing/pricing") {
@@ -161,7 +167,7 @@ try {
   for (const locale of ["en", "zh", "fr", "ja"]) assert.ok(llmsText.includes(`## ${locale}\n`));
   for (const path of clientPaths) assert.ok(llmsText.includes(`https://koinote.app${path}`));
   for (const term of ["OAuth", "RAG", "180", "koinote-config-sync", "30 minutes"]) assert.ok(llmsText.includes(term));
-  assert.doesNotMatch(llmsText, /<html|c29e20c7|internal-docs/);
+  assert.doesNotMatch(llmsText, /<html|c29e20c7|internal-docs|koinote-hub-directory-indexing|b1028d18/);
   const llmsHead = await worker.fetch(new Request("https://koinote.app/llms.txt", { method: "HEAD" }), env());
   assert.equal(llmsHead.status, 200);
   assert.equal(llmsHead.headers.get("content-type"), llms.headers.get("content-type"));
@@ -172,10 +178,10 @@ try {
   const previewLlms = await worker.fetch(new Request("https://koinote.example.workers.dev/llms.txt"), env());
   assert.equal(previewLlms.headers.get("x-robots-tag"), "noindex");
   assert.equal((await get("/llms-full.txt")).status, 404);
-  for (const path of ["/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql"]) {
+  for (const path of ["/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
-    assert.doesNotMatch(await privatePage.text(), /c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求/);
+    assert.doesNotMatch(await privatePage.text(), /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求/);
   }
   const publicBackendMock = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -205,7 +211,7 @@ try {
   const sitemap = await get("/sitemap.xml");
   assert.equal(sitemap.status, 200);
   assert.match(sitemap.headers.get("content-type"), /application\/xml/);
-  assert.equal(sitemap.headers.get("cache-control"), "public, max-age=3600");
+  assert.equal(sitemap.headers.get("cache-control"), "no-store");
   const sitemapXml = await sitemap.text();
   const publicPaths = [
     "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
@@ -245,7 +251,56 @@ try {
   assert.equal(sitemapHead.headers.get("content-type"), sitemap.headers.get("content-type"));
   assert.equal(sitemapHead.headers.get("cache-control"), sitemap.headers.get("cache-control"));
   assert.equal(await sitemapHead.text(), "");
-  assert.equal(backendCalls, beforeSitemap, "sitemap GET/HEAD 均不依赖后端仓库 feed");
+  assert.equal(backendCalls, beforeSitemap + 2, "sitemap GET/HEAD 使用显式资格 feed，旧 feed 关闭收录");
+
+  // Real Worker rendering consumes an explicitly approved backend response.
+  const originalDescription = "Purpose <script>bad()</script> & usage $&\n" + "Review a draft, retain facts, verify suggestions. This does not execute local tools. ".repeat(5).trim();
+  indexingDetail = { indexable: true, originalDescription };
+  indexingFeed = [
+    { workspaceId: 7, indexable: true }, { workspaceId: 7, indexable: true },
+    { workspaceId: 8 }, { workspaceId: 9, indexable: false },
+    { workspaceId: 10, indexable: "true" }, { workspaceId: "11", indexable: true }, null,
+  ];
+  for (const locale of ["zh", "en", "fr", "ja"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const result = await worker.fetch(new Request("https://koinote.app/repositories/7", { method, headers: { "accept-language": locale } }), env());
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.get("x-robots-tag"), "index,follow");
+      assert.match(result.headers.get("cache-control"), /^no-store(?:, no-transform)?$/);
+      const body = await result.text();
+      if (method === "HEAD") { assert.equal(body, ""); continue; }
+      const document = new DOMParser().parseFromString(body, "text/html");
+      assert.equal(document.querySelector('meta[data-repository-robots]').content, "index,follow");
+      assert.equal(document.querySelector('link[rel="canonical"]').href, "https://koinote.app/repositories/7");
+      assert.ok([...document.querySelectorAll("p")].some(p => p.textContent === originalDescription));
+      assert.ok(document.body.textContent.includes(copy[locale].agentWorkspace.repositoryOriginalDescription));
+      assert.ok(![...document.querySelectorAll("script")].some(script => script.textContent === "bad()"));
+    }
+  }
+  for (const query of ["file=SKILL.md", "installKoi=true", "q=writing", "source=system", "category=writing", "koiInstallable=true", "page=2", "cursor=next", "lang=zh", "lang=bogus", "utm_source=test"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const result = await worker.fetch(new Request(`https://koinote.app/repositories/7?${query}`, { method }), env());
+      assert.equal(result.headers.get("x-robots-tag"), "noindex", query);
+      if (method === "GET") {
+        const document = new DOMParser().parseFromString(await result.text(), "text/html");
+        assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex");
+        assert.equal(document.querySelector('link[rel="canonical"]').href, "https://koinote.app/repositories/7");
+        assert.ok(document.body.textContent.includes(originalDescription));
+      }
+    }
+  }
+  const approvedXml = new DOMParser().parseFromString(await (await get("/sitemap.xml")).text(), "text/xml");
+  assert.deepEqual([...approvedXml.querySelectorAll("loc")].map(node => node.textContent).sort(), [...expectedUrls, "https://koinote.app/repositories/7"].sort());
+  for (const invalid of [{}, { indexable: false, originalDescription }, { indexable: "true", originalDescription }, { indexable: true }, { indexable: true, originalDescription: 123 }]) {
+    indexingDetail = invalid;
+    const response = await get("/repositories/7");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+    assert.equal(new DOMParser().parseFromString(await response.text(), "text/html").querySelector('meta[data-repository-robots]').content, "noindex");
+  }
+  indexingDetail = {};
+  indexingFeed = [];
+  assert.equal(await (await get("/sitemap.xml")).text(), sitemapXml, "switch closure takes effect on the next response without cache");
+  indexingFeed = repositories;
 
   // 所有公开语言 URL 都应与 sitemap 的语言组和 Worker 声明一致。
   for (const path of publicPaths) {
@@ -584,12 +639,12 @@ try {
   assert.equal(destination.status, 200);
   assert.equal(destination.headers.get("x-robots-tag"), "noindex");
 
-  // HEAD 没有正文，不该为正文去打后端
+  // 静态页 HEAD 跳过正文回源，sitemap 仍核对当前资格。
   backendCalls = 0;
   for (const path of ["/pricing", "/repositories", "/sitemap.xml"]) {
     await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
   }
-  assert.equal(backendCalls, 0, "HEAD 请求打了后端");
+  assert.equal(backendCalls, 1, "仅 sitemap HEAD 需要读取最新资格");
   // 价格在 isolate 内缓存：同一后端的第二次渲染不再请求
   await get("/pricing?lang=en");
   backendCalls = 0;
@@ -600,7 +655,7 @@ try {
   let offlineSitemapCalls = 0;
   globalThis.fetch = async () => { offlineSitemapCalls++; throw new Error("backend down"); };
   assert.equal(await (await get("/sitemap.xml")).text(), sitemapXml);
-  assert.equal(offlineSitemapCalls, 0, "后端故障时 sitemap 仍由公开页面清单生成");
+  assert.equal(offlineSitemapCalls, 1, "资格回源故障时 sitemap 保留公开静态页面清单");
   // 换一个后端地址，绕开上面的价格缓存
   const offlinePricing = await (
     await worker.fetch(new Request("https://koinote.app/pricing?lang=zh"), env({ BACKEND_URL: "https://down.example" }))
@@ -649,9 +704,12 @@ try {
     (_input, init) => new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))),
   ]) {
     globalThis.fetch = backendFailure;
-    const timer = setTimeout(() => {}, 10_000);
+    const timer = setTimeout(() => {}, 15_000);
     try {
       for (const method of ["GET", "HEAD"]) {
+        const sitemapResponse = await worker.fetch(new Request("https://koinote.app/sitemap.xml", { method }), env());
+        assert.equal(sitemapResponse.headers.get("cache-control"), "no-store");
+        assert.equal(await sitemapResponse.text(), method === "HEAD" ? "" : sitemapXml);
         const response = await worker.fetch(new Request("https://koinote.app/repositories/7?file=SKILL.md&lang=zh", { method }), env());
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("x-robots-tag"), "noindex");
