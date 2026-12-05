@@ -52,6 +52,7 @@ import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
 import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
+import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
 // 测试直接核对脚本与 CSP 哈希
 export { SEO_GUARD_SCRIPT, SEO_GUARD_SCRIPT_HASH } from "./seoGuard";
@@ -559,6 +560,8 @@ type RepositorySummary = {
 };
 
 type RepositoryDetail = RepositorySummary & {
+  indexable?: boolean;
+  originalDescription?: string;
   license?: string;
   systemManaged?: boolean;
   files?: Array<{ path: string }>;
@@ -906,13 +909,15 @@ async function renderRepositoryPage(id: string, request: Request, env: SeoEnv): 
     return repositoryFallbackResponse(id, request, shell, template);
   }
 
+  const robots = url.hostname.endsWith(".workers.dev") ? "noindex" : repositoryDetailRobots(url.search, repository);
+  const originalDescription = repositoryIndexingDescription(repository);
   const summary = text(repository.description).trim() || labels.hubNoDescription;
   const description = clipDescription(summary);
   const files = (Array.isArray(repository.files) ? repository.files : [])
     .map((file) => text(file?.path))
     .filter(Boolean)
     .slice(0, 50);
-  const html = renderDocument(template, url.origin, {
+  const html = renderDocument(template.replace(REPOSITORY_ROBOTS_META, `<meta name="robots" content="${robots}" data-repository-robots>`), url.origin, {
     locale,
     title: repositoryPageTitle(repository.name, MESSAGES[locale]),
     description,
@@ -922,13 +927,15 @@ async function renderRepositoryPage(id: string, request: Request, env: SeoEnv): 
       p(labels.publicRepositories),
       h1(repository.name),
       p(summary),
+      originalDescription ? section(labels.repositoryOriginalDescription, `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHTML(originalDescription)}</p>`) : "",
       text(repository.license) ? p(`${labels.licenseLabel}: ${text(repository.license)}`) : "",
       files.length ? section(labels.filesTitle, ul(files)) : "",
       `<p>${link(PUBLIC_PAGE_PATHS.repositories, labels.publicRepositories)}</p>`,
     ].join(""),
   });
   return htmlResponse(request, shell, html, 200, {
-    "x-robots-tag": "noindex",
+    "x-robots-tag": robots,
+    "cache-control": "no-store",
     ...(explicit ? {} : { vary: "Accept-Language" }),
   });
 }
@@ -953,7 +960,7 @@ function robotsTxt(origin: string, previewHost: boolean): Response {
   });
 }
 
-function sitemapXml(request: Request): Response {
+async function sitemapXml(request: Request, env: SeoEnv): Promise<Response> {
   const origin = new URL(request.url).origin;
   const entries: string[] = [];
   for (const path of Object.values(PUBLIC_PAGE_PATHS)) {
@@ -970,13 +977,29 @@ function sitemapXml(request: Request): Response {
     }
   }
 
+  const feed = await backendJSON<{ repositories?: Array<{ workspaceId?: number; indexable?: boolean }> }>(
+    { env, request }, "/api/agent/repositories/sitemap?indexable=true",
+  );
+  const ids = new Set<number>();
+  if (feed?.status === 200 && Array.isArray(feed.data?.repositories)) {
+    for (const entry of feed.data.repositories) {
+      if (entry?.indexable === true && Number.isSafeInteger(entry.workspaceId) && entry.workspaceId! > 0) {
+        ids.add(entry.workspaceId!);
+      }
+      if (ids.size === 45000) break;
+    }
+  }
+  for (const id of ids) {
+    entries.push(`<url><loc>${escapeHTML(`${origin}/repositories/${id}`)}</loc></url>`);
+  }
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${entries.join("\n")}
 </urlset>
 `;
   return new Response(request.method === "HEAD" ? null : xml, {
-    headers: { "content-type": "application/xml; charset=UTF-8", "cache-control": "public, max-age=3600" },
+    headers: { "content-type": "application/xml; charset=UTF-8", "cache-control": "no-store" },
   });
 }
 
@@ -1005,7 +1028,7 @@ async function routeSeoRequest(
 
   if (pathname === "/llms.txt") return llmsTxt(request);
   if (pathname === "/robots.txt") return robotsTxt(url.origin, previewHost);
-  if (pathname === "/sitemap.xml") return sitemapXml(request);
+  if (pathname === "/sitemap.xml") return sitemapXml(request, env);
 
   // /pricing/、/Pricing 与 /pricing 是同一页，301 到规范地址，避免收录出重复 URL
   const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;

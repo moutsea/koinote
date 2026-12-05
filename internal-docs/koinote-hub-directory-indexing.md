@@ -176,3 +176,49 @@ A 负责将本评估文件随自己的 PR 交付，并在其中登记 A 的验�
 本轮没有连接实际 PostgreSQL，没有向真实 GitHub、R2 或 Agent 服务执行业务请求，也没有执行生产验收。数据库与线上公开快照状态沿用已有实现，本卡没有数据库或业务逻辑修改。Skills 的 Go 契约测试仅验证实际解码器，浏览器与 Worker 测试中的公开内容和会话均为样例。生产 curl、账号灰度范围、真实外部服务兼容性与 GSC 观察留待未来获授权上线后验收。
 
 每个提交信息包含 A 的完整卡号。最终 HEAD_SHA、唯一 PR 及远端 CI 结果以交付回执和该 PR 绑定记录为准。独立评审覆盖上述 BASE_SHA 至最终 HEAD_SHA 的完整 diff。PR 保持 OPEN，禁止合并、启用自动合并、部署和生产写操作的限制继续有效，后续工作流须继承。
+
+## B 开发记录
+
+本卡为 b1028d18-e5ac-467d-96d0-c7b3438e3024，工作区分支为 feature/koinote-hub-l6k。用户于 2026-12-05 明确豁免前驱最终提交的正式独立 PASS 要求，并确认前置条件满足。已 fetch main 并将干净开发分支快进至 ea756e6fc991dec44631c4c2874f8ce2a09265c4。该 BASE_SHA 包含前驱 PR #8 的合并提交 1c358755effd0c3545cbfe4cbb41ce278543b154。
+
+### 判定与展示链路
+
+1. 详情原来统一 noindex，缺少受控放行依据。新增 backend/internal/server/agent_repository_indexing.go 内的审核清单，生产初始为空。每项包含 Enabled、WorkspaceID、Revision、PublicationID、OriginalDescription、License、LicensePath 和 LicenseSHA256。匹配重复项时关闭资格。普通内容接口无法修改该源代码清单。
+2. loadPublicAgentRepositoryForViewer 在现有只读 RepeatableRead 事务内调用共用判定。读取同一公开快照的版本、发布时间、许可证及文件摘要，核对 Unicode 非空白字符数至少 300、当前 blob 扫描策略及结果、现有可安装缓存的 rulesVersion 与当前 curation revision。敏感路径和元数据检查复用既有纯函数。未知、缺失、旧版本和任一失败均关闭。读取资格只访问数据库保存的证据。
+3. 公开详情增加显式 indexable 和通过资格后才返回的 originalDescription。sitemap 的 indexable=true 模式只遍历启用的审核项，并调用同一个公开详情 loader。原来的无参数 feed 保持原字段和全目录行为。Worker 对 feed 的每一项要求 indexable 严格等于 true，并核对正整数 ID，过滤重复项。缺字段、无效 JSON、错误或超时时继续输出静态公开 URL。
+4. Worker 与 SPA 共用 agentRepositoryIndexing.ts 处理显式结果、纯文本说明及参数策略。沿用既有不带查询参数的详情 canonical，仅裸详情可开启索引。file、安装、筛选、分页、lang 和跟踪参数详情均为 noindex，并 canonical 至裸详情。语言协商使用 Accept-Language，四语标签对应同一审核正文。A 的目录语言与筛选策略继续由原目录函数处理。
+5. 原创说明经 Worker HTML 转义和 React 文本节点展示。详情 GET/HEAD 与 sitemap 每次重新回源，响应为 no-store，HTML 经既有安全头处理后另含 no-transform。资格链路没有新增持久缓存。SPA 使用既有 React Query 内存数据，挂载强制重新获取，后台刷新期间及错误时关闭索引，完成请求后采用新结果。已打开页面通过现有刷新、窗口重新聚焦或重新导航获取变化，没有新增轮询。
+
+### 审核清单维护与本地演示
+
+- 新增条目前，读取当前公开详情的 workspaceId、revision、publicationId 和 license，并从同一公开快照读取许可证文件核对完整内容、路径及 SHA-256。许可证证据使用公开文件，私有草稿不参与批准。
+- 编写原创纯文本说明，覆盖用途、实际示例和限制。机器检查去除 Unicode 空白后的字符数，PR 评审负责核实原创性、说明质量及许可证。将上述值写入审核清单的一项，明确设置 Enabled。启用、停用、删除和修改均走代码 PR 及既有发布流程。
+- 停用时将 Enabled 改为 false，或移除对应项。新代码生效后下一次详情和 feed 查询会关闭资格。重新发布即使 revision 相同，也需要重新核对 publicationId。新版本审核不得沿用旧发布标识。
+- 本地演示使用 TestAgentRepositoryIndexing。它通过现有仓库创建、发布、敏感扫描和安装兼容检查建立真实 PostgreSQL 样例，再在测试进程中临时启用审核项，调用真实公开 HTTP 路由验证详情和 feed。测试结束恢复空清单。测试中的 R2 使用现有模拟适配器，资格查询会断言没有新增对象读取。
+- 隔离数据库使用本卡独占的 /tmp/koinote-b-indexing-pg PostgreSQL 16 实例，仅通过权限受限目录内的 Unix socket 连接，数据库名为 koinote_indexing_test。TEST_DATABASE_URL 指向该实例。禁止把此演示连接替换为生产库。
+
+### 验证记录
+
+实际验证跨 2026-12-05 至 2026-12-06，时区 Asia/Singapore。下面记录的最终命令均退出 0。后端使用 Go 1.25.0，GOCACHE=/tmp/koinote-b-go-cache，TEST_DATABASE_URL=postgres://kandev@/koinote_indexing_test?host=/tmp/koinote-b-indexing-pg。重测试前检查宿主机 load、MemAvailable 和已有重任务，发现其他仓库的全量测试后等待其退出，再逐项执行。最终各次开工可用内存均高于 20 GiB。
+
+- backend 目录执行 go vet ./...，通过且无诊断输出。go build -o /tmp/koinote-b-server ./cmd/server 成功生成后端二进制。
+- backend 目录执行 go test -race -count=1 -timeout 20m ./internal/server -run '^(TestAgentRepository|TestPublicAgentRepository|TestAgentWorkspace|TestKoiHub|TestKoiSkill|TestAllSQLPrepares)' -json。真实输出为包通过，用时 56.217s。82 个顶层测试、连同子测试共 1,245 项通过，失败 0、跳过 0。覆盖原有浏览、文件读取、Fork、发布撤回、扫描、安装兼容、公开快照、会员和 SQL 查询回归。
+- 最终测试调整后重跑 go test -race -count=1 ./internal/server -run '^(TestAgentRepositoryIndexing|TestInternalAssistantGuideNotPublished)$' -v，输出 PASS、ok koinote/backend/internal/server 1.632s。资格测试含 33 个子场景，文档隔离含 12 个 GET/HEAD 子场景。对同 revision 再发布及撤回后再发布，先重新计算真实兼容结果，再验证旧 publicationId 仍无法放行，避免把兼容缓存待计算误作版本失效验证。
+- npm run test:seo 输出 SEO checks passed，同时通过 80 组既有助手 GET/HEAD、12 组 DOM meta、60 组首页语言渲染、107 项公开页导航检查。新增四语合格详情 GET/HEAD、11 类参数 GET/HEAD、正文转义、旧 feed 拒绝、无效字段、去重、开关关闭和 feed 故障/超时断言。故障注入期间的 seo render failed 为被测预期输出。
+- npm run test:agent-workspace 四段脚本全部通过，最终输出 repository robots lifecycle passed 及 Repository HTTP Retry-After, 601-file resume, shared cooldown, cancellation and withdrawal checks passed。新增实际 React 组件四语原创正文、参数切换、资格关闭和缓存数据刷新失败后的 noindex 检查。既有 Clone、Fork、安装、账号隔离与导航回归通过。
+- npm run test:backend-origin 输出 tests 26、pass 26、fail 0、skipped 0。真实 Worker 入口加 HTTP 模拟覆盖来源凭据、用户凭据隔离和重定向规则。
+- npm run test:koi-skills 输出 ok koinote/backend/internal/server 0.007s，以及 Koi Skill UI passed，覆盖账号开放、设置、安装预览、迁移、重试和账号隔离。此脚本内的 Go 请求契约检查独立于上述真实数据库回归。
+- npm run test:docs-center 输出文档中心 16 通过、0 失败。npm run test:i18n 输出 1147 passed, 0 failed。
+- npm run typecheck 的 SPA 和 Worker tsc --noEmit 通过，Wrangler 输出 Types at worker-configuration.d.ts are up to date。最终格式整理后完整重跑通过。package.json 的 lint 项为未配置，Go 文件通过 gofmt 核对，三个修改的 JavaScript 检查脚本通过 node --check，git diff --check 通过。
+- npm run build 输出 built in 6.40s，并复制 20 个 KaTeX 字体。构建保留现有字体路径、混合导入与大分包提示。Worker 使用 node_modules/.bin/wrangler deploy --dry-run --outdir /tmp/koinote-b-worker --metafile /tmp/koinote-b-worker-meta.json 编译，输出 --dry-run: exiting now。
+- 内部隔离检查遍历 SPA 136 个文件、Worker 7 个文件及 48 个 Worker 打包输入，文件名、卡号与内部正文标记均未进入产物。运行时源码也通过引用检查。现有 public_docs_test.go 增加本文件路径，实际路由返回 404。Worker 的内部路径、sitemap 和 llms 断言通过。
+
+实际数据库测试使用独占 PostgreSQL 16，R2 对象服务和 GitHub 使用测试适配器。资格查询额外 R2 读取数为 0。Worker/React 套件执行实际入口及组件，HTTP/API 采用模拟响应。浏览器使用 Chromium、实际生产 SPA 构建和 Worker 入口，ASSETS 从本地构建目录读取，服务只绑定回环地址。中英法日分别在 1365×900 与 390×900 完成 8 组，覆盖合格正文和 robots、参数 canonical、目录往返、关闭开关、后端错误、文件预览和 Clone/Fork/安装入口。横向溢出及 pageerror 均为 0，已查看中文窄屏和法语桌面截图。真实 curl 对本地 Worker 验证详情 GET/HEAD 的 200 与 index,follow，并验证 sitemap 开关。
+
+浏览器脚本、报告和截图保存在 /tmp/koinote-b-browser.mjs、/tmp/koinote-b-browser-report.json 与同前缀图片。主要命令输出保存在 /tmp/koinote-b-*.log，真实数据库完整 JSON 输出为 /tmp/koinote-b-go-regression.jsonl。可重复的业务与页面断言随源码提交。
+
+首轮测试数据曾违反扫描字段的成对空值及策略摘要约束，已按真实数据库约束修正并重跑。另修正了既有 no-transform 头和首尾空白处理的测试预期。隔离扫描曾将已有公开路由隔离测试中的内部路径误判为运行时引用，核实其用途后将检查限定至运行时源码，同时保留产物与 HTTP 断言。最终结果采用以上成功重跑记录。
+
+npm ci 按原 package-lock.json 安装 389 个包，审计输出为 51 项依赖问题，包含 4 moderate、46 high、1 critical。本卡没有依赖版本改动，该审计结果作为既有依赖限制记录。真实外部 R2/GitHub、生产 curl、生产灰度范围及 GSC 效果仍待上线验收。生产审核清单为空，测试临时批准由 cleanup 恢复。交付遵循本次用户“不要另开 PR、不要合并”的指令，开发成果提交到现有任务分支，进入独立评审。
+
+提交前自审覆盖公开快照事务、扫描缓存、安装兼容缓存、内容 API 授权、Worker 回源和渲染、SPA 缓存生命周期、参数 canonical 及内部需求文档隔离。最终 HEAD_SHA 以任务交付回执为准。

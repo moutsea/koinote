@@ -217,6 +217,7 @@ func (a *App) publicAgentRepositoriesList(w http.ResponseWriter, r *http.Request
 const publicRepositorySitemapLimit = 45000
 
 type agentRepositorySitemapEntry struct {
+	Indexable   bool      `json:"indexable,omitempty"`
 	WorkspaceID int64     `json:"workspaceId"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
@@ -227,6 +228,31 @@ type agentRepositorySitemapEntry struct {
 // and not deleted.
 func (a *App) publicAgentRepositorySitemap(w http.ResponseWriter, r *http.Request) {
 	if !a.allowPublicRepositoryRead(w, r) {
+		return
+	}
+	if r.URL.Query().Get("indexable") == "true" {
+		entries := []agentRepositorySitemapEntry{}
+		for _, approval := range agentRepositoryIndexingApprovals {
+			if !approval.Enabled {
+				continue
+			}
+			publication, err := a.loadPublicAgentRepository(r.Context(), approval.WorkspaceID, nil)
+			if errors.Is(err, errAgentWorkspaceNotFound) {
+				continue
+			}
+			if err != nil {
+				writeAgentWorkspaceError(w, err)
+				return
+			}
+			if publication.Indexable {
+				published, _ := time.Parse(time.RFC3339Nano, publication.PublicationID)
+				entries = append(entries, agentRepositorySitemapEntry{WorkspaceID: publication.WorkspaceID, UpdatedAt: published, Indexable: true})
+			}
+			if len(entries) == publicRepositorySitemapLimit {
+				break
+			}
+		}
+		httpx.JSON(w, 200, map[string]any{"repositories": entries})
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT p.workspace_id,p.published_at FROM agent_repository_publications p

@@ -14,7 +14,7 @@ Object.defineProperty(window.HTMLTextAreaElement.prototype, "defaultValue", {
   get() { return this.textContent; }, set(value) { this.textContent = value; }, configurable: true,
 });
 Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Node.js" }, configurable: true });
-window.location = { origin: "https://koinote.example" };
+window.location = { origin: "https://koinote.example", hostname: "koinote.example" };
 const bytes = Buffer.from("# Shared skill\nReview before use.");
 const workspace = { workspaceId: 7, revision: 3, name: "Shared skills", description: "Portable instructions", updatedAt: "2026-10-09T00:00:00Z", files: [{ fileId: 21, path: ".codex/skills/demo/SKILL.md", sizeBytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), mimeType: "text/markdown" }] };
 const publicRepository = { ...workspace, starCount:0, starred:false, cloneCount:0, license: "MIT", publicationId: "2026-10-09T00:00:00.123456Z", url: "https://koinote.example/repositories/7", manifestUrl: "https://koinote.example/api/agent/repositories/7?revision=3&publication=2026-10-09T00%3A00%3A00.123456Z" };
@@ -139,6 +139,7 @@ const h = globalThis.__sharingTest = {
       return result;
     }
     if (h.withdrawn) throw new ApiError(404, "withdrawn");
+    if (h.detailError && /^\/api\/agent\/repositories\/7$/.test(path)) throw new ApiError(503, "detail unavailable");
     const requestURL = new URL(path, 'https://koinote.example');
     const requestRepository = path.includes('/repositories/8') ? secondRepository : publicRepository;
     const expectedPublication = requestURL.searchParams.get('publication');
@@ -240,7 +241,7 @@ const bundle = await build({
         export const useSearch=({from}={})=>useSyncExternalStore(subscribe,()=>globalThis.__sharingTest[from==='/repositories'?'directorySearch':'search']);
         export const useNavigate=()=>globalThis.__sharingTest.navigate;
         export const useRouterState=({select})=>{
-          const searchStr=useSyncExternalStore(subscribe,()=>globalThis.__sharingTest.directoryRawSearch??defaultStringifySearch(globalThis.__sharingTest.directorySearch));
+          const searchStr=useSyncExternalStore(subscribe,()=>globalThis.__sharingTest.detailRawSearch??globalThis.__sharingTest.directoryRawSearch??defaultStringifySearch(globalThis.__sharingTest.directorySearch));
           return select({location:{pathname:'/repositories/7',searchStr,hash:globalThis.__sharingTest.hash??''}});
         };
         export const Link=({to,params,search,children,...props})=>createElement('a',{...props,href:to.replace('$repositoryId',params?.repositoryId??'')+defaultStringifySearch(search??{})},children);`,
@@ -361,6 +362,40 @@ try {
   assert.equal(document.querySelector('meta[data-repository-robots]'), null);
   assert.equal(document.querySelector('meta[name="robots"]'), otherRobots, "preserve other page policies");
   otherRobots.remove();
+  const reviewedDescription = "Purpose <script>bad()</script> & usage $&\n" + "Review a draft, retain facts, verify suggestions. This does not execute local tools. ".repeat(5).trim();
+  publicRepository.indexable = true;
+  publicRepository.originalDescription = reviewedDescription;
+  h.detailRawSearch = "";
+  for (const messages of [zh, en, fr, ja]) {
+    h.labels = messages;
+    await mount(AgentPublicRepositoryPage);
+    assert.equal(document.querySelector('meta[data-repository-robots]').content, "index,follow");
+    const section = document.querySelector('section[aria-labelledby="repository-original-description"]');
+    assert.equal(section.querySelector("p").textContent, reviewedDescription);
+    assert.equal(section.querySelector("h2").textContent, messages.agentWorkspace.repositoryOriginalDescription);
+    assert.equal(section.querySelector("script"), null);
+  }
+  h.labels = zh;
+  for (const search of ["?file=SKILL.md", "?installKoi=true", "?q=writing", "?source=system", "?category=writing", "?koiInstallable=true", "?page=2", "?cursor=next", "?lang=zh", "?lang=bogus", "?utm_source=test"]) {
+    await act(async () => { h.detailRawSearch = search; notifyRoute(); }); await settle();
+    assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex", search);
+    assert.equal(document.querySelector('#repository-original-description + p').textContent, reviewedDescription);
+  }
+  await act(async () => { h.detailRawSearch = ""; notifyRoute(); }); await settle();
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "index,follow");
+  h.detailError = true;
+  await act(async () => { await client.invalidateQueries({ queryKey: ["public-agent-repository", 7] }); }); await settle();
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex", "failed refresh cannot retain cached approval");
+  assert.equal(document.querySelector('#repository-original-description'), null);
+  delete h.detailError;
+  publicRepository.indexable = false;
+  await act(async () => { await client.invalidateQueries({ queryKey: ["public-agent-repository", 7] }); }); await settle();
+  assert.equal(document.querySelector('meta[data-repository-robots]').content, "noindex");
+  assert.equal(document.querySelector('#repository-original-description'), null);
+  delete publicRepository.indexable;
+  delete publicRepository.originalDescription;
+  delete h.detailRawSearch;
+
   // 同一个 React 根节点往返真实页面组件，覆盖匿名访客与详情组件重新挂载。
   for (const destination of [AgentPublicRepositoriesPage, HomePage, PricingPage]) {
     await mount(AgentPublicRepositoryPage);

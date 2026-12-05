@@ -20,6 +20,8 @@ import (
 const publicRepositoryPageSize = 12
 
 type agentRepositoryPublication struct {
+	Indexable           bool   `json:"indexable"`
+	OriginalDescription string `json:"originalDescription,omitempty"`
 	agentWorkspaceView
 	agentRepositoryEngagement
 	License     string `json:"license"`
@@ -309,6 +311,11 @@ func (a *App) loadPublicAgentRepositoryForViewer(ctx context.Context, id int64, 
 	if err != nil {
 		return nil, err
 	}
+	result.OriginalDescription, err = agentRepositoryIndexingDescription(ctx, tx, &result)
+	if err != nil {
+		return nil, err
+	}
+	result.Indexable = result.OriginalDescription != ""
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}

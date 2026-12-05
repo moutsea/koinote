@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, getAgentWorkspaceSettings, User } from "../api";
 import { forkPublicAgentRepository, getAgentRepositorySharing, getPublicAgentRepository, getPublicAgentRepositoryFile, publicAgentRepositoryTransferSource, publicRepositoryClonePrompt, REPOSITORY_SHARING_QUERY_KEY, PUBLIC_REPOSITORIES_QUERY_KEY, SYSTEM_REPOSITORIES_QUERY_KEY, setAgentRepositorySharing, type PublicAgentRepository } from "../agentRepositorySharing";
 import { isRepositoryMarkdown, repositoryAnchorID, repositoryKoiLoginRedirect, repositoryPreview, repositoryReadme, REPOSITORY_PREVIEW_BYTES } from "../agentRepositoryMarkdown";
+import { repositoryDetailRobots, repositoryIndexingDescription } from "../agentRepositoryIndexing";
 import { parseRepositoryDirectorySearch } from "../agentRepositoryDirectory";
 import { RepositoryMarkdown } from "../components/RepositoryMarkdown";
 import { formatBytes } from "../storage";
@@ -42,6 +43,7 @@ function AgentPublicRepositoryDetail({ repositoryId, user }: { repositoryId: str
   const routeSearch = useSearch({ from: "/repositories/$repositoryId" });
   const { file: selected } = routeSearch;
   const directorySearch = parseRepositoryDirectorySearch(routeSearch);
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const hash = useRouterState({ select: (state) => state.location.hash });
   const fragment = hash?.replace(/^user-content-/, "");
   const { t, locale } = useI18n();
@@ -50,8 +52,11 @@ function AgentPublicRepositoryDetail({ repositoryId, user }: { repositoryId: str
   const navigate = useNavigate();
   const member = user?.membershipTier === "lifetime" && !user.isLocalMode;
   const settings = useQuery({ queryKey: ["agent-workspace-settings"], queryFn: getAgentWorkspaceSettings, enabled: Boolean(member), retry: false });
-  const detail = useQuery({ queryKey: ["public-agent-repository", id, user?.id], queryFn: () => getPublicAgentRepository(id), enabled: Number.isSafeInteger(id) && id > 0, retry: false });
+  const detail = useQuery({ queryKey: ["public-agent-repository", id, user?.id], queryFn: () => getPublicAgentRepository(id), staleTime: 0, refetchOnMount: "always", enabled: Number.isSafeInteger(id) && id > 0, retry: false });
   const repository = detail.data?.repository;
+  const indexingRepository = detail.isSuccess && !detail.isFetching ? repository : undefined;
+  const originalDescription = repositoryIndexingDescription(indexingRepository);
+  const robotsContent = window.location.hostname.endsWith(".workers.dev") ? "noindex" : repositoryDetailRobots(searchStr, indexingRepository);
   const koi = useQuery({ queryKey: [KOI_SETTINGS_QUERY_KEY, user?.authUserId], queryFn: getKoiOverview, enabled: Boolean(user && !user.isLocalMode), retry: false });
   const [koiTarget, setKoiTarget] = useState<KoiHubTarget | KoiGitHubTarget>();
   const [koiMessage, setKoiMessage] = useState("");
@@ -85,11 +90,11 @@ function AgentPublicRepositoryDetail({ repositoryId, user }: { repositoryId: str
   useEffect(() => {
     const robots = document.querySelector<HTMLMetaElement>("meta[data-repository-robots]") ?? document.createElement("meta");
     robots.name = "robots";
-    robots.content = "noindex";
+    robots.content = robotsContent;
     robots.setAttribute("data-repository-robots", "");
     document.head.appendChild(robots);
     return () => robots.remove();
-  }, []);
+  }, [robotsContent]);
 
   // AppShell 的统一同步不管本页的标题和描述（见 seoMeta.pageOwnsMeta），由这里按仓库
   // 数据设置，与 Worker 首屏渲染的保持一致。
@@ -299,6 +304,12 @@ function AgentPublicRepositoryDetail({ repositoryId, user }: { repositoryId: str
   return <PageContainer className="repository-detail flex-1 py-8 sm:py-10">
     {back}
     <header className="mt-6 border-b pb-6"><div className="flex items-start gap-3"><FolderGit2 className="mt-1 h-6 w-6 shrink-0 text-[var(--ink-mid)]" aria-hidden="true" /><h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{repository.name}</h1></div><p className="mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-7 text-[var(--ink-mid)]">{repository.description}</p><div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-[var(--ink-mid)]"><span className="rounded-full border px-2 py-0.5">{repository.systemManaged ? labels.hubSystemBadge : labels.hubPublicBadge}</span><span>{linkSource ? labels.hubGitHubLink : repository.license}</span>{!linkSource && <><span>{labels.fileCount.replace("{count}", String(repository.files.length))}</span><span>{formatBytes(repository.files.reduce((total, file) => total + file.sizeBytes, 0))}</span><span>r{repository.revision}</span></>}</div></header>
+    {originalDescription && (
+      <section className="mt-6 max-w-3xl" aria-labelledby="repository-original-description">
+        <h2 id="repository-original-description" className="text-lg font-semibold">{labels.repositoryOriginalDescription}</h2>
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[var(--ink-mid)]">{originalDescription}</p>
+      </section>
+    )}
     <div className="mt-6 flex flex-wrap items-center gap-3">
       {hasSkills && (!user || user.isLocalMode ? <a href={`/login?redirectTo=${encodeURIComponent(repositoryKoiLoginRedirect(repositoryId, routeSearch, hash))}`} className="inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-sm">{t.koi.installToKoi} · {t.dashboard.goLogin}</a> : member ? <button type="button" disabled={busy || Boolean(koiTarget)} aria-busy={loadingInstallStatus} onClick={openKoi} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${installedCount > 0 ? "border-[var(--ink-line)] hover:bg-[var(--ink-wash)]" : "border-transparent text-white hover:brightness-95"}`} style={installedCount > 0 ? { background: "var(--ink-paper-soft)" } : { background: "var(--cinnabar)" }}>{loadingInstallStatus ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : installedCount > 0 && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}{installLabel}</button> : linkSource ? <Link to="/pricing" onClick={() => recordFeatureGateHit("assistant", user?.membershipTier === "free" && !user.isLocalMode && koi.data?.managementAvailable === true)} className="inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-sm">{t.koi.installToKoi} · {t.mcp.upgrade}</Link> : null)}
       {!hasSkills && <span className="self-center text-xs text-[var(--ink-faint)]">{t.koi.noInstallableSkills}</span>}
