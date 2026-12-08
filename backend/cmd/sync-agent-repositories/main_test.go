@@ -14,9 +14,10 @@ import (
 )
 
 func TestCheckCompatibilityWithinDefersOnlyItsOwnDeadline(t *testing.T) {
-	interrupted, cancel := context.WithCancel(t.Context())
+	parent := context.Background()
+	interrupted, cancel := context.WithCancel(parent)
 	cancel()
-	expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	expired, cancel := context.WithDeadline(parent, time.Now().Add(-time.Second))
 	defer cancel()
 	databaseErr := errors.New("database failure")
 	for _, tc := range []struct {
@@ -26,11 +27,11 @@ func TestCheckCompatibilityWithinDefersOnlyItsOwnDeadline(t *testing.T) {
 		failure error
 		want    error
 	}{
-		{name: "compatibility deadline", ctx: t.Context(), want: errCompatibilityTimeLimit},
+		{name: "compatibility deadline", ctx: parent, want: errCompatibilityTimeLimit},
 		{name: "parent deadline", ctx: expired, limit: time.Minute, want: context.DeadlineExceeded},
 		{name: "parent canceled", ctx: interrupted, limit: time.Minute, want: context.Canceled},
-		{name: "operation deadline", ctx: t.Context(), limit: time.Minute, failure: context.DeadlineExceeded, want: context.DeadlineExceeded},
-		{name: "database failure at compatibility deadline", ctx: t.Context(), failure: databaseErr, want: databaseErr},
+		{name: "operation deadline", ctx: parent, limit: time.Minute, failure: context.DeadlineExceeded, want: context.DeadlineExceeded},
+		{name: "database failure at compatibility deadline", ctx: parent, failure: databaseErr, want: databaseErr},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			checked, err := checkCompatibilityWithin(tc.ctx, tc.limit, func(ctx context.Context) (int, error) {
