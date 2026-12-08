@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { InkClouds, PaperCard } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
+import { PublicFaq } from "../components/PublicFaq";
+import { keepPublicLocale } from "../seoMeta";
 import { useI18n } from "../i18n";
 import { mcpKnowledge } from "../i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_CONNECTIONS, MCP_TOOL_GROUPS } from "../mcpKnowledge";
@@ -19,7 +21,7 @@ export function MCPGuidePage() {
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link to="/settings" search={{ section: "ai" }} hash="mcp" className="rounded-full px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}>{t.mcpGuide.tokensCta}</Link>
             <Link to="/docs/version-history" className="rounded-full border px-5 py-2.5 text-sm font-semibold" style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}>{t.mcpGuide.historyCta}</Link>
-            <Link to="/pricing" className="rounded-full border px-5 py-2.5 text-sm font-semibold" style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}>{t.mcpGuide.pricingCta}</Link>
+            <Link to="/pricing" search={keepPublicLocale} className="rounded-full border px-5 py-2.5 text-sm font-semibold" style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}>{t.mcpGuide.pricingCta}</Link>
           </div>
         </header>
 
@@ -69,7 +71,7 @@ export function MCPGuidePage() {
           <ul className="mt-4 list-disc space-y-3 pl-5 text-sm leading-7" style={{ color: "var(--ink-mid)" }}>
             {copy.effects.map((item) => <li key={item}>{item}</li>)}
           </ul>
-          <Link to="/pricing" className="mt-3 inline-block text-sm underline">{t.mcpGuide.pricingCta}</Link>
+          <Link to="/pricing" search={keepPublicLocale} className="mt-3 inline-block text-sm underline">{t.mcpGuide.pricingCta}</Link>
         </section>
 
         <section className="mx-auto mt-12 max-w-5xl">
@@ -79,6 +81,9 @@ export function MCPGuidePage() {
           </ul>
           <a href="/llms.txt" className="mt-5 inline-block text-sm underline">llms.txt</a>
         </section>
+        <div className="mx-auto mt-12 max-w-5xl">
+          <PublicFaq entries={t.mcpGuide.faqs} />
+        </div>
       </PageContainer>
     </div>
   );

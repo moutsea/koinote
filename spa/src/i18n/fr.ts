@@ -141,6 +141,13 @@ export const fr: Messages = {
     },
   },
   home: {
+    faqs: [
+      { question: "Qu’est-ce que Koinote ?", answer: "Koinote est une bibliothèque personnelle de documents et de connaissances pour l’IA. Vous y rédigez vos notes en Markdown, les classez par dossier et choisissez si votre agent peut les lire ou les modifier." },
+      { question: "Qu’apporte Koinote par rapport à un éditeur Markdown ?", answer: "Un agent peut travailler sur plusieurs notes de votre bibliothèque. Avec l’adhésion à vie, vous pouvez par exemple lui demander de retrouver les notes d’un projet, puis de consigner une décision dans l’une d’elles en lui accordant le droit d’écriture." },
+      { question: "Que comprend le compte gratuit ?", answer: "Le compte gratuit permet de rédiger et de synchroniser des notes, d’importer des images, d’exporter des documents et de les partager en lecture seule." },
+      { question: "Faut-il un compte pour écrire dans l’éditeur web ?", answer: "Oui, il faut se connecter pour créer et gérer ses documents dans l’éditeur web. L’inscription est gratuite. Les guides publics se consultent sans compte." },
+      { question: "Quelles fonctions d’IA nécessitent l’adhésion à vie ?", answer: "L’adhésion à vie donne accès à l’assistant IA intégré et permet d’autoriser un agent à accéder aux documents ou aux dépôts via MCP. Elle se paie en une fois. L’assistant consomme des credits selon l’usage du modèle." },
+    ],
     badge: "Écriture Markdown avec vos agents",
     title: "Votre bibliothèque personnelle de documents et de connaissances pour l’IA",
     subtitle: "Bibliothèque personnelle de documents et de connaissances pour l’IA. Écriture Markdown, recherche, lecture et modification sécurisées par vos agents via MCP.",
@@ -291,6 +298,13 @@ export const fr: Messages = {
     ],
   },
   mcpGuide: {
+    faqs: [
+      { question: "Comment connecter mon agent à mes notes Koinote ?", answer: "Ajoutez https://koinote.app/mcp à un client compatible Streamable HTTP et utilisez un jeton de document pour l’authentification Bearer. Créez ce jeton dans les paramètres, puis appelez list_documents pour vérifier la connexion." },
+      { question: "Un compte gratuit peut-il lire ou modifier des notes via MCP ?", answer: "L’accès aux documents par MCP nécessite l’adhésion à vie et un jeton de document. L’accès aux dépôts nécessite aussi cette adhésion et un jeton distinct. Un compte gratuit peut accorder un accès temporaire en lecture seule à sa sauvegarde de configuration." },
+      { question: "Quelle autorisation choisir si mon agent doit seulement consulter mes notes ?", answer: "Choisissez read pour autoriser la recherche et la lecture. Accordez write si l’agent doit modifier des documents. Vous pouvez révoquer le jeton dans les paramètres." },
+      { question: "Puis-je connecter mon client MCP avec OAuth ?", answer: "Koinote MCP utilise des jetons Bearer et ne propose pas d’autorisation OAuth. Un client qui exige OAuth et ne permet pas d’envoyer un en-tête Bearer ne peut pas se connecter directement." },
+      { question: "La recherche de notes via MCP utilise-t-elle des vecteurs ou le RAG ?", answer: "Non. L’outil search_documents cherche une suite de caractères dans le titre et le texte des documents, sans distinguer majuscules et minuscules. Essayez quelques mots consécutifs dont vous vous souvenez." },
+    ],
     eyebrow: "Guide d’intégration MCP",
     title: "Autorisez vos agents à travailler avec vos documents",
     subtitle:
@@ -605,10 +619,11 @@ export const fr: Messages = {
     caseOriginalBack: "Retour au guide de l’assistant IA intégré",
     faqTitle: "Questions fréquentes",
     faqs: [
-      { question: "Qui peut utiliser cet assistant ?", answer: "MCP et l’assistant IA intégré nécessitent un abonnement à vie. Édition, synchronisation, hébergement d’images, export et partage sont gratuits. L’assistant cloud nécessite une connexion Internet et un compte connecté. Il est indisponible en mode entièrement local." },
+      { question: "Comment l’assistant IA intégré peut-il m’aider à retravailler un article ?", answer: "Il peut réviser l’article ouvert en suivant vos consignes. Dans la barre latérale, demandez par exemple de raccourcir l’introduction tout en conservant les chiffres, puis relisez la modification proposée." },
+      { question: "Qui peut utiliser l’assistant IA intégré ?", answer: "Les membres à vie peuvent utiliser l’assistant en se connectant à leur compte avec un accès à Internet. Il est indisponible en mode entièrement local. Le compte gratuit permet toujours de rédiger, synchroniser, exporter et partager des notes." },
       { question: "Que se passe-t-il si je change d’article ?", answer: "Chaque article possède sa conversation. Rouvrez Koi AI pour retrouver ses tâches et propositions. La conversation du bas possède ses propres sessions et autorisations." },
       { question: "Refuser ou annuler rembourse-t-il les credits ?", answer: "L’utilisation déjà effectuée du modèle reste facturée. La génération réussie d’une couverture et la génération d’un brouillon GEO ont déjà engagé leurs frais. Refuser leur application ou annuler une modification ne rembourse pas ces frais. Consultez le relevé de la tâche." },
-      { question: "Comment les références sont-elles utilisées ?", answer: "Indiquez les documents à consulter. L’assistant recherche et lit selon vos droits, puis utilise les contenus utiles pour le traitement par un modèle cloud. La barre latérale peut modifier uniquement l’article ouvert, sa couverture et son résumé GEO." },
+      { question: "Comment les références sont-elles utilisées ?", answer: "Vous pouvez indiquer à l’assistant un document auquel vous avez accès pour que le modèle cloud s’y réfère. L’assistant cherche dans les titres et le texte des notes de votre compte. Le modèle peut donc aussi recevoir les titres et des extraits d’autres notes qui correspondent à la recherche. Depuis la barre latérale, l’assistant peut modifier uniquement l’article ouvert, sa couverture et son résumé GEO." },
     ],
     pricingCta: "Voir l’offre et les credits",
   },

@@ -2,6 +2,11 @@
 export const LOCALES = ["en", "zh", "fr", "ja"] as const;
 export type Locale = (typeof LOCALES)[number];
 
+export interface FaqEntry {
+  question: string;
+  answer: string;
+}
+
 export const LOCALE_LABELS: Record<Locale, string> = {
   en: "English",
   zh: "中文",
@@ -151,6 +156,7 @@ export interface Messages {
     };
   };
   home: {
+    faqs: FaqEntry[];
     badge: string;
     title: string;
     subtitle: string;
@@ -199,6 +205,7 @@ export interface Messages {
     faqs: Array<{ question: string; answer: string }>;
   };
   mcpGuide: {
+    faqs: FaqEntry[];
     eyebrow: string;
     title: string;
     subtitle: string;
@@ -316,7 +323,7 @@ export interface Messages {
     caseOriginalDescription: string;
     caseOriginalBack: string;
     faqTitle: string;
-    faqs: Array<{ question: string; answer: string }>;
+    faqs: FaqEntry[];
     pricingCta: string;
   };
   docsCenter: {

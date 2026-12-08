@@ -141,6 +141,13 @@ export const en: Messages = {
     },
   },
   home: {
+    faqs: [
+      { question: "What is Koinote?", answer: "Koinote is a personal AI knowledge-document library. Write notes in Markdown, organize them in folders, and give your agent permission to read or edit them." },
+      { question: "How does Koinote differ from a Markdown editor?", answer: "Koinote lets an agent work across your library. For example, a lifetime member can ask an agent to find notes about a project and, with write access, add a decision to the relevant note." },
+      { question: "What can I do with a free account?", answer: "You can write and sync notes, upload images, export documents, and share read-only links for free." },
+      { question: "Do I need an account to write in the web editor?", answer: "Yes. Sign in to create and manage documents in the web editor. You can register for a free account or browse the public guides without signing in." },
+      { question: "Which AI features require lifetime membership?", answer: "Lifetime membership unlocks the built-in AI assistant and lets you authorize agents to access documents and repositories through MCP. Membership is a one-time purchase. The built-in assistant uses credits for model usage." },
+    ],
     badge: "Markdown writing with your agents",
     title: "Your personal AI knowledge-document library",
     subtitle: "A personal AI knowledge-document library. Write and organize in Markdown, and let your agents securely search, read, and edit documents through MCP.",
@@ -290,6 +297,13 @@ export const en: Messages = {
     ],
   },
   mcpGuide: {
+    faqs: [
+      { question: "How do I connect my agent to my Koinote notes?", answer: "Add https://koinote.app/mcp to a client that supports Streamable HTTP and use a document token as its Bearer credential. Create the token in settings, then call list_documents to check the connection." },
+      { question: "Can I use a free account to read or edit notes through MCP?", answer: "Document access through MCP requires lifetime membership and a document token. Repository access also requires membership and uses its own token. A free account can issue temporary read-only access to its configuration snapshot." },
+      { question: "Which token should I use if my agent only needs to look things up?", answer: "Choose the read scope to let your agent search and read documents. Use write when you want it to edit them. You can revoke a token in settings." },
+      { question: "Does Koinote MCP support OAuth?", answer: "Koinote MCP uses Bearer tokens and has no OAuth flow. A client that requires OAuth and cannot send a Bearer header cannot connect directly." },
+      { question: "Does MCP search my notes using vectors or RAG?", answer: "No. The search_documents tool looks for a case-insensitive substring in document titles and text. Try a short phrase you remember from the note." },
+    ],
     eyebrow: "MCP integration guide",
     title: "Let your agents work safely with your documents",
     subtitle:
@@ -601,10 +615,11 @@ export const en: Messages = {
     caseOriginalBack: "Back to the built-in AI assistant guide",
     faqTitle: "Frequently asked questions",
     faqs: [
-      { question: "Who can use it?", answer: "MCP and the built-in AI assistant require lifetime membership. Editing, sync, image hosting, export and sharing are free. The cloud assistant requires an online, signed-in account and is unavailable in fully local mode." },
+      { question: "What can the built-in AI assistant do for my article?", answer: "It can revise the open article following your instructions. For example, ask the assistant in the sidebar to shorten the opening paragraph while keeping the figures, then review its suggested edit." },
+      { question: "Who can use the built-in AI assistant?", answer: "Signed-in lifetime members can use the assistant online. It is unavailable in fully local mode. Free accounts can still edit, sync, export, and share documents." },
       { question: "What happens when I switch articles?", answer: "Each article has its own conversation. Reopen Koi AI to resume its tasks and proposals. The bottom chat has separate conversations and permission settings." },
       { question: "Does rejecting or undoing refund credits?", answer: "Model usage already incurred is still billed. Successful cover generation and GEO draft generation have already incurred their costs, which are not refunded when you reject application or undo a change. Check the task’s billing record." },
-      { question: "How are reference documents used?", answer: "Specify the documents you want to consult. The assistant searches and reads within your permissions, using relevant content in cloud model processing. The article sidebar can modify only the current article, its cover and its GEO summary." },
+      { question: "How are reference documents used?", answer: "You can name a document you have access to for the cloud model to use as a reference. The assistant searches note titles and text in your account, so the model may also receive titles and excerpts from other matching notes. The article sidebar can modify only the current article, its cover, and its GEO summary." },
     ],
     pricingCta: "View membership and credits",
   },

@@ -141,6 +141,13 @@ export const zh: Messages = {
     },
   },
   home: {
+    faqs: [
+      { question: "Koinote 是什么？", answer: "Koinote 是个人 AI 知识文档库。你可以用 Markdown 写笔记、按文件夹整理资料，再授权自己的 Agent 查阅或修改文档。" },
+      { question: "Koinote 和普通 Markdown 编辑器有什么区别？", answer: "Koinote 可以让 Agent 跨文档查找和使用已有笔记。例如，终身会员可以让 Agent 找出提到某个项目的文档，再用读写权限把会议结论补进其中一篇。" },
+      { question: "免费账号能做什么？", answer: "免费账号可以编辑和同步文档、上传图片、导出文件，也可以用只读链接分享笔记。" },
+      { question: "用网页版写笔记要注册吗？", answer: "需要先登录账号才能在网页编辑器中新建和管理文档。第一次使用可以注册免费账号，浏览公开指南则无需登录。" },
+      { question: "哪些 AI 功能需要终身会员？", answer: "通过文档或仓库 MCP 授权外部 Agent，以及使用站内 AI 助手，都需要终身会员。会员一次性付费，站内助手使用平台模型时按实际用量消耗 credits。" },
+    ],
     badge: "Markdown 写作与 Agent 协作",
     title: "个人 AI 知识文档库",
     subtitle: "Koinote 是个人 AI 知识文档库。用 Markdown 写作与整理，通过 MCP 让你的 Agent 安全检索、读取和修改文档。",
@@ -289,6 +296,13 @@ export const zh: Messages = {
     ],
   },
   mcpGuide: {
+    faqs: [
+      { question: "怎样把 Agent 连到 Koinote 笔记？", answer: "在支持 Streamable HTTP 的 MCP 客户端中添加 https://koinote.app/mcp，并用文档令牌作为 Bearer 凭证。登录后可在设置中创建令牌，连接后用 list_documents 确认可读取笔记。" },
+      { question: "免费账号可以用 MCP 读写文档吗？", answer: "读写文档需要终身会员和当前账号的文档令牌。仓库 MCP 也需要终身会员，使用单独的仓库令牌。免费账号可以为自己的配置快照签发临时只读授权。" },
+      { question: "只想让 Agent 查笔记，该选哪种权限？", answer: "选 read，只读令牌可以检索和读取文档。需要让 Agent 编辑时再授予 write 权限，令牌可在设置中撤销。" },
+      { question: "Koinote MCP 支持 OAuth 吗？", answer: "目前使用 Bearer 令牌，没有 OAuth 授权流程。仅支持 OAuth 且不能设置 Bearer 请求头的客户端无法直连。" },
+      { question: "MCP 查笔记时会用向量检索或 RAG 吗？", answer: "不会。search_documents 在文档标题和正文中查找连续出现的搜索文字，匹配时忽略大小写。可用原文中的一小段短语查找笔记。" },
+    ],
     eyebrow: "MCP 接入指南",
     title: "让常用 Agent 安全操作你的文档",
     subtitle:
@@ -595,10 +609,11 @@ export const zh: Messages = {
     caseOriginalBack: "返回站内 AI 助手指南",
     faqTitle: "常见问题",
     faqs: [
-      { question: "谁可以使用？", answer: "MCP 和站内 AI 助手需要终身会员。免费版支持编辑、同步、图床、导出和分享。云端助手需要联网并登录，完全本地模式无法使用。" },
+      { question: "站内 AI 助手可以帮我做什么？", answer: "你可以让助手按指令修改当前文章。比如在侧栏中要求缩短开头、保留数字，再审阅助手给出的修改建议。" },
+      { question: "谁可以使用站内 AI 助手？", answer: "已登录的终身会员可以联网使用站内 AI 助手。完全本地模式无法使用云端助手。免费账号仍可编辑、同步、导出和分享笔记。" },
       { question: "切换文章会怎样？", answer: "每篇文章有独立会话。重新打开 Koi AI 可以接回该文章的任务和提案。底部对话拥有自己的会话与权限设置。" },
       { question: "拒绝或撤销会退回 credits 吗？", answer: "模型调用已经产生的用量仍需结算。封面成功生成和 GEO 草稿生成的费用已产生，拒绝应用或撤销修改不会退还这些费用。以任务记录显示的费用为准。" },
-      { question: "参考文档如何使用？", answer: "在指令中说明需要参考的文档。助手按你的权限检索和读取内容，相关内容会用于云端模型处理。文章侧栏仅能修改当前文章及其封面、GEO 摘要。" },
+      { question: "参考文档如何使用？", answer: "你可以指定有权读取的文档供云端模型参考。助手会搜索你账号中笔记的标题和正文，其他匹配笔记的标题和正文片段也可能一并发给模型。文章侧栏仅能修改当前文章及其封面、GEO 摘要。" },
     ],
     pricingCta: "查看会员与 credits",
   },

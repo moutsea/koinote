@@ -15,6 +15,7 @@ import {
 import { useCurrentUser } from "../auth";
 import { LOCALES, useI18n } from "../i18n";
 import { PageContainer } from "../components/PageContainer";
+import { PublicFaq } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
 import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
 import {
@@ -22,6 +23,7 @@ import {
   PAGE_STRUCTURED_DATA_ID,
   SITE_OG_IMAGE_PATH,
   homeStructuredData,
+  keepPublicLocale,
   publicPageMeta,
 } from "../seoMeta";
 
@@ -264,6 +266,7 @@ export function HomePage() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   to="/docs/mcp"
+                  search={keepPublicLocale}
                   className="inline-flex rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
                   style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
                 >
@@ -271,6 +274,7 @@ export function HomePage() {
                 </Link>
                 <Link
                   to="/pricing"
+                  search={keepPublicLocale}
                   className="inline-flex rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-[var(--ink-wash)]"
                   style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
                 >
@@ -317,6 +321,11 @@ export function HomePage() {
           </div>
         </PageContainer>
       </section>
+      <PageContainer className="w-full pb-16">
+        <div className="mx-auto max-w-3xl">
+          <PublicFaq entries={t.home.faqs} />
+        </div>
+      </PageContainer>
     </div>
   );
 }

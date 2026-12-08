@@ -67,8 +67,7 @@ ok(
 ok(
   "站内 AI 助手指南展示文章操作步骤及常见问题",
   /guide\.checks\.map/.test(aiGuide) &&
-    /guide\.faqs\.map/.test(aiGuide) &&
-    /<details/.test(aiGuide) && /<summary/.test(aiGuide),
+    /<PublicFaq entries=\{guide\.faqs\}/.test(aiGuide),
   "文章专属助手指南应包含操作步骤和可展开的问题",
 );
 ok(

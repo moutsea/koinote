@@ -23,7 +23,7 @@ import { backendHeaders } from "./backend";
 import { fr } from "../spa/src/i18n/fr";
 import { ja } from "../spa/src/i18n/ja";
 import { zh } from "../spa/src/i18n/zh";
-import { LOCALES, type Locale, type Messages } from "../spa/src/i18n/types";
+import { LOCALES, type FaqEntry, type Locale, type Messages } from "../spa/src/i18n/types";
 import {
   HTML_LANG,
   PUBLIC_PAGE_PATHS,
@@ -35,6 +35,8 @@ import {
   aiAssistantStructuredData,
   SITE_OG_IMAGE_PATH,
   PAGE_STRUCTURED_DATA_ID,
+  FAQ_STRUCTURED_DATA_ID,
+  faqStructuredData,
   clipDescription,
   type PublicPage,
 } from "../spa/src/seoMeta";
@@ -204,6 +206,12 @@ function codeBlock(label: string, code: string): string {
 function section(title: string, ...content: string[]): string {
   return `<section><h2>${escapeHTML(title)}</h2>${content.join("")}</section>`;
 }
+function renderFaq(label: string, entries: FaqEntry[]): string {
+  const items = entries.map(({ question, answer }) =>
+    `<details open><summary><h2 style="display:inline">${escapeHTML(question)}</h2></summary>${p(answer)}</details>`,
+  );
+  return `<section aria-label="${escapeHTML(label)}">${p(label)}${items.join("")}</section>`;
+}
 function link(href: string, text: string): string {
   return `<a href="${escapeHTML(href)}">${escapeHTML(text)}</a>`;
 }
@@ -298,7 +306,7 @@ function siteNav(ctx: RenderContext): string {
     .join("")}</ul></nav>`;
 }
 
-async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
+async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Promise<string> {
   const { t } = ctx;
   const copy = mcpKnowledge[ctx.locale];
   switch (page) {
@@ -331,6 +339,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
         `<p>${link("/editor", t.home.ctaStart)} · ${link("/download", t.home.ctaDownload)}</p>`,
+        faq,
       ].join("");
     case "pricing": {
       // 容量的真值在后端，与前端价格页读同一个接口；读不到时用同一组兜底常量
@@ -415,6 +424,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
         section(copy.effectsTitle, ul(copy.effects)),
         section(copy.boundariesTitle, ul(copy.boundaries)),
         link("/llms.txt", "llms.txt"),
+        faq,
       ].join("");
     }
     case "versionGuide": {
@@ -438,7 +448,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext): Promise<string> {
         h1(g.title),
         p(g.subtitle),
         titled(g.checks),
-        section(g.faqTitle, ...g.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`)),
+        faq,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.aiCase), g.caseSourceCta)}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.pricing), g.pricingCta)}</p>`,
       ].join("");
@@ -647,6 +657,7 @@ type DocumentMeta = {
   alternatesPath?: string;
   ogType: "website" | "article";
   jsonLd?: unknown;
+  faqs?: FaqEntry[];
   body: string;
 };
 
@@ -685,6 +696,9 @@ function renderDocument(template: string, origin: string, meta: DocumentMeta): s
   );
   if (meta.jsonLd) {
     tags.push(`<script type="application/ld+json" id="${PAGE_STRUCTURED_DATA_ID}">${jsonForScript(meta.jsonLd)}</script>`);
+  }
+  if (meta.faqs) {
+    tags.push(`<script type="application/ld+json" id="${FAQ_STRUCTURED_DATA_ID}">${jsonForScript(faqStructuredData(meta.faqs))}</script>`);
   }
   tags.push(STATIC_HEAD);
 
@@ -851,7 +865,8 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
       ctx.membershipPrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
     }
   }
-  const body = await pageBody(page, ctx);
+  const faqs = page === "home" || page === "mcpGuide" || page === "aiGuide" ? ctx.t[page].faqs : undefined;
+  const body = await pageBody(page, ctx, faqs ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "");
   let html = renderDocument(await shell.text(), url.origin, {
     locale,
     title: meta.title,
@@ -860,6 +875,7 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     alternatesPath: path,
     ogType: "website",
     jsonLd: structuredData(page, ctx, meta, canonical),
+    faqs,
     body: body + siteNav(ctx),
   });
   const noindex = page === "repositories" && repositoryDirectoryNoindex(url.searchParams);
