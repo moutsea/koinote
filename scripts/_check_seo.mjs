@@ -431,6 +431,12 @@ try {
     zh: "站内 AI 助手指南", en: "Built-in AI assistant guide",
     fr: "Guide de l’assistant IA intégré", ja: "内蔵 AI アシスタントガイド",
   };
+  const referenceDisclosure = {
+    zh: { question: /参考文档/, results: /其他匹配笔记的标题和正文片段/, model: /云端模型/ },
+    en: { question: /reference documents/i, results: /titles and excerpts from other matching notes/i, model: /cloud model/i },
+    fr: { question: /références/, results: /titres et des extraits d’autres notes/, model: /modèle cloud/i },
+    ja: { question: /参考文書/, results: /他のノートのタイトルと本文の抜粋/, model: /クラウドモデル/ },
+  };
   let assistantRequests = 0;
   for (const suffix of ["", "/case"]) {
     const canonicalPath = `/docs/ai-assistant${suffix}`;
@@ -470,6 +476,11 @@ try {
         assert.equal(doc.title, `${assistantNames[activeLocale]} — Koinote`);
         for (const item of guide.checks) assert.ok(doc.body.textContent.includes(item.desc));
         for (const faq of guide.faqs) assert.ok(doc.body.textContent.includes(faq.answer));
+        const disclosure = referenceDisclosure[activeLocale];
+        const reference = [...doc.querySelectorAll("details[open]")].find(item => disclosure.question.test(item.querySelector("summary h2")?.textContent));
+        const answer = reference?.querySelector("p")?.textContent ?? "";
+        assert.match(answer, disclosure.results, `${activeLocale} 参考文档 FAQ 应说明其他匹配笔记的标题和正文片段也可能随搜索结果返回`);
+        assert.match(answer, disclosure.model, `${activeLocale} 参考文档 FAQ 应说明云端模型会处理这些内容`);
         assert.ok(doc.body.textContent.includes("Koi AI"));
         assert.ok(doc.body.textContent.includes("20 credits"));
         assert.ok(doc.body.textContent.includes("GEO"));

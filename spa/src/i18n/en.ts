@@ -619,7 +619,7 @@ export const en: Messages = {
       { question: "Who can use the built-in AI assistant?", answer: "Signed-in lifetime members can use the assistant online. It is unavailable in fully local mode. Free accounts can still edit, sync, export, and share documents." },
       { question: "What happens when I switch articles?", answer: "Each article has its own conversation. Reopen Koi AI to resume its tasks and proposals. The bottom chat has separate conversations and permission settings." },
       { question: "Does rejecting or undoing refund credits?", answer: "Model usage already incurred is still billed. Successful cover generation and GEO draft generation have already incurred their costs, which are not refunded when you reject application or undo a change. Check the task’s billing record." },
-      { question: "How are reference documents used?", answer: "The assistant searches and reads the documents you specify within your permissions. Relevant content goes to the cloud model. The article sidebar can modify only the current article, its cover, and its GEO summary." },
+      { question: "How are reference documents used?", answer: "You can name a document you have access to for the cloud model to use as a reference. The assistant searches note titles and text in your account, so the model may also receive titles and excerpts from other matching notes. The article sidebar can modify only the current article, its cover, and its GEO summary." },
     ],
     pricingCta: "View membership and credits",
   },
