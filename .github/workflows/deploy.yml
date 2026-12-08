@@ -616,7 +616,7 @@ jobs:
             sleep 2
           done
 
-      # 可重试的 GitHub 故障由命令记录为 deferred，保留缓存并留待维护任务重试。
+      # 可重试的 GitHub 故障和本轮回填达到时间上限由命令记录为 deferred，保留已保存结果并留待维护任务重试。
       # 凭据、数据库或存储故障仍返回非零退出码，不能用 continue-on-error 忽略。
       - name: 回填 Koi AI 安装兼容性
         shell: bash .github/scripts/private-deploy-step.sh {0}

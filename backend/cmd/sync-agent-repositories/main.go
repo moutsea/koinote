@@ -20,6 +20,8 @@ import (
 	"koinote/backend/internal/server"
 )
 
+var errCompatibilityTimeLimit = errors.New("compatibility check time limit reached")
+
 func main() { os.Exit(run()) }
 
 func run() int {
@@ -88,19 +90,35 @@ func run() int {
 	}
 	var checkErr error
 	if *checkKoi || (*apply && *id == 0 && !*convertLinks && (err == nil || errors.Is(err, server.ErrSystemRepositoriesNeedAttention))) {
-		checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Minute)
-		checked, checkErr = app.RefreshAgentRepositoryKoiInstallability(checkCtx, token)
-		checkCancel()
+		checked, checkErr = checkCompatibilityWithin(ctx, 10*time.Minute, func(ctx context.Context) (int, error) {
+			return app.RefreshAgentRepositoryKoiInstallability(ctx, token)
+		})
 	}
 	return finishMaintenance(os.Stdout, os.Stderr, summary, *apply, checked, err, checkErr)
 }
 
+func checkCompatibilityWithin(ctx context.Context, limit time.Duration, check func(context.Context) (int, error)) (int, error) {
+	checkCtx, cancel := context.WithTimeoutCause(ctx, limit, errCompatibilityTimeLimit)
+	defer cancel()
+	checked, err := check(checkCtx)
+	if errors.Is(err, context.DeadlineExceeded) && context.Cause(checkCtx) == errCompatibilityTimeLimit {
+		return checked, errCompatibilityTimeLimit
+	}
+	return checked, err
+}
+
 func finishMaintenance(stdout, stderr io.Writer, summary any, applied bool, checked int, err, checkErr error) int {
-	deferred := errors.Is(checkErr, server.ErrKoiInstallabilityDeferred)
-	if deferred {
+	deferred := true
+	switch {
+	case errors.Is(checkErr, errCompatibilityTimeLimit):
+		fmt.Fprintln(stderr, "Compatibility check time limit reached; saved results are retained and pending checks remain eligible for a later maintenance run")
+	case errors.Is(checkErr, server.ErrKoiInstallabilityDeferred):
 		fmt.Fprintf(stderr, "Compatibility checks deferred because GitHub is temporarily unavailable (code=%s); saved results for deferred checks are retained and pending checks remain eligible for a later maintenance run\n", server.SystemRepositoryErrorCode(checkErr))
-	} else if checkErr != nil {
-		err = checkErr
+	default:
+		deferred = false
+		if checkErr != nil {
+			err = checkErr
+		}
 	}
 	if encodeErr := json.NewEncoder(stdout).Encode(map[string]any{"summary": summary, "applied": applied, "compatibilityChecks": checked, "compatibilityDeferred": deferred}); encodeErr != nil {
 		return 1
