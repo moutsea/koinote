@@ -1,16 +1,12 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { InkClouds } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
-import { LOCALES, useI18n } from "../i18n";
+import { PublicFaq } from "../components/PublicFaq";
+import { useI18n } from "../i18n";
+import { keepPublicLocale } from "../seoMeta";
 
 export function AIOptimizationGuidePage() {
   const { t, locale } = useI18n();
-  const explicitLocale = useRouterState({
-    select: ({ location }) => {
-      const requested = new URLSearchParams(location.searchStr).get("lang");
-      return LOCALES.find((language) => language === requested);
-    },
-  });
   const guide = t.aiGuide;
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -34,17 +30,7 @@ export function AIOptimizationGuidePage() {
             <p className="leading-7">{item.desc}</p>
           </section>
         ))}
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">{guide.faqTitle}</h2>
-          {guide.faqs.map((item) => (
-            <details key={item.question}>
-              <summary className="cursor-pointer font-medium">
-                {item.question}
-              </summary>
-              <p className="mt-2 leading-7">{item.answer}</p>
-            </details>
-          ))}
-        </section>
+        <PublicFaq entries={guide.faqs} />
         <p>
           <Link
             to="/docs/ai-assistant/case"
@@ -57,7 +43,7 @@ export function AIOptimizationGuidePage() {
         </p>
         <Link
           to="/pricing"
-          search={explicitLocale ? { lang: explicitLocale } : undefined}
+          search={keepPublicLocale}
           className="font-semibold"
           style={{ color: "var(--cinnabar)" }}
         >

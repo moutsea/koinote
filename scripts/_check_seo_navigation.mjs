@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertPublicFaq } from "./_assert_public_faq.mjs";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -49,6 +50,7 @@ const bundle = await build({
     export { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider } from '@tanstack/react-router';
     export { AppShell } from './spa/src/components/AppShell';
     export { AIOptimizationGuidePage } from './spa/src/pages/AIOptimizationGuidePage';
+    export { MCPGuidePage } from './spa/src/pages/MCPGuidePage';
     export { HomePage } from './spa/src/pages/HomePage';
     export { I18nProvider, useI18n, LOCALE_LABELS } from './spa/src/i18n';
     export { PUBLIC_PAGE_PATHS, HTML_LANG } from './spa/src/seoMeta';
@@ -62,7 +64,7 @@ const bundle = await build({
 });
 const { createElement, act, StrictMode, createRoot, QueryClient, QueryClientProvider,
   createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider,
-  AppShell, AIOptimizationGuidePage, HomePage, I18nProvider, useI18n, LOCALE_LABELS, PUBLIC_PAGE_PATHS, HTML_LANG } =
+  AppShell, AIOptimizationGuidePage, MCPGuidePage, HomePage, I18nProvider, useI18n, LOCALE_LABELS, PUBLIC_PAGE_PATHS, HTML_LANG } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
 stop();
 let localeControl;
@@ -78,9 +80,13 @@ function AssistantGuide() {
   localeControl = useI18n();
   return createElement(AIOptimizationGuidePage);
 }
+function MCPGuide() {
+  localeControl = useI18n();
+  return createElement(MCPGuidePage);
+}
 const rootRoute = createRootRoute({ component: AppShell, notFoundComponent: Page });
 const paths = [...Object.values(PUBLIC_PAGE_PATHS), "/login", "/editor", "/repositories/$id", "/share/$token"];
-const pageComponents = { "/": Home, [PUBLIC_PAGE_PATHS.aiGuide]: AssistantGuide };
+const pageComponents = { "/": Home, [PUBLIC_PAGE_PATHS.aiGuide]: AssistantGuide, [PUBLIC_PAGE_PATHS.mcpGuide]: MCPGuide };
 const routes = paths.map((path) => createRoute({ getParentRoute: () => rootRoute, path, component: pageComponents[path] ?? Page }));
 const history = createMemoryHistory({ initialEntries: ["/?lang=en"] });
 const router = createRouter({ routeTree: rootRoute.addChildren(routes), history, isServer: false, defaultPendingMinMs: 0 });
@@ -131,12 +137,18 @@ function checkLinks(path, locale = null) {
     assert.equal(localeControl.locale, locale, "正文语言跟随显式语言 URL");
     assert.equal(document.documentElement.lang, HTML_LANG[locale]);
   }
+  const faqPage = { "/": "home", "/docs/mcp": "mcpGuide", "/docs/ai-assistant": "aiGuide" }[path];
+  assertPublicFaq(document, faqPage && localeControl.t[faqPage].faqs);
+  if (faqPage) {
+    const links = [...document.querySelectorAll('main a[href^="/pricing"]')];
+    assert.ok(links.length);
+    for (const link of links) assert.equal(link.getAttribute("href"), locale ? `/pricing?lang=${locale}` : "/pricing");
+  }
   if (path === PUBLIC_PAGE_PATHS.aiGuide) {
     const guide = localeControl.t.aiGuide;
     assert.equal(document.querySelector("main h1").textContent, guide.title);
-    const pricingLink = [...document.querySelectorAll("main a")].find((link) => link.textContent === guide.pricingCta);
-    assert.equal(pricingLink?.getAttribute("href"), locale ? `/pricing?lang=${locale}` : "/pricing", "定价入口仅传递有效的显式语言");
-  } else {
+    assert.ok([...document.querySelectorAll('main a[href^="/pricing"]')].some((link) => link.textContent === guide.pricingCta));
+  } else if (path !== PUBLIC_PAGE_PATHS.mcpGuide) {
     assert.equal(document.querySelector("main h1").textContent, localeControl.t.home.title);
   }
   checks++;
@@ -155,6 +167,7 @@ try {
   checkLinks(PUBLIC_PAGE_PATHS.aiGuide);
   for (const path of ["/editor", "/login", "/repositories/7?file=README.md", "/share/example"]) {
     await navigate(path);
+    assertPublicFaq(document);
     assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 0, `${path} 清除上一公开页的语言组`);
     if (path === "/editor" || path === "/login") assert.equal(document.querySelector('link[rel="canonical"]'), null);
     else assert.equal(document.querySelector('link[rel="canonical"]').href, `https://koinote.app${path.split("?")[0]}`);

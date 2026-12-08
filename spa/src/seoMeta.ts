@@ -1,7 +1,7 @@
 // 公开页面的 title / description，前端路由切换与 Worker 边缘渲染共用这一份，
 // 避免两边各写一套、改了一边另一边静默过期。
 // 只依赖 i18n 的类型，不碰 window/document，Worker 里也能直接引用。
-import type { Locale, Messages } from "./i18n/types";
+import { LOCALES, type FaqEntry, type Locale, type Messages } from "./i18n/types";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
 
@@ -49,6 +49,12 @@ const PAGE_BY_PATH = new Map<string, PublicPage>([
 
 export function publicPageForPath(pathname: string): PublicPage | null {
   return PAGE_BY_PATH.get(pathname) ?? null;
+}
+
+/** 公开页内链只传递地址中明确选择的语言。 */
+export function keepPublicLocale(search: Record<string, unknown>) {
+  const lang = LOCALES.find((locale) => locale === search.lang);
+  return lang ? { lang } : {};
 }
 
 /** 首页标题里的品类词。搜索词靠它命中，i18n 里没有现成的短语。 */
@@ -178,6 +184,19 @@ export function aiAssistantStructuredData(
 /** 首页实体与社交图片由 Worker 和浏览器共用。 */
 export const SITE_OG_IMAGE_PATH = "/og-image.png";
 export const PAGE_STRUCTURED_DATA_ID = "koinote-page-structured-data";
+export const FAQ_STRUCTURED_DATA_ID = "koinote-faq-structured-data";
+
+export function faqStructuredData(entries: FaqEntry[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: entries.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  };
+}
 
 export function homeStructuredData(t: Messages, locale: Locale, origin: string) {
   const meta = publicPageMeta("home", t, locale);

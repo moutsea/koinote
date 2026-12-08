@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertPublicFaq } from "./_assert_public_faq.mjs";
 import { parseHTML } from "linkedom";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -157,11 +158,13 @@ try {
       assert.equal(await head.text(), "");
     }
   }
+  const privateFaqDocument = /65122091-d0b6-4fe7-afe1-8c19937de47d|koinote-public-faqpage|Koinote 首页与指南的检索型问答/;
   const llms = await get("/llms.txt");
   assert.equal(llms.status, 200);
   assert.match(llms.headers.get("content-type"), /^text\/plain; charset=utf-8$/i);
   assert.ok(llms.headers.get("x-content-type-options"));
   const llmsText = await llms.text();
+  assert.doesNotMatch(llmsText, privateFaqDocument);
   assert.match(llmsText, /^# Koinote\n/);
   assert.ok(llmsText.includes("个人 AI 知识文档库：Markdown 写作与整理，并通过 MCP 让你的 Agent 安全检索、读取和修改文档。"));
   for (const locale of ["en", "zh", "fr", "ja"]) assert.ok(llmsText.includes(`## ${locale}\n`));
@@ -178,10 +181,12 @@ try {
   const previewLlms = await worker.fetch(new Request("https://koinote.example.workers.dev/llms.txt"), env());
   assert.equal(previewLlms.headers.get("x-robots-tag"), "noindex");
   assert.equal((await get("/llms-full.txt")).status, 404);
-  for (const path of ["/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql"]) {
+  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
-    assert.doesNotMatch(await privatePage.text(), /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求/);
+    const body = await privatePage.text();
+    assert.doesNotMatch(body, privateFaqDocument);
+    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求/);
   }
   const publicBackendMock = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -382,9 +387,8 @@ try {
     assert.equal(content('meta[name="twitter:description"]'), description);
     assert.equal(document.querySelectorAll("h1").length, 1);
     assert.equal(document.querySelector('link[rel="canonical"]').href, `https://koinote.app/?lang=${locale}`);
-    const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+    const scripts = document.querySelectorAll('script#koinote-page-structured-data[type="application/ld+json"]');
     assert.equal(scripts.length, 1);
-    assert.equal(scripts[0].id, "koinote-page-structured-data");
     const graph = JSON.parse(scripts[0].textContent)["@graph"];
     assert.deepEqual(graph.map((entity) => entity["@type"]), ["WebSite", "SoftwareApplication"]);
     for (const entity of graph) {
@@ -402,6 +406,17 @@ try {
     assert.doesNotMatch(body, /接你自己的图床|own image host|propre hébergeur|自分の画像ホスト|语义检索|RAG|双向链接/);
     assert.doesNotMatch(html, /Online Markdown Editor|在线 Markdown 编辑器|Éditeur Markdown en ligne|オンライン Markdown エディタ/);
   }
+  for (const [path, key] of [["/", "home"], ["/docs/mcp", "mcpGuide"], ["/docs/ai-assistant", "aiGuide"]]) {
+    for (const locale of [null, ...Object.keys(homeLocales)]) {
+      const response = await get(path + (locale ? `?lang=${locale}` : ""), { "accept-language": "ja" });
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      assert.doesNotMatch(html, privateFaqDocument);
+      const { document } = parseHTML(html);
+      assertPublicFaq(document, copy[locale ?? "ja"][key].faqs);
+    }
+  }
+  console.log("FAQPage initial HTML checks passed (15 route/locale responses)");
   const internalDocument = await get("/internal-docs/koinote-home-positioning.md");
   assert.equal(internalDocument.status, 404);
   assert.doesNotMatch(await internalDocument.text(), /需求评审|BASE_SHA|PR 负责人/);
@@ -467,11 +482,12 @@ try {
       }
       for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
         assert.doesNotMatch(script.textContent, /\/docs\/ai-optimization/);
-        const data = JSON.parse(script.textContent);
-        assert.equal(data.itemListElement.at(-1).item, canonical);
-        for (const crumb of data.itemListElement) {
-          assert.equal(new URL(crumb.item).search, locale ? `?lang=${locale}` : "");
-        }
+      }
+      const breadcrumb = JSON.parse(doc.getElementById("koinote-page-structured-data").textContent);
+      assert.equal(breadcrumb["@type"], "BreadcrumbList");
+      assert.equal(breadcrumb.itemListElement.at(-1).item, canonical);
+      for (const crumb of breadcrumb.itemListElement) {
+        assert.equal(new URL(crumb.item).search, locale ? `?lang=${locale}` : "");
       }
       const head = await worker.fetch(new Request(`https://koinote.app${canonicalPath}${query}`, { method: "HEAD" }), env());
       assert.equal(head.status, 200);

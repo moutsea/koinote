@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertPublicFaq } from "./_assert_public_faq.mjs";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,7 +47,11 @@ const bundle = await build({
       "../desktop/menu": "export const syncDesktopMenuLocale = async () => {};",
       "@tanstack/react-router": `import { createElement } from "react";
         export const useRouterState = ({ select }) => select({ location: globalThis.__homeRoute });
-        export const Link = ({ to, children, ...props }) => createElement("a", { ...props, href: to }, children);`,
+        export const Link = ({ to, search, children, ...props }) => {
+          const current = Object.fromEntries(new URLSearchParams(globalThis.__homeRoute.searchStr));
+          const query = new URLSearchParams(typeof search === "function" ? search(current) : search).toString();
+          return createElement("a", { ...props, href: query ? to + "?" + query : to }, children);
+        };`,
     };
     builder.onResolve({ filter: /.*/ }, ({ path }) => Object.hasOwn(adapters, path) ? { path, namespace: "home-test" } : undefined);
     builder.onLoad({ filter: /.*/, namespace: "home-test" }, ({ path }) => ({ contents: adapters[path] }));
@@ -76,7 +81,8 @@ try {
       const { document: seeded } = parseHTML(seed);
       document.head.innerHTML = seeded.head.innerHTML;
       document.body.innerHTML = '<div id="root"></div>';
-      const initialHead = document.head.innerHTML;
+      const expectedHead = seeded.head.cloneNode(true);
+      expectedHead.querySelector("#koinote-faq-structured-data")?.remove();
       window.location = new URL(`https://koinote.app/?lang=${initialLocale}`);
       globalThis.__homeRoute.searchStr = window.location.search;
       storage.set("koinote-locale", "ja");
@@ -101,13 +107,14 @@ try {
           assert.equal(document.querySelectorAll(selector).length, 1);
           assert.equal(document.querySelector(selector).getAttribute("content"), expected);
         }
-        assert.equal(document.querySelectorAll('script[type="application/ld+json"]').length, 1);
+        assertPublicFaq(document, t.home.faqs);
+        assert.equal(document.querySelectorAll('script[type="application/ld+json"]').length, 2);
         assert.deepEqual(JSON.parse(document.getElementById(PAGE_STRUCTURED_DATA_ID).textContent), homeStructuredData(t, locale, window.location.origin));
-        for (const path of ["/editor", "/register", "/pricing", "/docs/mcp"]) assert.ok(document.querySelector(`a[href="${path}"]`));
+        for (const path of ["/editor", "/register", `/pricing?lang=${initialLocale}`, `/docs/mcp?lang=${initialLocale}`]) assert.ok(document.querySelector(`a[href="${path}"]`));
         cases++;
       }
       await act(async () => root.unmount());
-      assert.equal(document.head.innerHTML, initialHead, "离开首页后还原已有页面 metadata，并移除临时新增项");
+      assert.equal(document.head.innerHTML, expectedHead.innerHTML, "离开首页后移除 FAQ 并还原其他 metadata");
     }
   }
   console.log(`HomePage DOM checks passed (${cases} locale renders, 12 mount/unmount scenarios)`);
