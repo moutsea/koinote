@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import stat
 import subprocess
 import tempfile
@@ -216,6 +217,29 @@ class WorkflowOutputTests(unittest.TestCase):
 
 
 class PrivateServerLogTests(unittest.TestCase):
+    def test_koi_backfill_retains_failure_on_host(self):
+        step = step_script(DEPLOY, '回填 Koi AI 安装兼容性')
+        remote = shlex.split(step.split('"root@$HOST"', 1)[1])
+        self.assertEqual(len(remote), 1)
+        command = [arg.replace('/opt/koinote/deploy/', str(ROOT / 'deploy') + '/')
+                   for arg in shlex.split(remote[0])]
+        self.assertEqual(command[-2:], ['--check-koi-installability', '--apply'])
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            logs = work / 'logs'
+            docker = work / 'docker'
+            docker.write_text('#!/bin/sh\nread -r token\n[ "$token" = fixture-token ] || exit 2\n'
+                              'echo "stage=github_read" >&2\nexit 42\n')
+            docker.chmod(0o700)
+            env = dict(os.environ, PATH=directory + os.pathsep + os.environ['PATH'],
+                       KOINOTE_DEPLOY_DIR=directory, KOINOTE_DEPLOY_LOG_DIR=str(logs))
+            result = subprocess.run(command, env=env, input='fixture-token\n', capture_output=True, text=True)
+            self.assertEqual(result.returncode, 42)
+            self.assertNotIn('stage=github_read', result.stdout + result.stderr)
+            log, = logs.glob('koi-installability.*')
+            self.assertEqual(log.read_text(), 'stage=github_read\n')
+            self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600)
+
     def test_failed_command_preserves_status_and_private_diagnostics(self):
         with tempfile.TemporaryDirectory() as directory:
             log_dir = Path(directory) / 'logs'

@@ -629,7 +629,7 @@ jobs:
           printf '%s\n' "$SYNC_GITHUB_TOKEN" | ssh \
             -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
             -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-            "root@$HOST" 'sh /opt/koinote/deploy/sync-system-agent-repositories.sh --check-koi-installability --apply'
+            "root@$HOST" 'sh /opt/koinote/deploy/run-private-command.sh koi-installability sh /opt/koinote/deploy/sync-system-agent-repositories.sh --check-koi-installability --apply'
 
       # 先替换需要更新的备份容器，避免旧 pg_dump 在开放采集后读取浏览事件。
       - name: 更新数据库备份排除规则

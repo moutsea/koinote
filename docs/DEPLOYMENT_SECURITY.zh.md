@@ -38,6 +38,8 @@ SSH 公钥预期指纹从 Secret 读取，多个运维步骤通过私有 shell �
 管理员排查构建失败时，应通过受保护的 SSH 通道在服务器查看该目录，
 不要把日志上传为公开仓库的 Actions artifact 或直接贴入 issue。
 
+“回填 Koi AI 安装兼容性”失败时，在服务器 `/var/log/koinote-deploy/koi-installability.*` 中按步骤时间查找记录。最后一条 `stage` 表示回填进入的操作，如数据库选取（`database_select`）或 GitHub 读取（`github_read`）。每批结束时，`total_claimed` 是本次累计认领的条目数，`deadline_exceeded=true` 表示回填的总期限已到。数据库阶段的日志需结合数据库等待记录才能判断是否遇到锁。成功时脚本删除本次日志。
+
 ## 地址配置与中继模板
 
 根因：SSH 验证输入默认值、运维记录、SSH 隧道和证书 hook 包含真实部署地址。
