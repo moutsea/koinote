@@ -26,8 +26,8 @@ Free includes editing, sync, Koinote image hosting, exports, and read-only shari
 
 ## What it is
 
-A Typora-style Markdown editor in the browser: no split pane, no preview toggle —
-what you type turns into typeset text as you go.
+Koinote is a personal AI knowledge-document library where you write and organize documents in Markdown and your agent can securely search, read, and edit them through MCP.
+Markdown is formatted as you type, with no split pane or preview toggle.
 
 Five things set it apart from a local editor: **paste an image and it uploads**
 (to your own R2 bucket, so the document holds a clean URL rather than a wall of

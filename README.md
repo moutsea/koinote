@@ -23,7 +23,7 @@
 
 ## 这是什么
 
-一个 Typora 式的在线 Markdown 编辑器：不分左右分栏，写下的语法立刻变成排版后的样子。
+Koinote 是个人 AI 知识文档库：用 Markdown 写作与整理，通过 MCP 让你的 Agent 安全检索、读取和修改文档。写作时无需分栏预览，输入的 Markdown 会直接显示为排版后的样子。
 
 和本地 Markdown 编辑器的五个区别：
 
