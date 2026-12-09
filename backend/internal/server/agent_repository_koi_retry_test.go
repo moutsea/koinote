@@ -1,14 +1,62 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestKoiMaintenanceDeadlineDiagnostics(t *testing.T) {
+	for _, stage := range []string{"database_select", "github_read"} {
+		t.Run(stage, func(t *testing.T) {
+			app, _, _, _ := koiLinkIndexFixture(t)
+			wantClaimed := 0
+			if stage == "database_select" {
+				tx, err := app.db.Begin(context.Background())
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer tx.Rollback(context.Background())
+				if _, err := tx.Exec(context.Background(), "LOCK TABLE agent_repository_publications IN ACCESS EXCLUSIVE MODE"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				wantClaimed = 1
+				app.githubHTTPClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					<-r.Context().Done()
+					return nil, r.Context().Err()
+				})}
+			}
+
+			var logs bytes.Buffer
+			defer log.SetOutput(log.Writer())
+			log.SetOutput(&logs)
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			const token = "private-maintenance-test-token"
+			claimed, err := app.RefreshAgentRepositoryKoiInstallability(ctx, token)
+			if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrKoiInstallabilityDeferred) || claimed != wantClaimed {
+				t.Fatalf("expected fatal deadline with %d claims, got %d, %v", wantClaimed, claimed, err)
+			}
+			want := fmt.Sprintf("stage=%s", stage)
+			progress := fmt.Sprintf("total_claimed=%d deadline_exceeded=true", wantClaimed)
+			lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+			if len(lines) < 2 || !strings.HasSuffix(lines[len(lines)-2], want) || !strings.HasSuffix(lines[len(lines)-1], progress) {
+				t.Fatalf("missing %q or %q in %q", want, progress, logs.String())
+			}
+			if strings.Contains(logs.String(), token) || strings.Contains(logs.String(), "Octo/demo") {
+				t.Fatal("maintenance diagnostics exposed private input")
+			}
+		})
+	}
+}
 
 func TestKoiBackgroundChecksLeaveGitHubQuotaForInstallations(t *testing.T) {
 	ctx := context.Background()

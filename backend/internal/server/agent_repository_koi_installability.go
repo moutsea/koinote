@@ -33,6 +33,7 @@ func (a *App) RefreshAgentRepositoryKoiInstallability(ctx context.Context, token
 	for total < 512 {
 		checked, err := a.checkAgentRepositoryKoiInstallability(ctx, 8, token)
 		total += checked
+		log.Printf("Koi compatibility total_claimed=%d deadline_exceeded=%t", total, errors.Is(ctx.Err(), context.DeadlineExceeded))
 		if err != nil && !errors.Is(err, ErrKoiInstallabilityDeferred) {
 			return total, err
 		}
@@ -95,6 +96,14 @@ func (review koiRepositoryCuration) evidenceInstallable(repositoryID int64, evid
 }
 
 func (a *App) checkAgentRepositoryKoiInstallability(ctx context.Context, limit int, token string) (int, error) {
+	// Record the operation before it can block. Only the authenticated maintenance
+	// command needs this trace. Stages contain no repository or credential data.
+	logStage := func(stage string) {
+		if token != "" {
+			log.Printf("Koi compatibility stage=%s", stage)
+		}
+	}
+	logStage("database_select")
 	rows, err := a.db.Query(ctx, `SELECT p.workspace_id,p.revision,p.published_at,p.github_source,p.koi_installability_curation_revision,p.koi_installability_evidence FROM agent_repository_publications p
  WHERE EXISTS(SELECT 1 FROM agent_workspaces w WHERE w.id=p.workspace_id AND w.deleted_at IS NULL) AND `+agentRepositoryKoiCheckDue+`
  AND ($2::boolean OR COALESCE(p.github_source->>'linkOnly','false')<>'true'
@@ -125,6 +134,7 @@ func (a *App) checkAgentRepositoryKoiInstallability(ctx context.Context, limit i
 	if err != nil {
 		return 0, err
 	}
+	logStage("database_curation")
 	review, err := loadKoiRepositoryCuration(ctx, a.db)
 	if err != nil {
 		return 0, err
@@ -133,6 +143,7 @@ func (a *App) checkAgentRepositoryKoiInstallability(ctx context.Context, limit i
 	var firstErr error
 	for _, item := range batch {
 		var claim time.Time
+		logStage("database_claim")
 		err := a.db.QueryRow(ctx, `UPDATE agent_repository_publications SET koi_installability_attempted_at=clock_timestamp()
  WHERE workspace_id=$1 AND revision=$2 AND published_at=$3 AND github_source IS NOT DISTINCT FROM $4::jsonb
  AND `+agentRepositoryKoiCheckDue+` RETURNING koi_installability_attempted_at`, item.id, item.revision, item.publishedAt, item.source).Scan(&claim)
@@ -155,6 +166,7 @@ func (a *App) checkAgentRepositoryKoiInstallability(ctx context.Context, limit i
 			}
 		} else if item.source != nil && item.source.LinkOnly {
 			var source koiGitHubSource
+			logStage("github_read")
 			source, readErr = a.readKoiGitHubSource(work, koiGitHubSourceInput{RepositoryURL: item.source.RepositoryURL, Ref: item.source.Ref, PublicOnly: true}, token)
 			if readErr == nil {
 				if item.source.RepositoryID <= 0 || source.Source.RepositoryID != item.source.RepositoryID {
@@ -166,6 +178,7 @@ func (a *App) checkAgentRepositoryKoiInstallability(ctx context.Context, limit i
 			}
 		} else {
 			var source koiHubSource
+			logStage("hub_read")
 			source, readErr = a.readKoiHubSource(work, koiHubSourceInput{WorkspaceID: item.id, Revision: &item.revision, PublicationID: item.publishedAt.UTC().Format(time.RFC3339Nano)})
 			if readErr == nil {
 				files, root, license = source.Files, source.Publication.Name, source.Publication.License
@@ -212,6 +225,7 @@ func (a *App) checkAgentRepositoryKoiInstallability(ctx context.Context, limit i
 			item.evidence = &koiInstallabilityEvidence{RulesVersion: koiSkillEntryRulesVersion, Digests: []string{}}
 		}
 		// A delayed check must not mark a newly published version with old results.
+		logStage("database_save")
 		if _, err = a.db.Exec(ctx, `UPDATE agent_repository_publications SET koi_installable=$4,
  koi_installability_checked_at=CASE WHEN $9 THEN koi_installability_checked_at ELSE clock_timestamp() END,
  koi_installability_attempted_at=NULL,koi_installability_evidence=$8,
