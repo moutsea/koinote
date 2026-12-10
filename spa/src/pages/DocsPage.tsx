@@ -19,6 +19,7 @@ import { Logo } from "../components/Logo";
 import { PageContainer } from "../components/PageContainer";
 import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
 import { useI18n } from "../i18n";
+import { publicWorkflows } from "../publicWorkflows";
 import { templateGallery } from "../publicTemplates";
 import { keepPublicLocale } from "../seoMeta";
 
@@ -219,6 +220,13 @@ export function DocsPage() {
               action={t.docsCenter.readGuide}
             />
             <GuideCard
+              icon={<FilePenLine className="h-5 w-5" />}
+              title={publicWorkflows[locale].wechat.title}
+              description={publicWorkflows[locale].wechat.description}
+              to="/docs/wechat-markdown-formatting"
+              action={t.docsCenter.readGuide}
+            />
+            <GuideCard
               icon={<MessageCircle className="h-5 w-5" />}
               title={t.wechatGuide.title}
               description={t.wechatGuide.subtitle}
@@ -264,7 +272,8 @@ function GuideCard({
     | "/docs/ai-assistant"
     | "/docs/mcp"
     | "/docs/version-history"
-    | "/docs/wechat-official-account";
+    | "/docs/wechat-official-account"
+    | "/docs/wechat-markdown-formatting";
   action: string;
 }) {
   return (

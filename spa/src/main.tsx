@@ -24,6 +24,7 @@ import { installDropNavigationGuard } from "./dropNavigation";
 import { parseRepositorySearch } from "./agentRepositoryMarkdown";
 import { parseRepositoryDirectorySearch } from "./agentRepositoryDirectory";
 import { parseSpaceSearch } from "./spaceSearch";
+import { parseMCPGuideOrigin, type MCPGuideOrigin } from "./publicWorkflows";
 import { isPublicTemplateId, type PublicTemplateId } from "./publicTemplates";
 
 const queryClient = new QueryClient();
@@ -184,6 +185,11 @@ const wechatOfficialAccountGuideRoute = createRoute({
     "WechatOfficialAccountGuidePage",
   ),
 });
+const wechatMarkdownGuideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/docs/wechat-markdown-formatting",
+  component: lazyRouteComponent(() => import("./pages/WechatMarkdownGuidePage"), "WechatMarkdownGuidePage"),
+});
 const changelogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/changelog",
@@ -219,6 +225,7 @@ function parseSettingsSearch(search: Record<string, unknown>): {
     | "custom"
     | "feishu";
   platform?: "wechat" | "zhihu" | "x" | "custom";
+  mcpGuide?: MCPGuideOrigin;
   checkout?: string;
   credit_checkout?: string;
   session_id?: string;
@@ -247,6 +254,7 @@ function parseSettingsSearch(search: Record<string, unknown>): {
       search.platform === "custom"
         ? search.platform
         : undefined,
+    mcpGuide: section === "ai" ? parseMCPGuideOrigin(search.mcpGuide) : undefined,
     checkout: typeof search.checkout === "string" ? search.checkout : undefined,
     credit_checkout:
       typeof search.credit_checkout === "string"
@@ -479,6 +487,7 @@ const routeTree = rootRoute.addChildren([
   legacyAIOptimizationGuideRoute,
   legacyAIOptimizationCaseRoute,
   wechatOfficialAccountGuideRoute,
+  wechatMarkdownGuideRoute,
   changelogRoute,
   editorRoute.addChildren([editorDocRoute]),
   loginRoute,

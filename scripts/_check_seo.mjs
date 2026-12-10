@@ -151,6 +151,14 @@ try {
       assert.equal(dom.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}?lang=${locale}`);
       assert.equal(dom.querySelectorAll('link[rel="alternate"]').length, 5);
       assert.ok(html.includes(`/docs/mcp?lang=${locale}`));
+      const setup = [...dom.querySelectorAll("main a[href]")].find((node) => node.getAttribute("href").startsWith("/login?"));
+      const destination = new URL(setup.getAttribute("href"), "https://koinote.app").searchParams.get("redirectTo");
+      const settings = new URL(destination, "https://koinote.app");
+      assert.equal(settings.pathname, "/settings");
+      assert.equal(settings.searchParams.get("mcpGuide"), path.split("/").at(-1));
+      assert.equal(settings.searchParams.get("lang"), locale);
+      assert.equal(settings.hash, "#mcp");
+
       assert.doesNotMatch(dom.querySelector("title").textContent, /Koi AI/);
       assert.doesNotMatch(html, /c29e20c7|internal-docs|MCP 知识库中心与 llms.txt 需求评审/);
       const head = await worker.fetch(new Request(`https://koinote.app${path}?lang=${locale}`, { method: "HEAD" }), env());
@@ -220,7 +228,7 @@ try {
   const sitemapXml = await sitemap.text();
   const publicPaths = [
     "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
-    "/docs/ai-assistant/case", "/docs/wechat-official-account", "/changelog",
+    "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog",
     "/privacy", "/terms", "/cookies", "/repositories",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
     "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
@@ -324,6 +332,15 @@ try {
   indexingFeed = [];
   assert.equal(await (await get("/sitemap.xml")).text(), sitemapXml, "switch closure takes effect on the next response without cache");
   indexingFeed = repositories;
+
+  for (const locale of Object.keys(languages)) {
+    const guide = await get(`/docs/wechat-markdown-formatting?lang=${locale}`);
+    const body = parseHTML(await guide.text()).document;
+    assert.equal(guide.status, 200);
+    assert.equal(body.querySelectorAll("main ol li").length, 3);
+    assert.equal(body.querySelectorAll("main figure img[width][height][loading=lazy]").length, 2);
+    assert.ok(body.querySelector(`main a[href="/docs/wechat-official-account?lang=${locale}"]`));
+  }
 
   // 所有公开语言 URL 都应与 sitemap 的语言组和 Worker 声明一致。
   for (const path of publicPaths) {

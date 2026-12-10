@@ -79,7 +79,7 @@ func attributionLandingPath(value string) string {
 	}
 	switch value {
 	case "/pricing", "/docs", "/docs/mcp", "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw", "/docs/version-history", "/docs/ai-optimization",
-		"/docs/ai-optimization/case", "/docs/ai-assistant", "/docs/ai-assistant/case", "/docs/wechat-official-account", "/changelog", "/editor",
+		"/docs/ai-optimization/case", "/docs/ai-assistant", "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog", "/editor",
 		"/login", "/register", "/desktop/authorize", "/billing/desktop-return", "/dashboard",
 		"/settings", "/repositories", "/agent/workspaces", "/space/settings", "/agent/settings",
 		"/space", "/ai-settings", "/mcp/activity", "/documents", "/trash", "/invitations",

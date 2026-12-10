@@ -34,6 +34,8 @@ import { Avatar } from "../components/Avatar";
 import { DocumentHistorySettingsCard } from "../components/DocumentHistorySettingsCard";
 import { InvitationCard } from "../components/InvitationCard";
 import { PaperCard } from "../components/Ink";
+import { mcpGuidePath, mcpTokenSetupPath, publicWorkflows, type MCPGuideOrigin } from "../publicWorkflows";
+import { MCP_CLIENTS } from "../mcpKnowledge";
 import { MCPAccessCard } from "../components/MCPAccessCard";
 import { MembershipCard } from "../components/MembershipCard";
 import { PageContainer } from "../components/PageContainer";
@@ -72,6 +74,7 @@ export function SettingsPage() {
   const search = useSearch({ strict: false }) as {
     section?: SettingsSection | "configs" | MediaPlatform;
     platform?: MediaPlatform;
+    mcpGuide?: MCPGuideOrigin;
   };
   const { t } = useI18n();
 
@@ -87,7 +90,7 @@ export function SettingsPage() {
 
   const user = session.data?.user;
   if (!user) {
-    return <SettingsLoginRequired />;
+    return <SettingsLoginRequired guide={search.mcpGuide} />;
   }
 
   const legacyPlatform =
@@ -217,7 +220,7 @@ export function SettingsPage() {
             description={activeSection.description}
           />
           <div className="mt-5">
-            <SettingsSectionContent section={activeSection.id} platform={platform} user={user} />
+            <SettingsSectionContent section={activeSection.id} platform={platform} user={user} mcpGuide={search.mcpGuide} />
           </div>
         </section>
       </div>
@@ -229,10 +232,12 @@ function SettingsSectionContent({
   section,
   platform,
   user,
+  mcpGuide,
 }: {
   section: SettingsSection;
   platform: MediaPlatform;
   user: User;
+  mcpGuide?: MCPGuideOrigin;
 }) {
   if (section === "general") {
     return (
@@ -267,17 +272,21 @@ function SettingsSectionContent({
   }
 
   if (section === "ai") {
-    if (user.membershipTier !== "lifetime") {
-      return <AIUpgradeCard user={user} />;
-    }
+    const hasLifetime = user.membershipTier === "lifetime";
     return (
       <div className="space-y-4">
-        <div id="mcp" className="scroll-mt-20">
-          <MCPAccessCard user={user} />
+        <div id="mcp" className="scroll-mt-20 space-y-3">
+          {mcpGuide && <MCPGuideReturn guide={mcpGuide} />}
+          {hasLifetime
+            ? <MCPAccessCard
+                key={mcpGuide ?? "settings"}
+                user={user}
+                firstConnection={mcpGuide !== undefined}
+                suggestedName={MCP_CLIENTS.find((client) => client.id === mcpGuide)?.name}
+              />
+            : <AIUpgradeCard user={user} />}
         </div>
-        <div id="agent-credits" className="scroll-mt-20">
-          <AgentCreditsCard user={user} />
-        </div>
+        {hasLifetime && <div id="agent-credits" className="scroll-mt-20"><AgentCreditsCard user={user} /></div>}
       </div>
     );
   }
@@ -539,8 +548,17 @@ function SettingsLoading() {
   );
 }
 
-function SettingsLoginRequired() {
-  const { t } = useI18n();
+function MCPGuideReturn({ guide }: { guide: MCPGuideOrigin }) {
+  const { locale } = useI18n();
+  return (
+    <Link to={mcpGuidePath(guide)} search={{ lang: locale }} className="inline-block text-sm underline underline-offset-4">
+      {publicWorkflows[locale].returnToGuide}
+    </Link>
+  );
+}
+
+function SettingsLoginRequired({ guide }: { guide?: MCPGuideOrigin }) {
+  const { t, locale } = useI18n();
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-24 text-center">
       <p className="kn-heading-cn text-lg font-medium" style={{ color: "var(--ink-black)" }}>
@@ -551,6 +569,7 @@ function SettingsLoginRequired() {
       </p>
       <Link
         to="/login"
+        search={guide ? { lang: locale, redirectTo: mcpTokenSetupPath(locale, guide) } : undefined}
         className="rounded-full px-6 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
         style={{ background: "var(--cinnabar)" }}
       >

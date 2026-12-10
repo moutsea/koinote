@@ -18,6 +18,7 @@
 import { en } from "../spa/src/i18n/en";
 import { mcpKnowledge } from "../spa/src/i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_CONNECTIONS, MCP_TOOL_GROUPS, MCP_TOKEN_SETUP } from "../spa/src/mcpKnowledge";
+import { mcpTokenSetupPath, publicWorkflows, WECHAT_WORKFLOW_IMAGES, type WorkflowCase } from "../spa/src/publicWorkflows";
 import { llmsTxt } from "./llms";
 import { backendHeaders } from "./backend";
 import { fr } from "../spa/src/i18n/fr";
@@ -202,6 +203,9 @@ const titled = (items: Array<{ title: string; desc: string }>) =>
   `<ul>${items
     .map((item) => `<li><strong>${escapeHTML(item.title)}</strong> — ${escapeHTML(item.desc)}</li>`)
     .join("")}</ul>`;
+function workflowCase(example: WorkflowCase): string {
+  return section(example.title, p(example.setup), `<blockquote>${p(example.prompt)}</blockquote>`, p(example.result), p(example.recover));
+}
 function codeBlock(label: string, code: string): string {
   return `<section><h3>${escapeHTML(label)}</h3><pre><code>${escapeHTML(code)}</code></pre></section>`;
 }
@@ -312,23 +316,27 @@ function siteNav(ctx: RenderContext): string {
 async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Promise<string> {
   const { t } = ctx;
   const copy = mcpKnowledge[ctx.locale];
+  const workflows = publicWorkflows[ctx.locale];
   switch (page) {
     case "mcpCodex":
     case "mcpClaudeCode":
     case "mcpOpenCode":
     case "mcpOpenClaw": {
       const client = MCP_CLIENTS.find((item) => item.page === page)!;
+      const example = client.id === "codex" ? workflows.codex : client.id === "claude-code" ? workflows.claude : null;
       return [
         link(localHref(ctx, "/docs/mcp"), copy.back),
         h1(`${client.name} · ${copy.clientTitle}`),
         p(copy.clientDescriptions[client.id]),
         p(copy.membership),
-        link("/settings?section=ai#mcp", t.mcpGuide.tokensCta),
+        link(authEntryHref("login", ctx.locale, mcpTokenSetupPath(ctx.locale, client.id)), t.mcpGuide.tokensCta),
+        ol([...workflows.quickSteps]),
         section(copy.environmentTitle, p(copy.environmentHelp), codeBlock("Bash", MCP_TOKEN_SETUP)),
         ...client.blocks.map((block) => codeBlock(block.label, block.code)),
         p(copy.clientNotes[client.id]),
         link(client.source, copy.official),
         section(copy.verifyTitle, p(copy.verify), p(copy.repositorySetup)),
+        example ? workflowCase(example) : "",
         link(localHref(ctx, "/docs/mcp"), copy.back),
       ].join("");
     }
@@ -419,6 +427,8 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
             [PUBLIC_PAGE_PATHS.aiGuide, d.aiTitle, d.aiDescription],
             [PUBLIC_PAGE_PATHS.mcpGuide, d.mcpTitle, d.mcpDescription],
             [PUBLIC_PAGE_PATHS.versionGuide, d.versionTitle, d.versionDescription],
+            [PUBLIC_PAGE_PATHS.wechatMarkdownGuide, workflows.wechat.title, workflows.wechat.description],
+            [PUBLIC_PAGE_PATHS.wechatGuide, t.wechatGuide.title, t.wechatGuide.subtitle],
           ]
             .map(([path, title, desc]) => `<li>${link(localHref(ctx, path), title)} — ${escapeHTML(desc)}</li>`)
             .join("")}</ul>`,
@@ -438,13 +448,16 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       ));
       return [
         h1(copy.title), p(copy.positioning),
-        link("/settings?section=ai#mcp", t.mcpGuide.tokensCta),
+        link("#mcp-clients", workflows.chooseClient),
         link(localHref(ctx, "/docs/version-history"), t.mcpGuide.historyCta),
         link(localHref(ctx, "/pricing"), t.mcpGuide.pricingCta),
-        section(copy.connectionsTitle, p(copy.membership), p(copy.toolsIntro), ...connections),
-        section(copy.clientTitle, p(copy.environmentHelp),
-          ...MCP_CLIENTS.map((item) => `<h3>${link(localHref(ctx, item.path), item.name)}</h3>${p(copy.clientDescriptions[item.id])}`)),
-        section(copy.genericTitle, p(copy.genericHelp)),
+        section(workflows.quickTitle, ol([...workflows.quickSteps])),
+        `<div id="mcp-clients">${section(copy.clientTitle, p(copy.environmentHelp),
+          ...MCP_CLIENTS.map((item) => `<h3>${link(localHref(ctx, item.path), item.name)}</h3>${p(copy.clientDescriptions[item.id])}`),
+          section(copy.genericTitle, p(copy.genericHelp),
+            link(authEntryHref("login", ctx.locale, mcpTokenSetupPath(ctx.locale, "overview")), t.mcpGuide.tokensCta)))}</div>`,
+        section(copy.connectionsTitle, p(copy.membership), p(copy.toolsIntro),
+          `<details><summary>${escapeHTML(copy.toolsTitle)}</summary>${connections.join("")}</details>`),
         section(copy.effectsTitle, ul(copy.effects)),
         section(copy.boundariesTitle, ul(copy.boundaries)),
         link("/llms.txt", "llms.txt"),
@@ -472,6 +485,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         h1(g.title),
         p(g.subtitle),
         titled(g.checks),
+        workflowCase(workflows.assistant),
         faq,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.aiCase), g.caseSourceCta)}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.pricing), g.pricingCta)}</p>`,
@@ -488,12 +502,23 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.aiGuide), g.caseOriginalBack)}</p>`,
       ].join("");
     }
+    case "wechatMarkdownGuide": {
+      const g = workflows.wechat;
+      return [
+        h1(g.title), p(g.description),
+        `<ol>${g.steps.map((step) => `<li><h2>${escapeHTML(step.title)}</h2>${p(step.description)}</li>`).join("")}</ol>`,
+        ...WECHAT_WORKFLOW_IMAGES.map(({ key, src, width, height }) => `<figure><figcaption>${escapeHTML(g[key])}</figcaption><img src="${src}" alt="${escapeHTML(g[key])}" width="${width}" height="${height}" loading="lazy" decoding="async"></figure>`),
+        p(g.evidence),
+        `<p>${link(localHref(ctx, "/editor"), t.wechatGuide.openEditor)} · ${link(localHref(ctx, PUBLIC_PAGE_PATHS.wechatGuide), t.wechatGuide.title)}</p>`,
+      ].join("");
+    }
     case "wechatGuide": {
       const g = t.wechatGuide;
       return [
         p(g.eyebrow),
         h1(g.title),
         p(g.subtitle),
+        link(localHref(ctx, PUBLIC_PAGE_PATHS.wechatMarkdownGuide), workflows.wechat.title),
         section(g.prerequisitesTitle, p(g.prerequisitesIntro), ul(g.prerequisites)),
         section(g.platformTitle, p(g.platformIntro), titled(g.platformSteps)),
         section(g.ipTitle, p(g.ipBody)),

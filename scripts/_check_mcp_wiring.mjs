@@ -110,7 +110,7 @@ ok(
 );
 ok(
   "AI 设置页挂载 MCP 令牌入口",
-  /<MCPAccessCard\s+user=\{user\}/.test(settings),
+  /<MCPAccessCard\b[^>]*\buser=\{user\}/.test(settings),
   "会员需要能生成和撤销个人访问令牌",
 );
 ok(

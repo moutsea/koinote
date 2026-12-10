@@ -15,6 +15,8 @@ const body = [
   "- [Free Markdown templates](https://koinote.app/templates)",
   "- [MCP knowledge base](https://koinote.app/docs/mcp)",
   ...MCP_CLIENTS.map((client) => `- [${client.name} setup](https://koinote.app${client.path})`),
+  "- [Markdown formatting for WeChat](https://koinote.app/docs/wechat-markdown-formatting)",
+  "- [Built-in AI assistant](https://koinote.app/docs/ai-assistant)",
   "- [Version history](https://koinote.app/docs/version-history)",
   "- [Membership and pricing](https://koinote.app/pricing)",
   "- [Privacy](https://koinote.app/privacy)",

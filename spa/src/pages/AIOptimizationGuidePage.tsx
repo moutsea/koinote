@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { InkClouds } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
+import { PublicWorkflowCase } from "../components/PublicWorkflow";
+import { publicWorkflows } from "../publicWorkflows";
 import { PublicFaq } from "../components/PublicFaq";
 import { useI18n } from "../i18n";
 import { keepPublicLocale } from "../seoMeta";
@@ -30,6 +32,7 @@ export function AIOptimizationGuidePage() {
             <p className="leading-7">{item.desc}</p>
           </section>
         ))}
+        <PublicWorkflowCase example={publicWorkflows[locale].assistant} />
         <PublicFaq entries={guide.faqs} />
         <p>
           <Link

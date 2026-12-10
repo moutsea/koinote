@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { InkClouds, PaperCard } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
+import { MCPSetupLink, PublicWorkflowCase } from "../components/PublicWorkflow";
+import { publicWorkflows } from "../publicWorkflows";
 import { useI18n } from "../i18n";
 import { mcpKnowledge } from "../i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_TOKEN_SETUP, type MCPClientId } from "../mcpKnowledge";
@@ -33,9 +35,11 @@ function ConfigurationBlock({ label, code }: { label: string; code: string }) {
 }
 
 function MCPClientGuidePage({ clientId }: { clientId: MCPClientId }) {
-  const { locale, t } = useI18n();
+  const { locale } = useI18n();
   const copy = mcpKnowledge[locale];
   const client = MCP_CLIENTS.find((item) => item.id === clientId)!;
+  const workflows = publicWorkflows[locale];
+  const example = clientId === "codex" ? workflows.codex : clientId === "claude-code" ? workflows.claude : null;
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -46,7 +50,10 @@ function MCPClientGuidePage({ clientId }: { clientId: MCPClientId }) {
           <h1 className="kn-heading-cn mt-6 text-3xl font-bold sm:text-4xl">{client.name} · {copy.clientTitle}</h1>
           <p className="mt-5 leading-7" style={{ color: "var(--ink-mid)" }}>{copy.clientDescriptions[clientId]}</p>
           <p className="mt-3 text-sm leading-7" style={{ color: "var(--ink-mid)" }}>{copy.membership}</p>
-          <Link to="/settings" search={{ section: "ai" }} hash="mcp" className="mt-4 inline-block text-sm underline">{t.mcpGuide.tokensCta}</Link>
+          <MCPSetupLink guide={clientId} className="mt-4 inline-block rounded-full bg-[var(--ink-strong)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-paper)] hover:opacity-85" />
+          <ol className="mt-6 list-decimal space-y-2 pl-6 text-sm leading-7">
+            {workflows.quickSteps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
           <section className="mt-10">
             <h2 className="text-xl font-semibold">{copy.environmentTitle}</h2>
             <p className="mt-3 text-sm leading-7" style={{ color: "var(--ink-mid)" }}>{copy.environmentHelp}</p>
@@ -61,6 +68,7 @@ function MCPClientGuidePage({ clientId }: { clientId: MCPClientId }) {
             <p className="mt-3 text-sm leading-7" style={{ color: "var(--ink-mid)" }}>{copy.repositorySetup}</p>
             <Link to="/docs/mcp" search={{ lang: locale }} className="mt-5 inline-block text-sm underline">{copy.back}</Link>
           </section>
+          {example && <div className="mt-8"><PublicWorkflowCase example={example} /></div>}
         </article>
       </PageContainer>
     </div>

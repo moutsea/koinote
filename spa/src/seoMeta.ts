@@ -4,6 +4,7 @@
 import { LOCALES, type FaqEntry, type Locale, type Messages } from "./i18n/types";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
+import { publicWorkflows } from "./publicWorkflows";
 import { PUBLIC_TEMPLATE_PATHS, TEMPLATE_PAGE_IDS, templateGallery } from "./publicTemplates";
 
 export type PublicPage =
@@ -18,6 +19,7 @@ export type PublicPage =
   | "aiGuide"
   | "aiCase"
   | "wechatGuide"
+  | "wechatMarkdownGuide"
   | "changelog"
   | "privacy"
   | "terms"
@@ -39,6 +41,7 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   aiGuide: "/docs/ai-assistant",
   aiCase: "/docs/ai-assistant/case",
   wechatGuide: "/docs/wechat-official-account",
+  wechatMarkdownGuide: "/docs/wechat-markdown-formatting",
   changelog: "/changelog",
   privacy: "/privacy",
   terms: "/terms",
@@ -143,7 +146,7 @@ export function publicPageMeta(
     case "mcpOpenCode":
     case "mcpOpenClaw": {
       const client = MCP_CLIENTS.find((item) => item.page === target)!;
-      return page(client.name, mcpKnowledge[locale].clientTitle, mcpKnowledge[locale].positioning);
+      return page(client.name, mcpKnowledge[locale].clientTitle, mcpKnowledge[locale].clientDescriptions[client.id]);
     }
     case "versionGuide":
       return page(t.footer.versionHistoryGuide, t.versionGuide.title, t.versionGuide.subtitle);
@@ -151,6 +154,10 @@ export function publicPageMeta(
       return page(t.aiGuide.title, null, t.aiGuide.subtitle);
     case "aiCase":
       return page(t.aiGuide.caseOriginalEyebrow, t.aiGuide.caseOriginalTitle, t.aiGuide.caseOriginalDescription);
+    case "wechatMarkdownGuide": {
+      const copy = publicWorkflows[locale].wechat;
+      return page(copy.title, null, copy.description);
+    }
     case "wechatGuide":
       return page(t.wechatGuide.eyebrow, t.wechatGuide.title, t.wechatGuide.subtitle);
     case "changelog":
