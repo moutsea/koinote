@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { assertPublicFaq } from "./_assert_public_faq.mjs";
+import { assertPricingFaq, assertPublicFaq } from "./_assert_public_faq.mjs";
 import { parseHTML } from "linkedom";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -427,17 +427,19 @@ try {
     assert.doesNotMatch(body, /接你自己的图床|own image host|propre hébergeur|自分の画像ホスト|语义检索|RAG|双向链接/);
     assert.doesNotMatch(html, /Online Markdown Editor|在线 Markdown 编辑器|Éditeur Markdown en ligne|オンライン Markdown エディタ/);
   }
-  for (const [path, key] of [["/", "home"], ["/docs/mcp", "mcpGuide"], ["/docs/ai-assistant", "aiGuide"]]) {
+  for (const [path, key] of [["/", "home"], ["/docs/mcp", "mcpGuide"], ["/docs/ai-assistant", "aiGuide"], ["/pricing", "pricing"]]) {
     for (const locale of [null, ...Object.keys(homeLocales)]) {
       const response = await get(path + (locale ? `?lang=${locale}` : ""), { "accept-language": "ja" });
       assert.equal(response.status, 200);
       const html = await response.text();
       assert.doesNotMatch(html, privateFaqDocument);
       const { document } = parseHTML(html);
-      assertPublicFaq(document, copy[locale ?? "ja"][key].faqs);
+      const entries = copy[locale ?? "ja"][key].faqs;
+      if (key === "pricing") assertPricingFaq(document, entries);
+      else assertPublicFaq(document, entries);
     }
   }
-  console.log("FAQPage initial HTML checks passed (15 route/locale responses)");
+  console.log("FAQPage initial HTML checks passed (20 route/locale responses)");
   const internalDocument = await get("/internal-docs/koinote-home-positioning.md");
   assert.equal(internalDocument.status, 404);
   assert.doesNotMatch(await internalDocument.text(), /需求评审|BASE_SHA|PR 负责人/);

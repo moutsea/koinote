@@ -21,6 +21,7 @@ import {
   validMembershipPrices,
 } from "../billingCore";
 import { PageContainer } from "../components/PageContainer";
+import { useFaqStructuredData } from "../components/PublicFaq";
 import { formatCreditPackPrice } from "../components/AgentCreditsCard";
 import { interpolate, useI18n } from "../i18n";
 import { formatBytes } from "../storage";
@@ -32,6 +33,7 @@ export function PricingPage() {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const { t, locale } = useI18n();
+  useFaqStructuredData(t.pricing.faqs);
   const [chosenCurrency, setSelectedCurrency] = useState<string>();
   const selectedCurrency = chosenCurrency ?? DEFAULT_CURRENCY_BY_LOCALE[locale] ?? "usd";
   const pricing = useQuery({
