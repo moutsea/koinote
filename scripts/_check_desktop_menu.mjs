@@ -267,7 +267,7 @@ assert.doesNotMatch(
 
 const i18nProvider = read("spa/src/i18n/index.tsx");
 assert.doesNotMatch(i18nProvider, /localeRef\.current === l/);
-assert.match(i18nProvider, /localStorage\.setItem\(STORAGE_KEY, l\)/);
-assert.match(i18nProvider, /syncDesktopMenuLocale\(locale\)/);
+assert.match(i18nProvider, /localStorage\.setItem\(LOCALE_STORAGE_KEY, locale\)/);
+assert.match(i18nProvider, /syncDesktopMenuLocale\(current\.locale\)/);
 
 console.log(`desktop menu: ${DESKTOP_MENU_ACTIONS.length} actions wired`);

@@ -239,7 +239,8 @@ func TestFirstShareMilestoneFailureBoundaries(t *testing.T) {
 	assertActionMilestones(t, app, user.ID, nil)
 	assertActionMilestones(t, app, other.ID, nil)
 
-	// SELECT sees the old row while UPDATE waits. A concurrent trash operation commits first.
+	// Share settings wait for the row lock. When trash commits first,
+	// the locked lookup must recheck visibility and record no milestone.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tx, err := pool.Begin(ctx)
@@ -257,7 +258,7 @@ func TestFirstShareMilestoneFailureBoundaries(t *testing.T) {
 	for {
 		var waiting bool
 		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
-			AND wait_event_type='Lock' AND query LIKE '%SET share_token = $3%')`).Scan(&waiting)
+			AND wait_event_type='Lock' AND query LIKE '%share_allow_copy%' AND query LIKE '%FOR UPDATE%')`).Scan(&waiting)
 		if err != nil {
 			t.Fatal(err)
 		}
