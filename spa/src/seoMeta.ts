@@ -2,6 +2,7 @@
 // 避免两边各写一套、改了一边另一边静默过期。
 // 只依赖 i18n 的类型，不碰 window/document，Worker 里也能直接引用。
 import { LOCALES, type FaqEntry, type Locale, type Messages } from "./i18n/types";
+import { hubCollections } from "./hubCollections";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
 import { publicWorkflows } from "./publicWorkflows";
@@ -24,7 +25,8 @@ export type PublicPage =
   | "privacy"
   | "terms"
   | "cookies"
-  | "repositories";
+  | "repositories"
+  | "hubCollections";
 
 export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   home: "/",
@@ -47,6 +49,7 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   terms: "/terms",
   cookies: "/cookies",
   repositories: "/repositories",
+  hubCollections: "/repositories/collections",
 };
 
 const PAGE_BY_PATH = new Map<string, PublicPage>([
@@ -166,6 +169,10 @@ export function publicPageMeta(
     case "terms":
     case "cookies":
       return page(t.legal[target].title, null, t.legal[target].summary);
+    case "hubCollections": {
+      const copy = hubCollections[locale];
+      return page(copy.title, null, copy.description);
+    }
     case "repositories":
       return page(
         t.agentWorkspace.publicRepositories,

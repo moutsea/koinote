@@ -21,7 +21,7 @@ const staticPaths = new Set([
   "/settings", "/repositories", "/agent/workspaces", "/space/settings", "/agent/settings",
   "/space", "/ai-settings", "/mcp/activity", "/documents", "/trash", "/invitations",
   "/admin", "/privacy", "/terms", "/cookies",
-  "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
+  "/repositories/collections", "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
 ]);
 
 export function attributionLandingPath(path: string): string | undefined {

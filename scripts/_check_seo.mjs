@@ -229,7 +229,7 @@ try {
   const publicPaths = [
     "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
     "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog",
-    "/privacy", "/terms", "/cookies", "/repositories",
+    "/privacy", "/terms", "/cookies", "/repositories", "/repositories/collections",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
     "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
   ];
@@ -275,7 +275,7 @@ try {
     assert.deepEqual(alternateUrls, expectedAlternates);
     for (const alternate of alternates) assert.equal(alternate.getAttribute("rel"), "alternate");
   }
-  assert.doesNotMatch(sitemapXml, /\/repositories\//, "loc 和 hreflang 都不含仓库详情地址");
+  assert.doesNotMatch(sitemapXml, /\/repositories\/\d/, "loc 和 hreflang 都不含仓库详情地址");
   assert.doesNotMatch(sitemapXml, /\/editor|\/settings|\/share\//);
   const sitemapHead = await worker.fetch(new Request("https://koinote.app/sitemap.xml", { method: "HEAD" }), env());
   assert.equal(sitemapHead.status, 200);

@@ -7,6 +7,7 @@ import { listPublicAgentRepositories, PUBLIC_REPOSITORIES_QUERY_KEY, type Public
 import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryCategory, repositoryFacetCount, repositoryDirectoryNoindex, type RepositoryCategory, type RepositoryDirectorySearch } from "../agentRepositoryDirectory";
 import { PageContainer } from "../components/PageContainer";
 import { githubUpstreamLabel, githubUpstreamNotice } from "../components/AgentGitHubAttribution";
+import { hubCollections } from "../hubCollections";
 import { LOCALES, useI18n } from "../i18n";
 
 const CATEGORY_ICONS: Record<RepositoryCategory, LucideIcon> = {
@@ -15,7 +16,7 @@ const CATEGORY_ICONS: Record<RepositoryCategory, LucideIcon> = {
 };
 
 export function AgentPublicRepositoriesPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const labels = t.agentWorkspace;
   const session = useSession();
   const directorySearch = useSearch({ from: "/repositories" });
@@ -56,57 +57,58 @@ export function AgentPublicRepositoriesPage() {
   const pendingKoi = firstPage?.koiPending ?? 0;
   const hasFilters = Boolean(search || source || category || koiInstallable);
   function clearFilters() { setInput(""); void navigate({ to: "/repositories", search: { ...languageSearch }, resetScroll: false }); }
-  return <PageContainer className="repository-hub flex-1 py-8 sm:py-12">
-    <header className="hub-intro relative overflow-hidden rounded-2xl border p-6 sm:p-8 lg:px-10">
-      <div className="relative flex flex-wrap items-end justify-between gap-6">
+  return <PageContainer className="repository-hub flex-1 py-4 sm:py-12">
+    <header className="hub-intro relative overflow-hidden rounded-2xl border px-4 py-2.5 sm:p-8 lg:px-10">
+      <div className="relative flex flex-wrap items-end justify-between gap-2 sm:gap-6">
         <div className="max-w-2xl">
-          <p className="mb-4 flex items-center gap-2 text-xs font-medium tracking-wide text-[var(--cinnabar)]"><BookOpen className="h-4 w-4" aria-hidden="true" />{labels.hubEyebrow}</p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{labels.publicRepositories}</h1>
-          <p className="mt-3 text-sm leading-7 text-[var(--ink-mid)]">{labels.hubProductIntro}</p>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--ink-mid)]">{labels.hubIntro}</p>
+          <p className="mb-2 hidden items-center gap-2 text-xs sm:flex font-medium tracking-wide text-[var(--cinnabar)]"><BookOpen className="h-4 w-4" aria-hidden="true" />{labels.hubEyebrow}</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">{labels.publicRepositories}</h1>
+          <p className="mt-2 text-sm leading-5 text-[var(--ink-mid)] sm:leading-7">{hubCollections[locale].hubSummary}</p>
         </div>
-        <Link to="/space" search={{ tab: "agent" }} className="inline-flex shrink-0 items-center gap-2 rounded-lg border bg-[var(--ink-paper)] px-4 py-2.5 text-sm transition hover:bg-[var(--ink-wash)]">{labels.hubMyRepositories}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium underline underline-offset-4">
+          <Link to="/repositories/collections" search={{ lang: locale }} className="py-1">{hubCollections[locale].link}</Link>
+          <Link to="/space" search={{ tab: "agent" }} className="inline-flex items-center gap-1 py-1">{labels.hubMyRepositories}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        </div>
       </div>
-      <div className="mt-5 space-y-2 border-t pt-4 text-xs leading-6 text-[var(--ink-mid)]">
-        <p>{labels.hubMemberAccess}</p>
-        <p>{labels.hubInstallAccess}</p>
-        <p>{labels.hubFreeFeatures}</p>
-      </div>
+
     </header>
 
-    <div className="my-6 flex flex-col gap-4 border-b pb-6 lg:flex-row lg:items-center lg:justify-between">
+    <search className="my-2 flex flex-col gap-2 border-b pb-2 lg:my-6 lg:pb-3 lg:flex-row lg:items-end lg:justify-between">
+      <form action="/repositories" method="get" className="min-w-0 space-y-1 lg:w-[27rem]" onSubmit={(event) => { event.preventDefault(); updateFilters({ q: input.trim() || undefined }); }}>
+        <label htmlFor="hub-search" className="text-sm font-medium">{labels.publicSearch}</label>
+        <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-[var(--ink-paper-soft)] p-1.5">
+          <Search className="ml-2 h-4 w-4 shrink-0 text-[var(--ink-mid)]" aria-hidden="true" />
+          <input id="hub-search" name="q" type="search" enterKeyHint="search" placeholder={labels.hubSearchPlaceholder} value={input} maxLength={80} onChange={(event) => setInput(event.target.value)} className="min-w-0 flex-1 rounded-md bg-transparent py-2 text-base outline-offset-2" />
+          <button type="submit" className="min-h-9 shrink-0 rounded-lg bg-[var(--ink-strong)] px-3 py-2 text-xs text-[var(--ink-paper)]">{labels.hubSearchAction}</button>
+        </div>
+      </form>
       <div role="group" aria-label={labels.hubSources} className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-[var(--ink-wash)] p-1">
         {(["", "system", "community"] as const).map((value) => <button key={value} type="button" aria-pressed={source === value} onClick={() => updateFilters({ source: value || undefined })} className={`hub-source-button inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm transition sm:px-4 ${source === value ? "bg-[var(--ink-paper)] font-medium text-[var(--ink-strong)] shadow-sm" : "text-[var(--ink-mid)] hover:text-[var(--ink-strong)]"}`}>
           {value === "system" ? labels.hubSystemBadge : value === "community" ? labels.hubCommunity : labels.hubAllRepositories}
           <span className="text-[11px] tabular-nums text-[var(--ink-mid)]">{firstPage ? repositoryFacetCount(facets, value, category, koiInstallable) : "—"}</span>
         </button>)}
       </div>
-      <form className="flex min-w-0 items-center gap-2 rounded-xl border bg-[var(--ink-paper-soft)] p-1.5 lg:w-[24rem]" role="search" onSubmit={(event) => { event.preventDefault(); updateFilters({ q: input.trim() || undefined }); }}>
-        <Search className="ml-2 h-4 w-4 shrink-0 text-[var(--ink-mid)]" aria-hidden="true" />
-        <input type="search" aria-label={labels.publicSearch} placeholder={labels.hubSearchPlaceholder} value={input} maxLength={80} onChange={(event) => setInput(event.target.value)} className="min-w-0 flex-1 rounded-md bg-transparent py-2 text-sm outline-offset-2" />
-        <button type="submit" className="shrink-0 rounded-lg bg-[var(--ink-strong)] px-3 py-2 text-xs text-[var(--ink-paper)]">{labels.hubSearchAction}</button>
-      </form>
-    </div>
+    </search>
 
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8">
       <aside className="min-w-0 self-start lg:sticky lg:top-24">
-        <nav aria-label={labels.hubRepositoryViews} className="mb-5 flex gap-1.5 overflow-x-auto border-b pb-4 lg:flex-col">
-          <button type="button" aria-pressed={Boolean(koiInstallable)} onClick={() => updateFilters({ koiInstallable: koiInstallable ? undefined : true })} className={`hub-view-button flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm transition lg:w-full ${koiInstallable ? "bg-[var(--ink-wash-strong)] font-medium text-[var(--cinnabar)]" : "text-[var(--ink-mid)] hover:bg-[var(--ink-wash)] hover:text-[var(--ink-strong)]"}`}>
+        <nav aria-label={labels.hubRepositoryViews} className="mb-1 flex flex-wrap gap-1.5 border-b pb-1 lg:mb-2 lg:flex-col lg:pb-4">
+          <button type="button" aria-pressed={Boolean(koiInstallable)} onClick={() => updateFilters({ koiInstallable: koiInstallable ? undefined : true })} className={`hub-view-button flex shrink-0 items-center gap-2.5 max-w-full rounded-lg px-2.5 py-2 text-sm transition lg:w-full lg:px-3 ${koiInstallable ? "bg-[var(--ink-wash-strong)] font-medium text-[var(--cinnabar)]" : "text-[var(--ink-mid)] hover:bg-[var(--ink-wash)] hover:text-[var(--ink-strong)]"}`}>
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{labels.hubKoiInstallable}</span>
             <span className="ml-auto pl-2 text-[11px] tabular-nums text-[var(--ink-mid)]">{firstPage ? repositoryFacetCount(facets, source, category, true) : "—"}</span>
           </button>
         </nav>
-        <h2 className="mb-3 flex items-center gap-2 px-1 text-xs font-medium text-[var(--ink-mid)]"><Compass className="h-3.5 w-3.5" aria-hidden="true" />{labels.hubBrowseCategories}</h2>
-        <nav aria-label={labels.hubBrowseCategories} className="flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
+        <h2 className="mb-1 flex items-center gap-2 px-1 text-xs font-medium text-[var(--ink-mid)]"><Compass className="h-3.5 w-3.5" aria-hidden="true" />{labels.hubBrowseCategories}</h2>
+        <nav aria-label={labels.hubBrowseCategories} className="grid grid-cols-2 gap-0.5 pb-2 sm:flex sm:flex-wrap sm:gap-1 lg:flex-col">
           {(["", ...REPOSITORY_CATEGORIES] as const).map((value) => {
             const Icon = value ? CATEGORY_ICONS[value] : LayoutGrid;
-            return <button type="button" key={value} aria-pressed={category === value} onClick={() => updateFilters({ category: value || undefined })} className={`hub-category-button flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm transition lg:w-full ${category === value ? "bg-[var(--ink-wash-strong)] font-medium text-[var(--cinnabar)]" : "text-[var(--ink-mid)] hover:bg-[var(--ink-wash)] hover:text-[var(--ink-strong)]"}`}>
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{categoryLabel(value)}</span>
-              <span className="ml-auto pl-2 text-[11px] tabular-nums text-[var(--ink-mid)]">{firstPage ? repositoryFacetCount(facets, source, value, koiInstallable) : "—"}</span>
+            return <button type="button" key={value} aria-pressed={category === value} onClick={() => updateFilters({ category: value || undefined })} className={`hub-category-button flex min-h-9 min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-sm leading-tight transition lg:w-full lg:gap-2.5 lg:px-3 ${category === value ? "bg-[var(--ink-wash-strong)] font-medium text-[var(--cinnabar)]" : "text-[var(--ink-mid)] hover:bg-[var(--ink-wash)] hover:text-[var(--ink-strong)]"}`}>
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{categoryLabel(value)}</span>
+              <span className="ml-auto shrink-0 pl-1 text-[11px] tabular-nums text-[var(--ink-mid)]">{firstPage ? repositoryFacetCount(facets, source, value, koiInstallable) : "—"}</span>
             </button>;
           })}
         </nav>
-        <p className="mt-5 border-t px-1 pt-4 text-xs leading-6 text-[var(--ink-mid)]">{koiInstallable ? labels.hubKoiInstallableHint : labels.hubBrowseHint}</p>
+        {koiInstallable && <p className="mt-2 px-1 text-xs leading-6 text-[var(--ink-mid)]">{labels.hubKoiInstallableHint}</p>}
       </aside>
 
       <section aria-label={labels.hubResults} aria-busy={repositories.isFetching} className="min-w-0">
@@ -142,6 +144,13 @@ export function AgentPublicRepositoriesPage() {
     </section>
     <section className="mt-8 border-t pt-8" aria-labelledby="hub-usage">
       <h2 id="hub-usage" className="text-lg font-semibold">{labels.hubUsageTitle}</h2>
+      <div className="mt-3 space-y-2 text-sm leading-6 text-[var(--ink-mid)]">
+        <p>{labels.hubProductIntro}</p>
+        <p>{labels.hubIntro}</p>
+        <p>{labels.hubMemberAccess}</p>
+        <p>{labels.hubInstallAccess}</p>
+        <p>{labels.hubFreeFeatures}</p>
+      </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-3">
         {(["Snapshot", "Updates", "Loading"] as const).map((topic) => <div key={topic}>
           <h3 className="text-sm font-medium">{labels[`hub${topic}Title`]}</h3>

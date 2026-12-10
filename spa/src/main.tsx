@@ -102,6 +102,11 @@ const todoTemplateRoute = createRoute({
   path: "/templates/todo-list",
   component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "TodoTemplatePage"),
 });
+const hubCollectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/repositories/collections",
+  component: lazyRouteComponent(() => import("./pages/HubCollectionsPage"), "HubCollectionsPage"),
+});
 const docsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/docs",
@@ -476,6 +481,7 @@ const routeTree = rootRoute.addChildren([
   weeklyTemplateRoute,
   todoTemplateRoute,
   docsRoute,
+  hubCollectionsRoute,
   mcpGuideRoute,
   mcpCodexRoute,
   mcpClaudeCodeRoute,

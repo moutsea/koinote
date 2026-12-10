@@ -519,7 +519,7 @@ export function AppShell() {
 
             内边距取 EDGE_PADDING，与通栏正文同源：编辑器页侧栏的左边缘要和 logo
             对齐，两边各写一个 px-3 的话改了一处就差几个像素。 */}
-        <div ref={headerRowRef} className={`flex h-14 w-full items-center gap-3 ${EDGE_PADDING}`}>
+        <div ref={headerRowRef} className={`flex h-14 w-full items-center gap-2 sm:gap-3 ${EDGE_PADDING}`}>
           {/* logo 与右侧按钮都不参与 flex 收缩：放不下时由导航收进「更多」、
               再不够就藏起字样（见上面的 fit），而不是让按钮文字被挤成两行 */}
           <Link
@@ -604,7 +604,7 @@ export function AppShell() {
             )}
           </nav>
 
-          <div ref={headerActionsRef} className="ml-auto flex shrink-0 items-center gap-2">
+          <div ref={headerActionsRef} className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {user && desktopRuntime && !localMode && pathname !== "/" && (
               <Suspense fallback={null}>
                 <DesktopSyncStatus />
@@ -658,7 +658,7 @@ export function AppShell() {
               // 主行动按钮走朱砂，全站唯一的高饱和色留给它
               <Link
                 to={desktopRuntime ? "/" : "/login"}
-                className="whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold text-white transition hover:opacity-90 sm:px-4"
                 style={{ background: "var(--cinnabar)" }}
               >
                 {desktopRuntime && localMode

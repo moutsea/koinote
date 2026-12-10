@@ -56,7 +56,8 @@ import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
 import { authEntryHref } from "../spa/src/loginRedirect";
 import { PUBLIC_TEMPLATE_IDS, TEMPLATE_PAGE_IDS, publicTemplatePath, templateGallery } from "../spa/src/publicTemplates";
-import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
+import { HUB_COLLECTIONS, hubCollections } from "../spa/src/hubCollections";
+import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
 // 测试直接核对脚本与 CSP 哈希
@@ -570,11 +571,31 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         ...doc.sections.map((s) => section(s.title, ...s.body.map(p), ul(s.items ?? []))),
       ].join("");
     }
+    case "hubCollections": {
+      const copy = hubCollections[ctx.locale];
+      return [
+        link(localHref(ctx, PUBLIC_PAGE_PATHS.repositories), t.agentWorkspace.publicRepositories),
+        h1(copy.title), p(copy.description),
+        `<nav aria-label="${escapeHTML(copy.link)}"><ul>${HUB_COLLECTIONS.map(({ id }) => `<li>${link(`#${id}`, copy.collections[id].title)}</li>`).join("")}</ul></nav>`,
+        ...HUB_COLLECTIONS.map(({ id, workspaceId, repository }) => {
+          const entry = copy.collections[id];
+          const template = id === "product"
+            ? link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].examples["meeting-notes"].heading)
+            : "";
+          return `<section id="${id}"><h2>${escapeHTML(entry.title)}</h2>${p(entry.description)}${p(`${copy.testLabel} · ${entry.task}`)}${p(`${copy.requirementsLabel} · ${entry.requirements}`)}<p>${link(localHref(ctx, `/repositories/${workspaceId}`), repository)} ${template}</p></section>`;
+        }),
+      ].join("");
+    }
     case "repositories": {
       const labels = t.agentWorkspace;
+      const selected = parseRepositoryDirectorySearch(Object.fromEntries(new URL(ctx.request.url).searchParams));
+      const filters = new URLSearchParams({ q: selected.q ?? "" });
+      if (selected.source) filters.set("source", selected.source);
+      if (selected.category) filters.set("category", selected.category);
+      if (selected.koiInstallable) filters.set("koiInstallable", "true");
       const listing = await backendJSON<{ repositories?: RepositorySummary[] }>(
         ctx,
-        "/api/agent/repositories?q=",
+        `/api/agent/repositories?${filters}`,
         { optional: true },
       );
       const items = validRepositories(listing?.status === 200 ? listing.data?.repositories : undefined);
@@ -586,6 +607,8 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         p(labels.hubMemberAccess),
         p(labels.hubInstallAccess),
         p(labels.hubFreeFeatures),
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.hubCollections), hubCollections[ctx.locale].link)}</p>`,
+        `<search><form method="get" action="/repositories"><label for="hub-search">${escapeHTML(labels.publicSearch)}</label> <input type="search" id="hub-search" name="q" maxlength="80" value="${escapeHTML(selected.q ?? "")}">${ctx.explicitLocale ? `<input type="hidden" name="lang" value="${ctx.locale}">` : ""} <button type="submit">${escapeHTML(labels.hubSearchAction)}</button></form></search>`,
         items.length
           ? `<ul>${items
               .map(
