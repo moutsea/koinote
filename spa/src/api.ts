@@ -1445,12 +1445,30 @@ export type AdminStats = {
   };
   funnel: {
     registered: number;
+    shareSignup: number;
     firstDocument: number;
     firstUpload: number;
     firstExport: number;
     mcpConnected: number;
     checkoutStarted: number;
     checkoutCompleted: number;
+    firstShare: number;
+    firstSyncWechatDraft: number;
+    firstPublishZhihu: number;
+    firstPublishX: number;
+    firstSyncXDraft: number;
+    window: {
+      cumulative: boolean;
+      days: number;
+      timeZone: string;
+      from?: string;
+      to: string;
+      trackingStartedAt: string | null;
+      attributionStartedAt: string | null;
+      shareSignupStartedAt: string | null;
+      actionMilestonesStartedAt: string | null;
+    };
+    sources: Record<string, Array<{ source: string; users: number }>>;
   };
   retention: {
     trackingStartedAt: string;
@@ -1460,8 +1478,11 @@ export type AdminStats = {
   };
 };
 
-export function getAdminStats() {
-  return apiJson<AdminStats>("/api/admin/stats");
+export type AdminFunnelDays = 7 | 28 | 90;
+
+export function getAdminStats(funnelDays?: AdminFunnelDays) {
+  const query = funnelDays ? `?funnelDays=${funnelDays}` : "";
+  return apiJson<AdminStats>(`/api/admin/stats${query}`);
 }
 
 export type AdminFeedback = {
