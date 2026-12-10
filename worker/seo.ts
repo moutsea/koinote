@@ -865,8 +865,12 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
       ctx.membershipPrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
     }
   }
-  const faqs = page === "home" || page === "mcpGuide" || page === "aiGuide" ? ctx.t[page].faqs : undefined;
-  const body = await pageBody(page, ctx, faqs ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "");
+  // 定价页的问答已由 pageBody 用 h3 渲染，这里只补 FAQPage，避免正文重复。
+  const faqs = page === "home" || page === "mcpGuide" || page === "aiGuide" || page === "pricing"
+    ? ctx.t[page].faqs
+    : undefined;
+  const faqBody = faqs && page !== "pricing" ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "";
+  const body = await pageBody(page, ctx, faqBody);
   let html = renderDocument(await shell.text(), url.origin, {
     locale,
     title: meta.title,
