@@ -37,6 +37,30 @@ func TestAdminStatsRequiresAuthentication(t *testing.T) {
 	}
 }
 
+// Exercise both the existing cumulative URL and the new window through the normal route.
+func TestAdminStatsFunnelKeepsCumulativeURL(t *testing.T) {
+	app := newAdminActivationTestApp(t)
+	earlier := time.Now().UTC().AddDate(0, 0, -35)
+	admin := seedAdminActivationUser(t, app, earlier, true)
+	seedAdminActivationEvent(t, app, admin, milestoneFirstDocument, earlier)
+	for _, tc := range []struct {
+		query string
+		want  int64
+	}{{"", 1}, {"?funnelDays=7", 0}, {"?funnelDays=28", 0}, {"?funnelDays=90", 1}} {
+		response := adminRequestPath(app, admin.AuthUserID, "/api/admin/stats"+tc.query)
+		var result adminStatsResponse
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s status = %d", tc.query, response.Code)
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.Funnel.FirstDocument != tc.want {
+			t.Errorf("%s firstDocument = %d, want %d", tc.query, result.Funnel.FirstDocument, tc.want)
+		}
+	}
+}
+
 func TestAdminServerStatusRequiresAuthentication(t *testing.T) {
 	app := newTestApp(config.Config{SessionSecret: "secret"})
 	rec := doRequest(app, http.MethodGet, "/api/admin/server-status")

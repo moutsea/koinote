@@ -134,13 +134,13 @@ func TestProductMilestonesAreIdempotentAndFeedAdminFunnel(t *testing.T) {
 	pool := newGCTestPool(t)
 	app := New(config.Config{SessionSecret: "analytics-secret"}, pool)
 	user := seedMCPUser(t, pool, app, membershipTierFree)
-	before, err := app.loadAdminFunnel(context.Background())
+	before, err := app.loadAdminFunnel(context.Background(), adminFunnelWindow{Cumulative: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	app.recordProductMilestone(context.Background(), user.ID, milestoneFirstExport)
 	app.recordProductMilestone(context.Background(), user.ID, milestoneFirstExport)
-	after, err := app.loadAdminFunnel(context.Background())
+	after, err := app.loadAdminFunnel(context.Background(), adminFunnelWindow{Cumulative: true})
 	if err != nil {
 		t.Fatal(err)
 	}

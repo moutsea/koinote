@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 	_ "time/tzdata"
@@ -150,13 +151,21 @@ type adminStatsResponse struct {
 }
 
 type adminFunnel struct {
-	Registered        int64 `json:"registered"`
-	FirstDocument     int64 `json:"firstDocument"`
-	FirstUpload       int64 `json:"firstUpload"`
-	FirstExport       int64 `json:"firstExport"`
-	MCPConnected      int64 `json:"mcpConnected"`
-	CheckoutStarted   int64 `json:"checkoutStarted"`
-	CheckoutCompleted int64 `json:"checkoutCompleted"`
+	Registered           int64                          `json:"registered"`
+	ShareSignup          int64                          `json:"shareSignup"`
+	FirstDocument        int64                          `json:"firstDocument"`
+	FirstUpload          int64                          `json:"firstUpload"`
+	FirstExport          int64                          `json:"firstExport"`
+	MCPConnected         int64                          `json:"mcpConnected"`
+	CheckoutStarted      int64                          `json:"checkoutStarted"`
+	CheckoutCompleted    int64                          `json:"checkoutCompleted"`
+	FirstShare           int64                          `json:"firstShare"`
+	FirstSyncWechatDraft int64                          `json:"firstSyncWechatDraft"`
+	FirstPublishZhihu    int64                          `json:"firstPublishZhihu"`
+	FirstPublishX        int64                          `json:"firstPublishX"`
+	FirstSyncXDraft      int64                          `json:"firstSyncXDraft"`
+	Window               adminFunnelWindow              `json:"window"`
+	Sources              map[string][]adminFunnelSource `json:"sources"`
 }
 
 type adminRetentionWindow struct {
@@ -191,13 +200,44 @@ func (a *App) adminStats(w http.ResponseWriter, r *http.Request) {
 	a.adminStatsAt(w, r, time.Now().UTC())
 }
 
+func adminWindowDays(query url.Values, key string, defaultDays int) (int, bool) {
+	values, present := query[key]
+	if !present {
+		return defaultDays, true
+	}
+	if len(values) != 1 {
+		return 0, false
+	}
+	switch values[0] {
+	case "7":
+		return 7, true
+	case "28":
+		return 28, true
+	case "90":
+		return 90, true
+	default:
+		return 0, false
+	}
+}
+
 func (a *App) adminStatsAt(w http.ResponseWriter, r *http.Request, now time.Time) {
 	w.Header().Set("Cache-Control", "no-store")
 	if _, ok := a.requireAdmin(w, r); !ok {
 		return
 	}
 
-	activationDays, valid := adminActivationDays(r.URL.Query())
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "invalid_query", "Invalid stats query string")
+		return
+	}
+	funnelDays, valid := adminWindowDays(query, "funnelDays", 0)
+	if !valid {
+		httpx.ErrorCode(w, http.StatusBadRequest, "invalid_funnel_days", "funnelDays must be 7, 28 or 90")
+		return
+	}
+
+	activationDays, valid := adminWindowDays(query, "activationDays", 28)
 	if !valid {
 		httpx.ErrorCode(w, http.StatusBadRequest, "invalid_activation_days", "activationDays must be 7, 28 or 90")
 		return
@@ -214,6 +254,11 @@ func (a *App) adminStatsAt(w http.ResponseWriter, r *http.Request, now time.Time
 	todayStart := todayStartLocal.UTC()
 	tomorrowStart := tomorrowStartLocal.UTC()
 	trendStartLocal := todayStartLocal.AddDate(0, 0, -(adminTrendDays - 1))
+	window := adminFunnelWindow{Days: funnelDays, Cumulative: funnelDays == 0, To: now.UTC(), TimeZone: location.String()}
+	if funnelDays > 0 {
+		from := todayStartLocal.AddDate(0, 0, 1-funnelDays).UTC()
+		window.From = &from
+	}
 
 	overview, err := a.loadAdminOverview(r.Context(), todayStart, tomorrowStart)
 	if err != nil {
@@ -257,9 +302,9 @@ func (a *App) adminStatsAt(w http.ResponseWriter, r *http.Request, now time.Time
 		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
 		return
 	}
-	funnel, err := a.loadAdminFunnel(r.Context())
+	funnel, err := a.loadAdminFunnel(r.Context(), window)
 	if err != nil {
-		log.Printf("admin stats funnel: %v", err)
+		log.Print("admin stats funnel: query_failed")
 		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
 		return
 	}
@@ -309,43 +354,6 @@ func (a *App) adminStatsAt(w http.ResponseWriter, r *http.Request, now time.Time
 		Retention:      retention,
 		Activation:     activation,
 	})
-}
-
-func (a *App) loadAdminFunnel(ctx context.Context) (adminFunnel, error) {
-	rows, err := a.db.Query(ctx, `
-		SELECT event_name, COUNT(*)
-		FROM product_milestones
-		GROUP BY event_name
-	`)
-	if err != nil {
-		return adminFunnel{}, err
-	}
-	defer rows.Close()
-	var funnel adminFunnel
-	for rows.Next() {
-		var event string
-		var count int64
-		if err := rows.Scan(&event, &count); err != nil {
-			return adminFunnel{}, err
-		}
-		switch productMilestone(event) {
-		case milestoneRegistered:
-			funnel.Registered = count
-		case milestoneFirstDocument:
-			funnel.FirstDocument = count
-		case milestoneFirstUpload:
-			funnel.FirstUpload = count
-		case milestoneFirstExport:
-			funnel.FirstExport = count
-		case milestoneMCPConnected:
-			funnel.MCPConnected = count
-		case milestoneCheckoutStarted:
-			funnel.CheckoutStarted = count
-		case milestoneCheckoutCompleted:
-			funnel.CheckoutCompleted = count
-		}
-	}
-	return funnel, rows.Err()
 }
 
 func (a *App) loadAdminRetention(ctx context.Context) (adminRetention, error) {
