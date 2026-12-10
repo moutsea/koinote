@@ -1,4 +1,3 @@
-import { AgentBottomPanel } from "./AgentBottomPanel";
 import { DocumentImportProvider } from "../useDocumentImport";
 import { ImportTaskNotice } from "./ImportTaskNotice";
 import {
@@ -64,7 +63,7 @@ import { Avatar } from "./Avatar";
 import { QuotaDialog } from "./QuotaDialog";
 import { AnnouncementDialog } from "./AnnouncementDialog";
 import { confirmAction } from "../confirmAction";
-import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { desktopDownloadHref } from "../desktopDownload";
 import { useStorageUsage } from "./StorageCard";
 import { GlobalSearch } from "./GlobalSearch";
 import { isDesktopRuntime } from "../desktop/runtime";
@@ -94,6 +93,10 @@ import {
 } from "./editor/editorShortcuts";
 import { isModalOpen, isOnlyModalOpen } from "../modalStack";
 import { feedbackPagePath } from "../feedback";
+
+const AgentBottomPanel = lazy(() =>
+  import("./AgentBottomPanel").then((module) => ({ default: module.AgentBottomPanel })),
+);
 
 const DesktopSyncStatus = lazy(() =>
   import("./DesktopSyncStatus").then((module) => ({
@@ -519,7 +522,7 @@ export function AppShell() {
 
             内边距取 EDGE_PADDING，与通栏正文同源：编辑器页侧栏的左边缘要和 logo
             对齐，两边各写一个 px-3 的话改了一处就差几个像素。 */}
-        <div ref={headerRowRef} className={`flex h-14 w-full items-center gap-3 ${EDGE_PADDING}`}>
+        <div ref={headerRowRef} className={`flex h-14 w-full items-center gap-2 sm:gap-3 ${EDGE_PADDING}`}>
           {/* logo 与右侧按钮都不参与 flex 收缩：放不下时由导航收进「更多」、
               再不够就藏起字样（见上面的 fit），而不是让按钮文字被挤成两行 */}
           <Link
@@ -572,7 +575,7 @@ export function AppShell() {
             ) : (
               <>
                 <a
-                  href={DESKTOP_DOWNLOAD_URL}
+                  href={desktopDownloadHref(locale)}
                   className={`kn-ink-link transition ${navHidden("download") ? "hidden" : ""}`}
                 >
                   {t.nav.download}
@@ -604,7 +607,7 @@ export function AppShell() {
             )}
           </nav>
 
-          <div ref={headerActionsRef} className="ml-auto flex shrink-0 items-center gap-2">
+          <div ref={headerActionsRef} className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {user && desktopRuntime && !localMode && pathname !== "/" && (
               <Suspense fallback={null}>
                 <DesktopSyncStatus />
@@ -658,7 +661,7 @@ export function AppShell() {
               // 主行动按钮走朱砂，全站唯一的高饱和色留给它
               <Link
                 to={desktopRuntime ? "/" : "/login"}
-                className="whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold text-white transition hover:opacity-90 sm:px-4"
                 style={{ background: "var(--cinnabar)" }}
               >
                 {desktopRuntime && localMode
@@ -712,11 +715,13 @@ export function AppShell() {
       </main>
 
       {user?.membershipTier === "lifetime" && !localMode && (
-        <AgentBottomPanel
-          key={user.authUserId}
-          accountKey={user.authUserId}
-          onOpenDocument={(docId) => void navigate({ to: "/editor/$docId", params: { docId } })}
-        />
+        <Suspense fallback={null}>
+          <AgentBottomPanel
+            key={user.authUserId}
+            accountKey={user.authUserId}
+            onOpenDocument={(docId) => void navigate({ to: "/editor/$docId", params: { docId } })}
+          />
+        </Suspense>
       )}
 
       {!desktopRuntime && hasFooter(pathname) && <AppFooter />}
@@ -1525,6 +1530,7 @@ function HeaderMoreMenu({
     wechatLabel: string;
   };
 }) {
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -1608,7 +1614,7 @@ function HeaderMoreMenu({
                 </HeaderDocsMenuItem>
               </div>
             ) : key === "download" ? (
-              <a key={key} href={DESKTOP_DOWNLOAD_URL} role="menuitem" onClick={close} className={itemClass} style={{ color: "var(--ink-strong)" }}>
+              <a key={key} href={desktopDownloadHref(locale)} role="menuitem" onClick={close} className={itemClass} style={{ color: "var(--ink-strong)" }}>
                 {labels.download}
               </a>
             ) : (

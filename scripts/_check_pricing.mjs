@@ -89,6 +89,13 @@ try {
     assert.equal(page.document.querySelector('link[rel="canonical"]').getAttribute("href"), page.offers[1].url);
   }
   assert.equal(backendCalls, 1, "body and offers share one cached response across locales");
+  const continuation = await readPage("/pricing?lang=fr&currency=jpy");
+  assert.equal(continuation.offers[1].priceCurrency, "JPY");
+  assert.ok(continuation.text.includes(formatBillingPrice(1234, "jpy", "fr")));
+  assert.equal(continuation.document.querySelector('link[rel="canonical"]').getAttribute("href"), "https://koinote.app/pricing?lang=fr");
+  const loginCta = continuation.document.querySelector('main a[href^="/login?"]');
+  assert.equal(new URL(loginCta.getAttribute("href"), "https://koinote.app").searchParams.get("redirectTo"), "/pricing?lang=fr&currency=jpy");
+  assert.equal((await readPage("/pricing?lang=fr&currency=bogus")).offers[1].priceCurrency, "EUR");
   const bare = await readPage("/pricing", { "accept-language": "ja-JP" });
   assert.equal(bare.offers[1].priceCurrency, "JPY");
   assert.equal(bare.response.headers.get("vary"), "Accept-Language");

@@ -130,6 +130,95 @@ func TestShareGrowthEndToEnd(t *testing.T) {
 	}
 }
 
+func TestSharedCopyRequiresCurrentOwnerConsent(t *testing.T) {
+	pool := newGCTestPool(t)
+	app := New(config.Config{SessionSecret: "share-copy-test"}, pool)
+	owner := seedMCPUser(t, pool, app, membershipTierFree)
+	reader := seedMCPUser(t, pool, app, membershipTierFree)
+	ownerCookie := sessionCookieFor(t, app, owner.AuthUserID, owner.SessionVersion)
+	readerCookie := sessionCookieFor(t, app, reader.AuthUserID, reader.SessionVersion)
+	docID := "share-copy-" + owner.AuthUserID
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO documents (doc_id, user_id, title, content)
+		VALUES ($1, $2, 'Private test title', 'Private test content')
+	`, docID, owner.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	request := func(method, path, body string, cookie *http.Cookie, status int) []byte {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		app.Routes().ServeHTTP(rec, req)
+		if rec.Code != status {
+			t.Fatalf("%s %s: want %d, got %d %s", method, path, status, rec.Code, rec.Body.String())
+		}
+		return rec.Body.Bytes()
+	}
+	shareSettings := "/api/documents/" + docID + "/share"
+	update := func(body string) struct {
+		Token     string
+		AllowCopy bool
+	} {
+		t.Helper()
+		var result struct {
+			Share struct {
+				Token     string
+				AllowCopy bool
+			}
+		}
+		if err := json.Unmarshal(request(http.MethodPost, shareSettings, body, ownerCookie, http.StatusOK), &result); err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Share.Token) != 32 {
+			t.Fatal("Missing share token")
+		}
+		return result.Share
+	}
+
+	initial := update(`{"access":"password","password":"test secret"}`)
+	if initial.AllowCopy {
+		t.Fatal("Existing clients that omit consent must create read-only shares")
+	}
+	sharePath := "/api/share/" + initial.Token
+	permissionPath := sharePath + "/copy-permission"
+	preserved := update(`{"access":"password","allowCopy":true}`)
+	if !preserved.AllowCopy || preserved.Token != initial.Token {
+		t.Fatal("Owner could not enable copying without replacing the password")
+	}
+	request(http.MethodPost, shareSettings, `{"access":"link","allowCopy":true}`, readerCookie, http.StatusNotFound)
+	request(http.MethodGet, permissionPath, "", nil, http.StatusUnauthorized)
+	if got := strings.TrimSpace(string(request(http.MethodGet, permissionPath, "", readerCookie, http.StatusOK))); got != `{"allowCopy":true}` {
+		t.Fatalf("Unexpected permission data: %s", got)
+	}
+	if got := strings.TrimSpace(string(request(http.MethodGet, sharePath, "", readerCookie, http.StatusOK))); got != `{"requiresPassword":true}` {
+		t.Fatalf("Copy permission changed the password gate: %s", got)
+	}
+	if unlocked := request(http.MethodPost, sharePath+"/verify", `{"password":"test secret"}`, readerCookie, http.StatusOK); !strings.Contains(string(unlocked), `"allowCopy":true`) || !strings.Contains(string(unlocked), "Private test content") {
+		t.Fatalf("Protected view did not retain the password and current consent: %s", unlocked)
+	}
+
+	update(`{"access":"password","allowCopy":false}`)
+	if got := strings.TrimSpace(string(request(http.MethodGet, permissionPath, "", readerCookie, http.StatusOK))); got != `{"allowCopy":false}` {
+		t.Fatalf("Revoked copy permission must be reflected on the next check: %s", got)
+	}
+	update(`{"access":"password","allowCopy":true}`)
+	request(http.MethodDelete, shareSettings, "", ownerCookie, http.StatusOK)
+	if got := strings.TrimSpace(string(request(http.MethodGet, permissionPath, "", readerCookie, http.StatusOK))); got != `{"allowCopy":false}` {
+		t.Fatalf("Withdrawn share must no longer allow copying: %s", got)
+	}
+	reopened := update(`{"access":"link"}`)
+	if reopened.AllowCopy || reopened.Token == initial.Token {
+		t.Fatal("Reopening a withdrawn share must start with fresh consent and token")
+	}
+}
+
 func TestProductMilestonesAreIdempotentAndFeedAdminFunnel(t *testing.T) {
 	pool := newGCTestPool(t)
 	app := New(config.Config{SessionSecret: "analytics-secret"}, pool)

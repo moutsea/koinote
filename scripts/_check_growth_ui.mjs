@@ -73,11 +73,8 @@ for (const hostMetric of ["stat", "meminfo", "uptime", "loadavg", "net/dev"]) {
 assert.doesNotMatch(productionCompose, /- \/proc:\/host\/proc/);
 assert.doesNotMatch(productionCompose, /- \/:\/host/);
 assert.match(productionCompose, /host-metrics\/filesystem-probe:\/host\/filesystem-probe:ro/);
-assert.match(home, /DESKTOP_DOWNLOAD_URL/);
-assert.match(
-  worker,
-  /pathname === "\/download"[\s\S]*?Response\.redirect\(DESKTOP_RELEASES_URL, 302\)/,
-);
+assert.match(home, /desktopDownloadHref\(locale\)/);
+assert.match(worker, /handleDesktopPackage\(request, url\.pathname, env\.DESKTOP_RELEASES\)/);
 
 console.log("growth UI wiring checks passed");
 

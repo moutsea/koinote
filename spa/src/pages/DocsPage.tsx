@@ -17,8 +17,11 @@ import {
 import { InkClouds, PaperCard } from "../components/Ink";
 import { Logo } from "../components/Logo";
 import { PageContainer } from "../components/PageContainer";
-import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { desktopDownloadHref } from "../desktopDownload";
 import { useI18n } from "../i18n";
+import { publicWorkflows } from "../publicWorkflows";
+import { templateGallery } from "../publicTemplates";
+import { keepPublicLocale } from "../seoMeta";
 
 const WORKFLOW_ICONS = [
   FilePenLine,
@@ -33,7 +36,7 @@ const QUICK_START_LINKS = ["/editor", "/documents", "/editor", "/editor"] as con
 const MODE_ICONS = [WifiOff, CloudOff, FolderInput] as const;
 
 export function DocsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -59,6 +62,9 @@ export function DocsPage() {
             {t.docsCenter.subtitle}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/templates" search={keepPublicLocale} className="rounded-full border px-5 py-2.5 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
+              {templateGallery[locale].title}
+            </Link>
             <Link
               to="/editor"
               className="rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
@@ -74,7 +80,7 @@ export function DocsPage() {
               {t.docsCenter.manageDocuments}
             </Link>
             <a
-              href={DESKTOP_DOWNLOAD_URL}
+              href={desktopDownloadHref(locale)}
               className="rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-[var(--ink-wash)]"
               style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
             >
@@ -214,6 +220,13 @@ export function DocsPage() {
               action={t.docsCenter.readGuide}
             />
             <GuideCard
+              icon={<FilePenLine className="h-5 w-5" />}
+              title={publicWorkflows[locale].wechat.title}
+              description={publicWorkflows[locale].wechat.description}
+              to="/docs/wechat-markdown-formatting"
+              action={t.docsCenter.readGuide}
+            />
+            <GuideCard
               icon={<MessageCircle className="h-5 w-5" />}
               title={t.wechatGuide.title}
               description={t.wechatGuide.subtitle}
@@ -259,7 +272,8 @@ function GuideCard({
     | "/docs/ai-assistant"
     | "/docs/mcp"
     | "/docs/version-history"
-    | "/docs/wechat-official-account";
+    | "/docs/wechat-official-account"
+    | "/docs/wechat-markdown-formatting";
   action: string;
 }) {
   return (

@@ -20,18 +20,20 @@ import { desktopAPIOrigin, isDesktopRuntime } from "../desktop/runtime";
 const MCP_TOKENS_KEY = ["mcp-tokens"] as const;
 type ExpiryChoice = 30 | 90 | 180 | 365 | "never";
 
-export function MCPAccessCard({ user, agentOnly = false, workspaceEnabled = true, title, description }: {
+export function MCPAccessCard({ user, agentOnly = false, workspaceEnabled = true, title, description, firstConnection = false, suggestedName }: {
   user: User;
   agentOnly?: boolean;
   workspaceEnabled?: boolean;
   title?: string;
   description?: string;
+  firstConnection?: boolean;
+  suggestedName?: string;
 }) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const active = user.membershipTier === "lifetime" && (!agentOnly || workspaceEnabled);
-  const [name, setName] = useState(agentOnly ? "Agent sync" : "Codex");
-  const [scope, setScope] = useState<"read" | "write" | "publish" | "agent_read" | "agent_write">(agentOnly ? "agent_write" : "write");
+  const [name, setName] = useState(agentOnly ? "Agent sync" : suggestedName ?? "Codex");
+  const [scope, setScope] = useState<"read" | "write" | "publish" | "agent_read" | "agent_write">(agentOnly ? "agent_write" : firstConnection ? "read" : "write");
   const [expiryChoice, setExpiryChoice] = useState<ExpiryChoice>(90);
   const [editingExpiry, setEditingExpiry] = useState<{ tokenId: string; choice: ExpiryChoice } | null>(null);
   const [secret, setSecret] = useState<string | null>(null);

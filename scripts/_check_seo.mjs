@@ -62,6 +62,9 @@ function env(overrides = {}) {
         if (request.headers.get("if-none-match") === '"shell"') {
           return new Response(null, { status: 304, headers: { etag: '"shell"' } });
         }
+        if (url.pathname === "/assets/style-M4n2K6p_.css") {
+          return new Response("body{}", { headers: { "content-type": "text/css" } });
+        }
         if (url.pathname.startsWith("/assets/")) {
           return new Response("console.log(1)", { headers: { "content-type": "text/javascript" } });
         }
@@ -151,6 +154,14 @@ try {
       assert.equal(dom.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}?lang=${locale}`);
       assert.equal(dom.querySelectorAll('link[rel="alternate"]').length, 5);
       assert.ok(html.includes(`/docs/mcp?lang=${locale}`));
+      const setup = [...dom.querySelectorAll("main a[href]")].find((node) => node.getAttribute("href").startsWith("/login?"));
+      const destination = new URL(setup.getAttribute("href"), "https://koinote.app").searchParams.get("redirectTo");
+      const settings = new URL(destination, "https://koinote.app");
+      assert.equal(settings.pathname, "/settings");
+      assert.equal(settings.searchParams.get("mcpGuide"), path.split("/").at(-1));
+      assert.equal(settings.searchParams.get("lang"), locale);
+      assert.equal(settings.hash, "#mcp");
+
       assert.doesNotMatch(dom.querySelector("title").textContent, /Koi AI/);
       assert.doesNotMatch(html, /c29e20c7|internal-docs|MCP 知识库中心与 llms.txt 需求评审/);
       const head = await worker.fetch(new Request(`https://koinote.app${path}?lang=${locale}`, { method: "HEAD" }), env());
@@ -219,12 +230,30 @@ try {
   assert.equal(sitemap.headers.get("cache-control"), "no-store");
   const sitemapXml = await sitemap.text();
   const publicPaths = [
-    "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
-    "/docs/ai-assistant/case", "/docs/wechat-official-account", "/changelog",
-    "/privacy", "/terms", "/cookies", "/repositories",
+    "/", "/pricing", "/download", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
+    "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog",
+    "/privacy", "/terms", "/cookies", "/repositories", "/repositories/collections",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
+    "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
+  for (const [locale, language] of Object.entries(languages)) {
+    const gallery = await get(`/templates?lang=${locale}`);
+    const index = parseHTML(await gallery.text()).document;
+    assert.equal(gallery.status, 200);
+    assert.equal(index.documentElement.lang, language);
+    for (const id of ["meeting-notes", "weekly-review", "todo-list"]) {
+      const path = `/templates/${id}?lang=${locale}`;
+      assert.ok(index.querySelector(`main a[href="${path}"]`));
+      const response = await get(path);
+      assert.equal(response.status, 200);
+      const document = parseHTML(await response.text()).document;
+      assert.ok(document.querySelector("main pre").textContent.includes("- [ ]"));
+      assert.equal(document.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}`);
+      assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+    }
+  }
+  assert.equal((await get("/templates/not-published")).status, 404);
   const expectedUrls = publicPaths.flatMap((path) => [
     `https://koinote.app${path}`,
     ...Object.keys(languages).map((locale) => `https://koinote.app${path}?lang=${locale}`),
@@ -249,7 +278,7 @@ try {
     assert.deepEqual(alternateUrls, expectedAlternates);
     for (const alternate of alternates) assert.equal(alternate.getAttribute("rel"), "alternate");
   }
-  assert.doesNotMatch(sitemapXml, /\/repositories\//, "loc 和 hreflang 都不含仓库详情地址");
+  assert.doesNotMatch(sitemapXml, /\/repositories\/\d/, "loc 和 hreflang 都不含仓库详情地址");
   assert.doesNotMatch(sitemapXml, /\/editor|\/settings|\/share\//);
   const sitemapHead = await worker.fetch(new Request("https://koinote.app/sitemap.xml", { method: "HEAD" }), env());
   assert.equal(sitemapHead.status, 200);
@@ -306,6 +335,15 @@ try {
   indexingFeed = [];
   assert.equal(await (await get("/sitemap.xml")).text(), sitemapXml, "switch closure takes effect on the next response without cache");
   indexingFeed = repositories;
+
+  for (const locale of Object.keys(languages)) {
+    const guide = await get(`/docs/wechat-markdown-formatting?lang=${locale}`);
+    const body = parseHTML(await guide.text()).document;
+    assert.equal(guide.status, 200);
+    assert.equal(body.querySelectorAll("main ol li").length, 3);
+    assert.equal(body.querySelectorAll("main figure img[width][height][loading=lazy]").length, 2);
+    assert.ok(body.querySelector(`main a[href="/docs/wechat-official-account?lang=${locale}"]`));
+  }
 
   // 所有公开语言 URL 都应与 sitemap 的语言组和 Worker 声明一致。
   for (const path of publicPaths) {
@@ -869,6 +907,22 @@ try {
   const script = await get("/assets/index.js");
   assert.equal(script.status, 200);
   assert.equal(script.headers.get("x-robots-tag"), null);
+  assert.doesNotMatch(script.headers.get("cache-control") ?? "", /immutable/);
+  for (const path of ["/assets/index-M4n2K6p_.js", "/assets/style-M4n2K6p_.css"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const hashed = await worker.fetch(new Request(`https://koinote.app${path}`, { method }), env());
+      assert.equal(hashed.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    }
+  }
+  const hashedCached = await get("/assets/index-M4n2K6p_.js", { "if-none-match": '"shell"' });
+  assert.equal(hashedCached.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  const requestedWithCredentials = await get("/assets/index-M4n2K6p_.js", { authorization: "fixture", range: "bytes=0-2" });
+  assert.doesNotMatch(requestedWithCredentials.headers.get("cache-control") ?? "", /immutable/);
+  const fallbackHTMLAsset = await worker.fetch(new Request("https://koinote.app/assets/missing-M4n2K6p_.js"), env({
+    ASSETS: { fetch: async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }) },
+  }));
+  assert.doesNotMatch(fallbackHTMLAsset.headers.get("cache-control") ?? "", /immutable/);
+
 
   // 大小写：前端路由不区分大小写，Worker 不能把能打开的页面判成 404
   const upper = await get("/Pricing?lang=ja");

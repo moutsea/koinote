@@ -66,6 +66,18 @@ for (const desktop of [true,false]) {
 current = await page({desktop:true,path:"/editor/secret"});current.module.recordBrowserPageview(location.pathname);await settle();assert.equal(current.posts.length,0);
 const blocked = {getItem(){throw Error("disabled");},setItem(){throw Error("disabled");}};
 current = await page({store:blocked,path:"/editor/secret"});current.module.recordBrowserPageview(location.pathname);await settle();assert.equal(current.posts[0].body.path,"/editor/:docId");
+const action = await page({path:"/share/secret-copy?utm_campaign=private",referrer:"https://hidden.example/note"});
+action.module.recordBrowserGrowthAction("share_copy");
+assert.equal(action.posts.length,1);
+assert.deepEqual(Object.keys(action.posts[0].body).sort(),["action","eventId","path","ruleVersion"]);
+assert.equal(action.posts[0].body.path,"/share/:token");
+assert.equal(action.posts[0].body.action,"share_copy");
+assert.equal(action.posts[0].credentials,"omit");
+assert.doesNotMatch(JSON.stringify(action.posts),/secret-copy|hidden.example|private/);
+const desktopAction = await page({desktop:true,path:"/download"});
+desktopAction.module.recordBrowserGrowthAction("download_installer");
+assert.equal(desktopAction.posts.length,0);
+
 globalThis.fetch = async () => {throw Error("offline");};
 current.module.recordBrowserPageview("/pricing");await settle();
 const main = readFileSync("spa/src/main.tsx","utf8");

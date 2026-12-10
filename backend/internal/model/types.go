@@ -37,6 +37,7 @@ type DocumentShare struct {
 	Token            string `json:"token"`
 	Access           string `json:"access"`
 	RequiresPassword bool   `json:"requiresPassword"`
+	AllowCopy        bool   `json:"allowCopy"`
 	ViewCount        int64  `json:"viewCount"`
 }
 

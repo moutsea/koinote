@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -407,6 +408,38 @@ func TestOAuthCallbackFailureRedirects(t *testing.T) {
 			}
 			if !strings.Contains(location, tc.expectedCode) {
 				t.Fatalf("期望错误码 %q，实际跳转 %q", tc.expectedCode, location)
+			}
+		})
+	}
+}
+
+func TestOAuthDeniedKeepsVerifiedPricingContinuation(t *testing.T) {
+	app := newTestApp(config.Config{
+		AppURL: "http://localhost:5173", SessionSecret: "sess",
+		GoogleOAuthID: "gid", GoogleOAuthSecret: "gsecret",
+	})
+	const destination = "/pricing?lang=fr&currency=jpy"
+	token, err := app.signOAuthState(oauthStatePayload{
+		Provider: "google", RedirectTo: destination,
+		Nonce: "test-nonce", ExpiresAt: time.Now().Add(time.Minute).Unix(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, nonce := range []string{"test-nonce", "unmatched"} {
+		t.Run(nonce, func(t *testing.T) {
+			rec := doRequest(app, http.MethodGet, "/api/auth/oauth/google/callback?error=access_denied&state="+nonce, &http.Cookie{Name: oauthStateCookieName, Value: token})
+			location, err := url.Parse(rec.Header().Get("Location"))
+			if err != nil || rec.Code != http.StatusFound || location.Path != "/login" || location.Query().Get("error") != "oauth_denied" {
+				t.Fatalf("unexpected redirect: %d %s", rec.Code, rec.Header().Get("Location"))
+			}
+			query := location.Query()
+			if nonce == "test-nonce" {
+				if query.Get("lang") != "fr" || query.Get("redirectTo") != destination {
+					t.Fatalf("continuation was not preserved: %s", location)
+				}
+			} else if query.Has("lang") || query.Has("redirectTo") {
+				t.Fatalf("disclosed continuation for mismatched state: %s", location)
 			}
 		})
 	}

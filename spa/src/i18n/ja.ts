@@ -1,6 +1,6 @@
 import { WECHAT_CLOUD_EGRESS_IP } from "../wechatEgress";
 import type { Messages } from "./types";
-import { agentWorkspaceJa } from "./agentWorkspace";
+import { agentWorkspaceJa } from "./agentWorkspace.ja";
 
 export const ja: Messages = {
   nav: {
@@ -205,7 +205,6 @@ export const ja: Messages = {
     },
   },
   pricing: {
-    eyebrow: "シンプルで透明な料金",
     title: "一度のアップグレードで、安心して書き続ける",
     subtitle:
       "編集、同期、画像ホスティング、エクスポート、共有は無料です。終身会員は MCP 文書アクセスと内蔵 AI アシスタントを利用でき、プラットフォームモデルは実際の使用量に応じて credits を消費します。",
@@ -218,7 +217,6 @@ export const ja: Messages = {
     lifetimeDescription: "長期の執筆と Agent との共同作業に。",
     lifetimePeriod:
       "一回限りの支払い、終身アクセス、自動更新なし",
-    recommended: "おすすめ",
     included: "含まれるもの",
     freeFeatures: [
       "基本クラウド容量 {storage}、招待特典は別途加算",
@@ -239,6 +237,7 @@ export const ja: Messages = {
       "管理・執筆・製品・研究・技術向けの上級テンプレート 10 種",
     ],
     loginToUpgrade: "ログインしてアップグレード",
+    usageSummary: "1,000 クレジット付き。内蔵 AI と一部の公開操作にはクレジットを消費します。",
     manageMembership: "AI と MCP を管理",
     active: "終身会員が有効です",
     loading: "最新料金を読み込み中…",
@@ -3138,7 +3137,7 @@ function hello(name) {
         },
         {
           title: "ウェブ閲覧統計",
-          body: ["自社の閲覧統計では、閲覧時刻、機密部分を置換したページ種別、現在のタブで最初に参照したドメインと到着ページ種別を記録します。ランダムなブラウザ識別子を同一オリジンの収集先へ送信し、サーバーは Asia/Shanghai（UTC+8）の日付ごとに計算したハッシュを保存します。閲覧記録は30日間保持し、期限切れの記録を毎時削除します。日別ページビュー、識別可能なブラウザ数、AIサービスを含む流入元を集計します。"],
+          body: ["自社の閲覧統計では、閲覧時刻、機密部分を置換したページ種別、現在のタブで最初に参照したドメインと到着ページ種別を記録します。ランダムなブラウザ識別子を同一オリジンの収集先へ送信し、サーバーは Asia/Shanghai（UTC+8）の日付ごとに計算したハッシュを保存します。閲覧記録は30日間保持し、期限切れの記録を毎時削除します。日別ページビュー、識別可能なブラウザ数、AIサービスを含む流入元を集計します。", "テンプレートの編集開始、インストーラーの選択、共有文書のコピーなどの操作も集計します。操作の種類と時刻、ランダムなイベント ID を 30 日間保存します。アカウントやブラウザーの識別子、文書本文は含みません。"],
         },
       ],
     },
@@ -3191,6 +3190,10 @@ function hello(name) {
         {
           title: "閲覧統計の保存",
           body: ["IndexedDB の koinote_browser_analytics は、同日のページ間・タブ間の重複を除くためにランダムなブラウザ識別子を保存します。sessionStorage の koinote_browser_first_touch_v1 はタブの最初の参照ドメイン、機密部分を置換した到着パスと時刻を保持し、再読み込みやブラウザのセッション復元でも引き継ぎます。サイトデータを消去するとリセットされます。保存が制限される場合もページビューを記録することがあり、識別できない閲覧数をレポートに表示します。"],
+        },
+        {
+          title: "公開テンプレートの下書き",
+          body: ["試し書きは現在のタブの sessionStorage に保存され、2 時間以内は復元できます。ログイン後に文書の作成を確定すると、内容がアップロードされます。"],
         },
       ],
     },

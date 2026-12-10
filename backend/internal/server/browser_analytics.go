@@ -30,6 +30,7 @@ type browserPageview struct {
 	ReferrerHost string    `json:"referrerHost"`
 	FirstSeenAt  time.Time `json:"firstSeenAt"`
 	RuleVersion  int       `json:"ruleVersion"`
+	Action       string    `json:"action,omitempty"`
 }
 
 func browserSource(host string) (group, name string) {
@@ -62,6 +63,27 @@ func browserVisitorDigest(browserID string, now time.Time) any {
 	return hex.EncodeToString(digest[:])
 }
 
+func validGrowthAction(action, path string) bool {
+	switch action {
+	case "home_register":
+		return path == "/"
+	case "template_try":
+		return path == "/templates/meeting-notes" || path == "/templates/weekly-review" || path == "/templates/todo-list"
+	case "template_saved":
+		return path == "/editor"
+	case "pricing_upgrade":
+		return path == "/pricing"
+	case "mcp_setup":
+		return path == "/docs/mcp" || strings.HasPrefix(path, "/docs/mcp/")
+	case "download_installer":
+		return path == "/download"
+	case "share_copy":
+		return path == "/share/:token"
+	default:
+		return false
+	}
+}
+
 func (a *App) browserPageview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	// Require a browser Origin, including on direct requests to the backend.
@@ -91,11 +113,18 @@ func (a *App) browserPageview(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	input.ReferrerHost = strings.ToLower(strings.TrimSuffix(input.ReferrerHost, "."))
 	validHost := input.ReferrerHost == "" || (len(input.ReferrerHost) <= 253 && attributionHostPattern.MatchString(input.ReferrerHost) && net.ParseIP(input.ReferrerHost) == nil)
-	if decoder.Decode(new(any)) != io.EOF || !browserEventID.MatchString(input.EventID) ||
-		(input.BrowserID != "" && !browserEventID.MatchString(input.BrowserID)) ||
-		input.Path == "" || attributionLandingPath(input.Path) != input.Path ||
-		input.LandingPath == "" || attributionLandingPath(input.LandingPath) != input.LandingPath ||
-		!validHost || input.RuleVersion != 1 || input.FirstSeenAt.Before(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)) || input.FirstSeenAt.After(now.Add(5*time.Minute)) {
+	valid := decoder.Decode(new(any)) == io.EOF && browserEventID.MatchString(input.EventID) &&
+		input.Path != "" && attributionLandingPath(input.Path) == input.Path && input.RuleVersion == 1
+	if input.Action != "" {
+		valid = valid && validGrowthAction(input.Action, input.Path) && input.BrowserID == "" &&
+			input.LandingPath == "" && input.ReferrerHost == "" && input.FirstSeenAt.IsZero()
+	} else {
+		valid = valid && (input.BrowserID == "" || browserEventID.MatchString(input.BrowserID)) &&
+			input.LandingPath != "" && attributionLandingPath(input.LandingPath) == input.LandingPath &&
+			validHost && !input.FirstSeenAt.Before(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)) &&
+			!input.FirstSeenAt.After(now.Add(5*time.Minute))
+	}
+	if !valid {
 		httpx.ErrorCode(w, http.StatusBadRequest, "bad_request", "Invalid pageview")
 		return
 	}
@@ -107,13 +136,26 @@ func (a *App) browserPageview(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusServiceUnavailable, "analytics_unavailable", "Analytics unavailable")
 		return
 	}
-	if err := a.insertBrowserPageview(r.Context(), input, now); err != nil {
+	if err := a.insertBrowserEvent(r.Context(), input, now); err != nil {
 		// PostgreSQL errors may include values from rejected rows.
 		log.Printf("browser pageview failed (%T)", err)
 		httpx.ErrorCode(w, http.StatusServiceUnavailable, "analytics_unavailable", "Analytics unavailable")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *App) insertBrowserEvent(ctx context.Context, input browserPageview, now time.Time) error {
+	if input.Action == "" {
+		return a.insertBrowserPageview(ctx, input, now)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	_, err := a.db.Exec(ctx, `
+		INSERT INTO browser_growth_actions (event_id, received_at, action)
+		VALUES ($1, $2, $3) ON CONFLICT (event_id) DO NOTHING
+	`, input.EventID, now, input.Action)
+	return err
 }
 
 func (a *App) insertBrowserPageview(ctx context.Context, input browserPageview, now time.Time) error {
@@ -131,7 +173,10 @@ func (a *App) insertBrowserPageview(ctx context.Context, input browserPageview, 
 func (a *App) cleanupBrowserPageviews(ctx context.Context, now time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	_, err := a.db.Exec(ctx, `DELETE FROM browser_pageviews WHERE received_at < $1`, now.Add(-30*24*time.Hour))
+	_, err := a.db.Exec(ctx, `
+		WITH expired_pageviews AS (DELETE FROM browser_pageviews WHERE received_at < $1)
+		DELETE FROM browser_growth_actions WHERE received_at < $1
+	`, now.Add(-30*24*time.Hour))
 	return err
 }
 

@@ -411,11 +411,13 @@ export function useCreateShare() {
       docId,
       access,
       password,
+      allowCopy,
     }: {
       docId: string;
       access: ShareAccess;
       password?: string;
-    }) => createShare(docId, { access, password }),
+      allowCopy?: boolean;
+    }) => createShare(docId, { access, password, allowCopy }),
     onSuccess: ({ share }, { docId }) => {
       queryClient.setQueryData<Document>(docKey(docId), (document) =>
         document ? { ...document, share } : document,

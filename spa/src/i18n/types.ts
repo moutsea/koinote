@@ -176,7 +176,6 @@ export interface Messages {
     };
   };
   pricing: {
-    eyebrow: string;
     title: string;
     subtitle: string;
     freeName: string;
@@ -186,11 +185,11 @@ export interface Messages {
     lifetimeName: string;
     lifetimeDescription: string;
     lifetimePeriod: string;
-    recommended: string;
     included: string;
     freeFeatures: string[];
     lifetimeFeatures: string[];
     loginToUpgrade: string;
+    usageSummary: string;
     manageMembership: string;
     active: string;
     loading: string;

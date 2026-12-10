@@ -2,28 +2,40 @@
 // 避免两边各写一套、改了一边另一边静默过期。
 // 只依赖 i18n 的类型，不碰 window/document，Worker 里也能直接引用。
 import { LOCALES, type FaqEntry, type Locale, type Messages } from "./i18n/types";
+import { desktopDownloadCopy } from "./desktopDownload";
+import { hubCollections } from "./hubCollections";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
+import { publicWorkflows } from "./publicWorkflows";
+import { PUBLIC_TEMPLATE_PATHS, TEMPLATE_PAGE_IDS, templateGallery } from "./publicTemplates";
 
 export type PublicPage =
   | MCPClientPage
+  | keyof typeof PUBLIC_TEMPLATE_PATHS
+  | "templates"
   | "home"
   | "pricing"
+  | "download"
   | "docs"
   | "mcpGuide"
   | "versionGuide"
   | "aiGuide"
   | "aiCase"
   | "wechatGuide"
+  | "wechatMarkdownGuide"
   | "changelog"
   | "privacy"
   | "terms"
   | "cookies"
-  | "repositories";
+  | "repositories"
+  | "hubCollections";
 
 export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   home: "/",
   pricing: "/pricing",
+  download: "/download",
+  templates: "/templates",
+  ...PUBLIC_TEMPLATE_PATHS,
   docs: "/docs",
   mcpGuide: "/docs/mcp",
   mcpCodex: "/docs/mcp/codex",
@@ -34,11 +46,13 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   aiGuide: "/docs/ai-assistant",
   aiCase: "/docs/ai-assistant/case",
   wechatGuide: "/docs/wechat-official-account",
+  wechatMarkdownGuide: "/docs/wechat-markdown-formatting",
   changelog: "/changelog",
   privacy: "/privacy",
   terms: "/terms",
   cookies: "/cookies",
   repositories: "/repositories",
+  hubCollections: "/repositories/collections",
 };
 
 const PAGE_BY_PATH = new Map<string, PublicPage>([
@@ -119,6 +133,20 @@ export function publicPageMeta(
       return { title: defaultSiteTitle(locale), description: clipDescription(t.home.subtitle) };
     case "pricing":
       return page(t.footer.pricing, null, t.pricing.subtitle);
+    case "download": {
+      const copy = desktopDownloadCopy[locale];
+      return page(copy.title, null, copy.description);
+    }
+    case "templates": {
+      const copy = templateGallery[locale];
+      return page(copy.title, null, copy.description);
+    }
+    case "meetingTemplate":
+    case "weeklyTemplate":
+    case "todoTemplate": {
+      const copy = templateGallery[locale].examples[TEMPLATE_PAGE_IDS[target]];
+      return page(copy.heading, null, copy.description);
+    }
     case "docs":
       return page(t.footer.docsCenter, t.docsCenter.title, t.docsCenter.subtitle);
     case "mcpGuide":
@@ -128,7 +156,7 @@ export function publicPageMeta(
     case "mcpOpenCode":
     case "mcpOpenClaw": {
       const client = MCP_CLIENTS.find((item) => item.page === target)!;
-      return page(client.name, mcpKnowledge[locale].clientTitle, mcpKnowledge[locale].positioning);
+      return page(client.name, mcpKnowledge[locale].clientTitle, mcpKnowledge[locale].clientDescriptions[client.id]);
     }
     case "versionGuide":
       return page(t.footer.versionHistoryGuide, t.versionGuide.title, t.versionGuide.subtitle);
@@ -136,6 +164,10 @@ export function publicPageMeta(
       return page(t.aiGuide.title, null, t.aiGuide.subtitle);
     case "aiCase":
       return page(t.aiGuide.caseOriginalEyebrow, t.aiGuide.caseOriginalTitle, t.aiGuide.caseOriginalDescription);
+    case "wechatMarkdownGuide": {
+      const copy = publicWorkflows[locale].wechat;
+      return page(copy.title, null, copy.description);
+    }
     case "wechatGuide":
       return page(t.wechatGuide.eyebrow, t.wechatGuide.title, t.wechatGuide.subtitle);
     case "changelog":
@@ -144,6 +176,10 @@ export function publicPageMeta(
     case "terms":
     case "cookies":
       return page(t.legal[target].title, null, t.legal[target].summary);
+    case "hubCollections": {
+      const copy = hubCollections[locale];
+      return page(copy.title, null, copy.description);
+    }
     case "repositories":
       return page(
         t.agentWorkspace.publicRepositories,

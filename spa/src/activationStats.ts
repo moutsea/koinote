@@ -1,3 +1,4 @@
+import type { BrowserGrowthAction } from "./browserGrowthActions";
 import { apiJson } from "./api";
 
 export type ActivationDays = 7 | 28 | 90;
@@ -22,6 +23,8 @@ export type ActivationStats = {
   activatedUsers: number;
   clients: Record<ActivationClient, number>;
   cohort: Record<ActivationStage, number>;
+  browserActions?: Partial<Record<BrowserGrowthAction, number>>;
+  browserTrackingStartedAt?: string | null;
   error?: "unavailable";
 };
 

@@ -1,4 +1,5 @@
 import { handleAgentRepositoryObject } from "./agentRepositoryObjects";
+import { handleDesktopPackage } from "./desktopDownload";
 import { backendHeaders } from "./backend";
 import { rateLimitAddress } from "./rateLimitAddress";
 /**
@@ -45,15 +46,13 @@ export interface Env extends Cloudflare.Env {
 const API_PREFIXES = ["/api/", "/health"];
 // Worker → Go callbacks. The public proxy must never forward these paths.
 const WORKER_ONLY_BACKEND_PATHS = new Set(["/api/images/record", "/api/images/admit", "/api/images/rollback"]);
-const DESKTOP_RELEASES_URL =
-  "https://github.com/moutsea/koinote/releases/latest";
 const SHARE_BACKEND_TIMEOUT_MS = 4_000;
 
 function isShareReadRequest(request: Request, url: URL): boolean {
   return (
     ((request.method === "GET" || request.method === "HEAD") &&
       (/^\/share\/[0-9a-f]{32}$/.test(url.pathname) ||
-        /^\/api\/share\/[0-9a-f]{32}(?:\/meta)?$/.test(url.pathname))) ||
+        /^\/api\/share\/[0-9a-f]{32}(?:\/meta|\/copy-permission)?$/.test(url.pathname))) ||
     (request.method === "POST" && /^\/api\/share\/[0-9a-f]{32}\/verify$/.test(url.pathname))
   );
 }
@@ -140,11 +139,9 @@ export default {
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
 
-  if (
-    url.pathname === "/download" &&
-    (request.method === "GET" || request.method === "HEAD")
-  ) {
-    return Response.redirect(DESKTOP_RELEASES_URL, 302);
+  if (url.pathname.startsWith("/download/")) {
+    const download = await handleDesktopPackage(request, url.pathname, env.DESKTOP_RELEASES);
+    if (download) return download;
   }
 
   if (url.pathname.startsWith("/api/internal/agent-repository-objects/")) {

@@ -604,7 +604,8 @@ export async function exportDocumentsArchive(
   if (saved) void trackProductEvent("first_export").catch(() => undefined);
 }
 
-export async function copySharedDocument(shared: SharedDocument) {
+export async function copySharedDocument(shared: SharedDocument, owner: string) {
+  if (shared.isPreview || shared.allowCopy !== true) throw new Error("Shared document copying is unavailable");
   const replacements = new Map<string, string>();
   const copied = new Map<string, string>();
   for (const ref of imageReferences(shared.content)) {
@@ -613,7 +614,7 @@ export async function copySharedDocument(shared: SharedDocument) {
     let url = copied.get(key);
     if (!url) {
       const bytes = await readImageObject(key);
-      url = (await uploadArchiveImage(key, bytes)).image.url;
+      url = (await uploadArchiveImage(key, bytes, false, owner)).image.url;
       copied.set(key, url);
     }
     replacements.set(ref, url);
@@ -621,5 +622,5 @@ export async function copySharedDocument(shared: SharedDocument) {
   return createDocument({
     title: shared.title,
     content: rewriteImageReferences(shared.content, replacements),
-  });
+  }, owner);
 }

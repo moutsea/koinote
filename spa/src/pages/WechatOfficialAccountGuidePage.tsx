@@ -4,10 +4,12 @@ import { InkClouds, PaperCard } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
 import { useI18n } from "../i18n";
 
+import { publicWorkflows } from "../publicWorkflows";
+
 const PLATFORM_SCREENSHOT = "/docs/wechat-platform-ip-allowlist-20261121.png";
 
 export function WechatOfficialAccountGuidePage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const guide = t.wechatGuide;
 
   return (
@@ -62,6 +64,9 @@ export function WechatOfficialAccountGuidePage() {
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
+            <Link to="/docs/wechat-markdown-formatting" search={{ lang: locale }} className="mt-5 inline-block text-sm underline">
+              {publicWorkflows[locale].wechat.title}
+            </Link>
           </header>
 
           <GuideArticleSection title={guide.prerequisitesTitle}>

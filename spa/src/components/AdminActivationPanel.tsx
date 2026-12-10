@@ -1,3 +1,5 @@
+import type { BrowserGrowthAction } from "../browserGrowthActions";
+import { browserGrowthActionText } from "../i18n/browserGrowthActions";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -88,6 +90,7 @@ function ActivationDetails({ stats }: { stats: ActivationStats }) {
     dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
   }).format(new Date(value));
   const tracking = stats.trackingStartedAt;
+  const browser = browserGrowthActionText[locale];
   return (
     <div className="mt-4 space-y-4">
       <p className="text-xs" style={{ color: "var(--ink-mid)" }}>
@@ -108,6 +111,17 @@ function ActivationDetails({ stats }: { stats: ActivationStats }) {
         ))}
       </div>
       <p className="text-xs" style={{ color: "var(--ink-mid)" }}>{text.collectionHint}</p>
+      {stats.browserActions && (
+        <PaperCard className="p-5">
+          <h3 className="text-sm font-semibold">{browser.title}</h3>
+          <CollectionCoverage startedAt={stats.browserTrackingStartedAt ?? null} from={stats.from} />
+          <p className="mt-2 text-xs leading-6" style={{ color: "var(--ink-mid)" }}>{browser.hint}</p>
+          <Counts items={Object.entries(browser.actions).map(([action, label]) => ({
+            label,
+            value: stats.browserTrackingStartedAt ? stats.browserActions?.[action as BrowserGrowthAction] ?? 0 : null,
+          }))} />
+        </PaperCard>
+      )}
       <PaperCard className="p-5">
         <h3 className="text-sm font-semibold">{text.cohort}</h3>
         <p className="mt-2 text-sm">{interpolate(text.denominator, { count: stats.cohort.registered.toLocaleString(locale) })}</p>

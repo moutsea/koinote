@@ -167,14 +167,15 @@ func (a *App) documentGet(w http.ResponseWriter, r *http.Request) {
 	var doc model.Document
 	var shareToken, shareAccess, sharePasswordHash sql.NullString
 	var shareViewCount int64
+	var shareAllowCopy bool
 	err := a.db.QueryRow(r.Context(), `
 		SELECT doc_id, title, theme, content, cover_mode, cover_ratio, cover_image_source, cover_prompt, revision, created_at, updated_at,
-		       share_token, share_access, share_password_hash, share_view_count
+		       share_token, share_access, share_password_hash, share_view_count, share_allow_copy
 		FROM documents
 		WHERE doc_id = $1 AND user_id = $2 AND trashed_at IS NULL
 	`, docID, user.ID).Scan(
 		&doc.DocID, &doc.Title, &doc.Theme, &doc.Content, &doc.CoverMode, &doc.CoverRatio, &doc.CoverImageSource, &doc.CoverPrompt, &doc.Revision, &doc.CreatedAt, &doc.UpdatedAt,
-		&shareToken, &shareAccess, &sharePasswordHash, &shareViewCount,
+		&shareToken, &shareAccess, &sharePasswordHash, &shareViewCount, &shareAllowCopy,
 	)
 	// 他人文档与不存在的文档一律 404，不泄露「该文档存在」
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -193,6 +194,7 @@ func (a *App) documentGet(w http.ResponseWriter, r *http.Request) {
 			Access:           normalizeShareAccess(shareAccess.String),
 			RequiresPassword: sharePasswordHash.Valid && strings.TrimSpace(sharePasswordHash.String) != "",
 			ViewCount:        shareViewCount,
+			AllowCopy:        shareAllowCopy,
 		}
 	}
 

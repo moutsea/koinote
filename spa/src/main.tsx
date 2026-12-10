@@ -13,9 +13,11 @@ import {
 } from "@tanstack/react-router";
 
 import "./globals.css";
-import { I18nProvider } from "./i18n";
+import { I18nProvider, type Locale } from "./i18n";
+import { detectLocale, loadLocaleMessages } from "./i18n/localeMessages";
 import { AppShell } from "./components/AppShell";
 import { HomePage } from "./pages/HomePage";
+import { EditorEntryPage } from "./pages/EditorEntryPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { isDesktopRuntime } from "./desktop/runtime";
 import { installDesktopSyncQueryRefresh } from "./desktop/syncQueries";
@@ -23,6 +25,17 @@ import { installDropNavigationGuard } from "./dropNavigation";
 import { parseRepositorySearch } from "./agentRepositoryMarkdown";
 import { parseRepositoryDirectorySearch } from "./agentRepositoryDirectory";
 import { parseSpaceSearch } from "./spaceSearch";
+import { parseMCPGuideOrigin, type MCPGuideOrigin } from "./publicWorkflows";
+import { isPublicTemplateId, type PublicTemplateId } from "./publicTemplates";
+
+const initialLanguage = detectLocale();
+const startupLanguage = loadLocaleMessages(initialLanguage)
+  .then(() => initialLanguage)
+  .catch(async () => {
+    if (initialLanguage === "en") throw new Error("Could not load the site language");
+    await loadLocaleMessages("en");
+    return "en" as const;
+  });
 
 const queryClient = new QueryClient();
 const desktopRuntime = isDesktopRuntime();
@@ -78,6 +91,36 @@ const pricingRoute = createRoute({
     () => import("./pages/PricingPage"),
     "PricingPage",
   ),
+});
+const publicTemplatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "PublicTemplatesPage"),
+});
+const meetingTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/meeting-notes",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "MeetingTemplatePage"),
+});
+const weeklyTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/weekly-review",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "WeeklyTemplatePage"),
+});
+const todoTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/todo-list",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "TodoTemplatePage"),
+});
+const hubCollectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/repositories/collections",
+  component: lazyRouteComponent(() => import("./pages/HubCollectionsPage"), "HubCollectionsPage"),
+});
+const downloadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/download",
+  component: lazyRouteComponent(() => import("./pages/DownloadPage"), "DownloadPage"),
 });
 const docsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -162,6 +205,11 @@ const wechatOfficialAccountGuideRoute = createRoute({
     "WechatOfficialAccountGuidePage",
   ),
 });
+const wechatMarkdownGuideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/docs/wechat-markdown-formatting",
+  component: lazyRouteComponent(() => import("./pages/WechatMarkdownGuidePage"), "WechatMarkdownGuidePage"),
+});
 const changelogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/changelog",
@@ -174,10 +222,11 @@ const changelogRoute = createRoute({
 // /editor/$docId：打开指定文档
 function parseEditorSearch(
   search: Record<string, unknown>,
-): { create?: true } {
+): { create?: true; template?: PublicTemplateId } {
   return {
     create:
-      search.create === true || search.create === "1" ? true : undefined,
+      search.create === true || search.create === 1 || search.create === "1" ? true : undefined,
+    template: isPublicTemplateId(search.template) ? search.template : undefined,
   };
 }
 
@@ -196,6 +245,7 @@ function parseSettingsSearch(search: Record<string, unknown>): {
     | "custom"
     | "feishu";
   platform?: "wechat" | "zhihu" | "x" | "custom";
+  mcpGuide?: MCPGuideOrigin;
   checkout?: string;
   credit_checkout?: string;
   session_id?: string;
@@ -224,6 +274,7 @@ function parseSettingsSearch(search: Record<string, unknown>): {
       search.platform === "custom"
         ? search.platform
         : undefined,
+    mcpGuide: section === "ai" ? parseMCPGuideOrigin(search.mcpGuide) : undefined,
     checkout: typeof search.checkout === "string" ? search.checkout : undefined,
     credit_checkout:
       typeof search.credit_checkout === "string"
@@ -249,10 +300,7 @@ const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/editor",
   validateSearch: parseEditorSearch,
-  component: lazyRouteComponent(
-    () => import("./pages/EditorPage"),
-    "EditorPage",
-  ),
+  component: EditorEntryPage,
 });
 const editorDocRoute = createRoute({
   // 文档与空白工作区共享 EditorPage，关闭最后一个标签时保存层和撤销状态仍存活。
@@ -443,7 +491,13 @@ const cookiesRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   pricingRoute,
+  publicTemplatesRoute,
+  meetingTemplateRoute,
+  weeklyTemplateRoute,
+  todoTemplateRoute,
   docsRoute,
+  downloadRoute,
+  hubCollectionsRoute,
   mcpGuideRoute,
   mcpCodexRoute,
   mcpClaudeCodeRoute,
@@ -455,6 +509,7 @@ const routeTree = rootRoute.addChildren([
   legacyAIOptimizationGuideRoute,
   legacyAIOptimizationCaseRoute,
   wechatOfficialAccountGuideRoute,
+  wechatMarkdownGuideRoute,
   changelogRoute,
   editorRoute.addChildren([editorDocRoute]),
   loginRoute,
@@ -509,10 +564,10 @@ function RoutePending() {
   );
 }
 
-function renderApp() {
+function renderApp(locale: Locale) {
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <I18nProvider>
+      <I18nProvider initialLocale={locale}>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
         </QueryClientProvider>
@@ -525,25 +580,38 @@ function renderApp() {
 // 清空它；若此时懒加载的页面 chunk 还没到，用户会看到正文 → 「加载中…」→ 正文
 // 的闪烁。先把当前路由的 chunk 拉下来再挂载，静态正文一直留到真页面能直接接上。
 // 预加载失败也照常挂载，交给路由自己的错误处理。
-if (document.querySelector("#root > .seo-static")) {
-  // 只预加载组件代码，不动 router 状态：挂载后 RouterProvider 照常自己 load，
-  // 那时 lazyRouteComponent 已有缓存，会直接渲染而不是挂起。
+async function preloadPublicPage() {
+  if (!document.querySelector("#root > .seo-static")) return;
+  // Keep the static page visible until its route and selected language are ready.
   const components = router
     .matchRoutes(router.latestLocation.pathname, router.latestLocation.search)
     .map(
-      (match) =>
-        router.looseRoutesById[match.routeId]?.options.component as
-          | { preload?: () => Promise<unknown> }
-          | undefined,
+      (match) => router.looseRoutesById[match.routeId]?.options.component as
+        | { preload?: () => Promise<unknown> }
+        | undefined,
     );
-  // 最多等 3 秒：chunk 请求卡住时宁可闪一下「加载中…」，也不能让页面一直停在
-  // 静态正文、点什么都没反应
-  void Promise.race([
-    Promise.all(components.map((component) => component?.preload?.())),
-    new Promise((resolve) => setTimeout(resolve, 3000)),
-  ])
-    .catch(() => undefined)
-    .finally(renderApp);
-} else {
-  renderApp();
+
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(components.map((component) => component?.preload?.())),
+      new Promise((resolve) => { timeout = setTimeout(resolve, 3000); }),
+    ]);
+  } catch {
+    // RouterProvider handles route failures after mounting.
+  } finally {
+    clearTimeout(timeout);
+  }
 }
+
+void Promise.all([startupLanguage, preloadPublicPage()])
+  .then(([locale]) => renderApp(locale))
+  .catch((error) => {
+    console.error("Could not start Koinote", error);
+    const root = document.getElementById("root");
+    if (!root) return;
+    const link = document.createElement("a");
+    link.href = window.location.href;
+    link.textContent = { zh: "重新加载", en: "Reload", fr: "Recharger", ja: "再読み込み" }[initialLanguage];
+    root.append(link);
+  });

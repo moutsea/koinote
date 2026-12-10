@@ -155,21 +155,27 @@ func (a *App) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	a.clearOAuthStateCookie(w)
 
-	if e := r.URL.Query().Get("error"); e != "" {
-		http.Redirect(w, r, a.oauthFailureRedirect("oauth_denied"), http.StatusFound)
+	query := r.URL.Query()
+	state := strings.TrimSpace(query.Get("state"))
+	statePayload, ok := a.oauthStateFromCookie(r)
+	validState := ok && state != "" && statePayload.Provider == provider.Name &&
+		statePayload.Nonce == state && statePayload.ExpiresAt > time.Now().Unix()
+	if query.Get("error") != "" {
+		target := a.oauthFailureRedirect("oauth_denied")
+		if validState {
+			target = oauthRetryRedirect("/login", "oauth_denied", statePayload.RedirectTo)
+		}
+		http.Redirect(w, r, target, http.StatusFound)
 		return
 	}
 
-	code := strings.TrimSpace(r.URL.Query().Get("code"))
-	state := strings.TrimSpace(r.URL.Query().Get("state"))
+	code := strings.TrimSpace(query.Get("code"))
 	if code == "" || state == "" {
 		http.Redirect(w, r, a.oauthFailureRedirect("oauth_missing_params"), http.StatusFound)
 		return
 	}
 
-	statePayload, ok := a.oauthStateFromCookie(r)
-	if !ok || statePayload.Provider != provider.Name ||
-		statePayload.Nonce != state || statePayload.ExpiresAt <= time.Now().Unix() {
+	if !validState {
 		http.Redirect(w, r, a.oauthFailureRedirect("oauth_invalid_state"), http.StatusFound)
 		return
 	}
@@ -177,14 +183,14 @@ func (a *App) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	token, err := a.exchangeOAuthCode(r.Context(), provider, code)
 	if err != nil {
 		log.Printf("oauth token exchange: %v", err)
-		http.Redirect(w, r, a.oauthFailureRedirect("oauth_exchange_failed"), http.StatusFound)
+		http.Redirect(w, r, oauthRetryRedirect("/login", "oauth_exchange_failed", statePayload.RedirectTo), http.StatusFound)
 		return
 	}
 
 	profile, err := a.fetchOAuthProfile(r.Context(), provider.Name, token.AccessToken)
 	if err != nil {
 		log.Printf("oauth profile: %v", err)
-		http.Redirect(w, r, a.oauthFailureRedirect("oauth_profile_failed"), http.StatusFound)
+		http.Redirect(w, r, oauthRetryRedirect("/login", "oauth_profile_failed", statePayload.RedirectTo), http.StatusFound)
 		return
 	}
 
@@ -197,11 +203,11 @@ func (a *App) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		if errors.Is(err, errInvalidInvitationCode) {
-			http.Redirect(w, r, a.oauthRegistrationFailureRedirect("invalid_invitation_code"), http.StatusFound)
+			http.Redirect(w, r, oauthRetryRedirect("/register", "invalid_invitation_code", statePayload.RedirectTo), http.StatusFound)
 			return
 		}
 		log.Printf("oauth user sync: %v", err)
-		http.Redirect(w, r, a.oauthFailureRedirect("oauth_sync_failed"), http.StatusFound)
+		http.Redirect(w, r, oauthRetryRedirect("/login", "oauth_sync_failed", statePayload.RedirectTo), http.StatusFound)
 		return
 	}
 	a.noteUserActivity(user.ID)
@@ -211,8 +217,17 @@ func (a *App) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, sanitizeRedirectPath(statePayload.RedirectTo), http.StatusFound)
 }
 
-func (a *App) oauthRegistrationFailureRedirect(code string) string {
-	return "/register?error=" + url.QueryEscape(code)
+// Use the verified state to restore the original destination when the user retries.
+func oauthRetryRedirect(path, code, destination string) string {
+	query := url.Values{"error": {code}}
+	if target, err := url.Parse(sanitizeRedirectPath(destination)); err == nil {
+		switch lang := target.Query().Get("lang"); lang {
+		case "zh", "en", "fr", "ja":
+			query.Set("redirectTo", target.String())
+			query.Set("lang", lang)
+		}
+	}
+	return path + "?" + query.Encode()
 }
 
 // oauthFailureRedirect 拼一个带 error code 的前端登录页地址，前端读 query 翻译展示。

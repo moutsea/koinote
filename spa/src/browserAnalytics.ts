@@ -1,3 +1,4 @@
+import type { BrowserGrowthAction } from "./browserGrowthActions";
 import { attributionLandingPath } from "./registrationAttribution";
 import { isDesktopRuntime } from "./desktop/runtime";
 
@@ -134,13 +135,27 @@ export function recordBrowserPageview(pathname: string): void {
     identifier ??= browserIdentifier();
     const { referrerHost, landingPath, firstSeenAt } = firstTouch;
     const eventId = crypto.randomUUID();
-    void identifier.then(async (browserId) => {
-      await fetch("/api/analytics/pageviews", {
-        method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
-        redirect: "error", keepalive: true, signal: AbortSignal.timeout(3000),
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId, browserId, path, landingPath, referrerHost, firstSeenAt, ruleVersion: 1 }),
-      });
-    }).catch(() => undefined);
+    void identifier.then((browserId) => postBrowserEvent({
+      eventId, browserId, path, landingPath, referrerHost, firstSeenAt, ruleVersion: 1,
+    })).catch(() => undefined);
   } catch { /* Analytics must not interrupt navigation or editing. */ }
+}
+
+// Actions are unlinked totals. The masked route validates the source and is
+// discarded on the server. No browser ID, first-touch data or session is sent.
+export function recordBrowserGrowthAction(action: BrowserGrowthAction): void {
+  if (!started) return;
+  try {
+    const path = pageviewPath(location.pathname);
+    if (path) void postBrowserEvent({ action, path, eventId: crypto.randomUUID(), ruleVersion: 1 }).catch(() => undefined);
+  } catch { /* Metrics must not interrupt the action. */ }
+}
+
+function postBrowserEvent(payload: Record<string, unknown>) {
+  return fetch("/api/analytics/pageviews", {
+    method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+    redirect: "error", keepalive: true, signal: AbortSignal.timeout(3000),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
 }

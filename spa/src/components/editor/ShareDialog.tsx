@@ -10,6 +10,7 @@ import {
 import { useI18n } from "../../i18n";
 import { confirmAction } from "../../confirmAction";
 import { koinoteWebURL } from "../../externalNavigation";
+import { shareCopy } from "../../shareCopy";
 import { pushModal } from "../../modalStack";
 
 export function ShareDialog({
@@ -21,12 +22,14 @@ export function ShareDialog({
   share: DocumentShare | null | undefined;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const copy = shareCopy[locale];
   const create = useCreateShare();
   const revoke = useRevokeShare();
 
   const [access, setAccess] = useState<ShareAccess>(share?.access ?? "link");
   const [password, setPassword] = useState("");
+  const [copyPermission, setCopyPermission] = useState<boolean>();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [rotated, setRotated] = useState(false);
@@ -65,8 +68,10 @@ export function ShareDialog({
         docId,
         access,
         password: access === "password" ? password : undefined,
+        allowCopy: copyPermission,
       });
-      setPassword(""); // 提交后不再留在内存里
+      setPassword("");
+      setCopyPermission(undefined); // 提交后不再留在内存里
       // 放宽权限时后端换了 token，老链接已失效。用户可能已经把老链接
       // 发出去了，必须显式告知，否则他不会知道要重新分享。
       const didRotate = Boolean(result?.share?.tokenRotated);
@@ -113,7 +118,7 @@ export function ShareDialog({
         aria-modal="true"
         aria-label={t.editor.shareTitle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-black/5 bg-[var(--background)] p-5 shadow-xl outline-none dark:border-white/10"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-auto rounded-2xl border border-black/5 bg-[var(--background)] p-5 shadow-xl outline-none dark:border-white/10"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">{t.editor.shareTitle}</h2>
@@ -162,11 +167,27 @@ export function ShareDialog({
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={t.editor.sharePasswordPlaceholder}
+            placeholder={share?.requiresPassword ? copy.passwordUnchanged : t.editor.sharePasswordPlaceholder}
+            aria-label={share?.requiresPassword ? copy.passwordUnchanged : t.editor.sharePasswordPlaceholder}
             autoComplete="new-password"
             className="mt-3 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm outline-none transition focus:border-cinnabar-500 dark:border-white/15 dark:bg-white/5"
           />
         )}
+
+        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-black/10 px-3 py-2.5 text-sm dark:border-white/15">
+          <input
+            type="checkbox"
+            checked={copyPermission ?? share?.allowCopy ?? false}
+            onChange={(event) => setCopyPermission(event.target.checked)}
+            disabled={busy}
+            className="mt-0.5 size-4 shrink-0 accent-[var(--cinnabar)]"
+            aria-describedby="share-copy-hint"
+          />
+          <span>
+            <span className="font-medium">{copy.allow}</span>
+            <small id="share-copy-hint" className="mt-1 block text-xs leading-relaxed text-[var(--ink-mid)]">{copy.hint}</small>
+          </span>
+        </label>
 
         {error && (
           <p

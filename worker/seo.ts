@@ -18,6 +18,7 @@
 import { en } from "../spa/src/i18n/en";
 import { mcpKnowledge } from "../spa/src/i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_CONNECTIONS, MCP_TOOL_GROUPS, MCP_TOKEN_SETUP } from "../spa/src/mcpKnowledge";
+import { mcpTokenSetupPath, publicWorkflows, WECHAT_WORKFLOW_IMAGES, type WorkflowCase } from "../spa/src/publicWorkflows";
 import { llmsTxt } from "./llms";
 import { backendHeaders } from "./backend";
 import { fr } from "../spa/src/i18n/fr";
@@ -53,7 +54,11 @@ import {
 import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
-import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
+import { authEntryHref } from "../spa/src/loginRedirect";
+import { PUBLIC_TEMPLATE_IDS, TEMPLATE_PAGE_IDS, publicTemplatePath, templateGallery } from "../spa/src/publicTemplates";
+import { DESKTOP_PACKAGES, DESKTOP_RELEASES_URL, desktopDownloadCopy } from "../spa/src/desktopDownload";
+import { HUB_COLLECTIONS, hubCollections } from "../spa/src/hubCollections";
+import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
 // 测试直接核对脚本与 CSP 哈希
@@ -200,6 +205,9 @@ const titled = (items: Array<{ title: string; desc: string }>) =>
   `<ul>${items
     .map((item) => `<li><strong>${escapeHTML(item.title)}</strong> — ${escapeHTML(item.desc)}</li>`)
     .join("")}</ul>`;
+function workflowCase(example: WorkflowCase): string {
+  return section(example.title, p(example.setup), `<blockquote>${p(example.prompt)}</blockquote>`, p(example.result), p(example.recover));
+}
 function codeBlock(label: string, code: string): string {
   return `<section><h3>${escapeHTML(label)}</h3><pre><code>${escapeHTML(code)}</code></pre></section>`;
 }
@@ -291,6 +299,8 @@ function siteNav(ctx: RenderContext): string {
     ["home", t.footer.home],
     ["pricing", t.footer.pricing],
     ["docs", t.footer.docsCenter],
+    ["download", t.home.ctaDownload],
+    ["templates", templateGallery[ctx.locale].title],
     ["mcpGuide", t.footer.mcpGuide],
     ["versionGuide", t.footer.versionHistoryGuide],
     ["aiGuide", t.footer.aiGuide],
@@ -309,23 +319,27 @@ function siteNav(ctx: RenderContext): string {
 async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Promise<string> {
   const { t } = ctx;
   const copy = mcpKnowledge[ctx.locale];
+  const workflows = publicWorkflows[ctx.locale];
   switch (page) {
     case "mcpCodex":
     case "mcpClaudeCode":
     case "mcpOpenCode":
     case "mcpOpenClaw": {
       const client = MCP_CLIENTS.find((item) => item.page === page)!;
+      const example = client.id === "codex" ? workflows.codex : client.id === "claude-code" ? workflows.claude : null;
       return [
         link(localHref(ctx, "/docs/mcp"), copy.back),
         h1(`${client.name} · ${copy.clientTitle}`),
         p(copy.clientDescriptions[client.id]),
         p(copy.membership),
-        link("/settings?section=ai#mcp", t.mcpGuide.tokensCta),
+        link(authEntryHref("login", ctx.locale, mcpTokenSetupPath(ctx.locale, client.id)), t.mcpGuide.tokensCta),
+        ol([...workflows.quickSteps]),
         section(copy.environmentTitle, p(copy.environmentHelp), codeBlock("Bash", MCP_TOKEN_SETUP)),
         ...client.blocks.map((block) => codeBlock(block.label, block.code)),
         p(copy.clientNotes[client.id]),
         link(client.source, copy.official),
         section(copy.verifyTitle, p(copy.verify), p(copy.repositorySetup)),
+        example ? workflowCase(example) : "",
         link(localHref(ctx, "/docs/mcp"), copy.back),
       ].join("");
     }
@@ -338,9 +352,24 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         titled(t.home.features),
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
-        `<p>${link("/editor", t.home.ctaStart)} · ${link("/download", t.home.ctaDownload)}</p>`,
+        `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
         faq,
       ].join("");
+    case "templates": {
+      const gallery = templateGallery[ctx.locale];
+      return h1(gallery.title) + p(gallery.description) + PUBLIC_TEMPLATE_IDS.map((id) => {
+        const entry = gallery.examples[id];
+        return section(entry.heading, p(entry.description), `<p>${link(localHref(ctx, publicTemplatePath(id)), entry.heading)}</p>`);
+      }).join("");
+    }
+    case "meetingTemplate":
+    case "weeklyTemplate":
+    case "todoTemplate": {
+      const gallery = templateGallery[ctx.locale];
+      const entry = gallery.examples[TEMPLATE_PAGE_IDS[page]];
+      return h1(entry.heading) + p(entry.description) + `<pre>${escapeHTML(entry.example)}</pre>` +
+        `<p>${link(localHref(ctx, "/templates"), gallery.browse)}</p>`;
+    }
     case "pricing": {
       // 容量的真值在后端，与前端价格页读同一个接口；读不到时用同一组兜底常量
       const quota = ctx.pricing;
@@ -349,6 +378,9 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       const free = {
         storage: formatBytes(positiveBytes(quota?.freeStorageQuotaBytes) ?? DEFAULT_FREE_STORAGE_QUOTA_BYTES, ctx.locale),
       };
+      const upgrade = price && quota?.billingEnabled
+        ? authEntryHref("login", ctx.locale, `/pricing?${new URLSearchParams({ lang: ctx.locale, currency: price.currency })}`)
+        : undefined;
       const lifetime = {
         storage: formatBytes(
           positiveBytes(quota?.lifetimeStorageQuotaBytes) ?? DEFAULT_LIFETIME_STORAGE_QUOTA_BYTES,
@@ -361,12 +393,15 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         section(
           `${t.pricing.freeName} · ${formatBillingPrice(0, currency, ctx.locale)}`,
           p(t.pricing.freeDescription),
+          `<p>${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)}</p>`,
           ul(t.pricing.freeFeatures.map((item) => fill(item, free))),
         ),
         section(
           `${t.pricing.lifetimeName} · ${price ? formatBillingPrice(price.amount, price.currency, ctx.locale) : "—"}`,
           p(t.pricing.lifetimePeriod),
           p(t.pricing.lifetimeDescription),
+          p(t.pricing.usageSummary),
+          ...(upgrade ? [`<p>${link(upgrade, t.pricing.loginToUpgrade)}</p>`] : []),
           ...(!price ? [p(t.pricing.loadFailed)] : []),
           ...(price && !quota?.billingEnabled ? [p(t.pricing.unavailable)] : []),
           ul(t.pricing.lifetimeFeatures.map((item) => fill(item, lifetime))),
@@ -376,6 +411,16 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
           t.pricing.faqTitle,
           ...t.pricing.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`),
         ),
+      ].join("");
+    }
+    case "download": {
+      const d = desktopDownloadCopy[ctx.locale];
+      return [
+        h1(d.title), p(d.description), link(localHref(ctx, "/editor"), d.web),
+        section("macOS", p(d.mac), link("/download/mac-apple", DESKTOP_PACKAGES["mac-apple"].label), " · ",
+          link("/download/mac-intel", DESKTOP_PACKAGES["mac-intel"].label)),
+        section("Windows", p(d.windows), link("/download/windows-x64", DESKTOP_PACKAGES["windows-x64"].label)),
+        section(d.installation, p(d.signatures), link("/download/checksums", d.verify), " · ", link(DESKTOP_RELEASES_URL, d.releases)),
       ].join("");
     }
     case "docs": {
@@ -395,6 +440,8 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
             [PUBLIC_PAGE_PATHS.aiGuide, d.aiTitle, d.aiDescription],
             [PUBLIC_PAGE_PATHS.mcpGuide, d.mcpTitle, d.mcpDescription],
             [PUBLIC_PAGE_PATHS.versionGuide, d.versionTitle, d.versionDescription],
+            [PUBLIC_PAGE_PATHS.wechatMarkdownGuide, workflows.wechat.title, workflows.wechat.description],
+            [PUBLIC_PAGE_PATHS.wechatGuide, t.wechatGuide.title, t.wechatGuide.subtitle],
           ]
             .map(([path, title, desc]) => `<li>${link(localHref(ctx, path), title)} — ${escapeHTML(desc)}</li>`)
             .join("")}</ul>`,
@@ -414,13 +461,16 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       ));
       return [
         h1(copy.title), p(copy.positioning),
-        link("/settings?section=ai#mcp", t.mcpGuide.tokensCta),
+        link("#mcp-clients", workflows.chooseClient),
         link(localHref(ctx, "/docs/version-history"), t.mcpGuide.historyCta),
         link(localHref(ctx, "/pricing"), t.mcpGuide.pricingCta),
-        section(copy.connectionsTitle, p(copy.membership), p(copy.toolsIntro), ...connections),
-        section(copy.clientTitle, p(copy.environmentHelp),
-          ...MCP_CLIENTS.map((item) => `<h3>${link(localHref(ctx, item.path), item.name)}</h3>${p(copy.clientDescriptions[item.id])}`)),
-        section(copy.genericTitle, p(copy.genericHelp)),
+        section(workflows.quickTitle, ol([...workflows.quickSteps])),
+        `<div id="mcp-clients">${section(copy.clientTitle, p(copy.environmentHelp),
+          ...MCP_CLIENTS.map((item) => `<h3>${link(localHref(ctx, item.path), item.name)}</h3>${p(copy.clientDescriptions[item.id])}`),
+          section(copy.genericTitle, p(copy.genericHelp),
+            link(authEntryHref("login", ctx.locale, mcpTokenSetupPath(ctx.locale, "overview")), t.mcpGuide.tokensCta)))}</div>`,
+        section(copy.connectionsTitle, p(copy.membership), p(copy.toolsIntro),
+          `<details><summary>${escapeHTML(copy.toolsTitle)}</summary>${connections.join("")}</details>`),
         section(copy.effectsTitle, ul(copy.effects)),
         section(copy.boundariesTitle, ul(copy.boundaries)),
         link("/llms.txt", "llms.txt"),
@@ -448,6 +498,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         h1(g.title),
         p(g.subtitle),
         titled(g.checks),
+        workflowCase(workflows.assistant),
         faq,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.aiCase), g.caseSourceCta)}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.pricing), g.pricingCta)}</p>`,
@@ -464,12 +515,23 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.aiGuide), g.caseOriginalBack)}</p>`,
       ].join("");
     }
+    case "wechatMarkdownGuide": {
+      const g = workflows.wechat;
+      return [
+        h1(g.title), p(g.description),
+        `<ol>${g.steps.map((step) => `<li><h2>${escapeHTML(step.title)}</h2>${p(step.description)}</li>`).join("")}</ol>`,
+        ...WECHAT_WORKFLOW_IMAGES.map(({ key, src, width, height }) => `<figure><figcaption>${escapeHTML(g[key])}</figcaption><img src="${src}" alt="${escapeHTML(g[key])}" width="${width}" height="${height}" loading="lazy" decoding="async"></figure>`),
+        p(g.evidence),
+        `<p>${link(localHref(ctx, "/editor"), t.wechatGuide.openEditor)} · ${link(localHref(ctx, PUBLIC_PAGE_PATHS.wechatGuide), t.wechatGuide.title)}</p>`,
+      ].join("");
+    }
     case "wechatGuide": {
       const g = t.wechatGuide;
       return [
         p(g.eyebrow),
         h1(g.title),
         p(g.subtitle),
+        link(localHref(ctx, PUBLIC_PAGE_PATHS.wechatMarkdownGuide), workflows.wechat.title),
         section(g.prerequisitesTitle, p(g.prerequisitesIntro), ul(g.prerequisites)),
         section(g.platformTitle, p(g.platformIntro), titled(g.platformSteps)),
         section(g.ipTitle, p(g.ipBody)),
@@ -521,11 +583,31 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         ...doc.sections.map((s) => section(s.title, ...s.body.map(p), ul(s.items ?? []))),
       ].join("");
     }
+    case "hubCollections": {
+      const copy = hubCollections[ctx.locale];
+      return [
+        link(localHref(ctx, PUBLIC_PAGE_PATHS.repositories), t.agentWorkspace.publicRepositories),
+        h1(copy.title), p(copy.description),
+        `<nav aria-label="${escapeHTML(copy.link)}"><ul>${HUB_COLLECTIONS.map(({ id }) => `<li>${link(`#${id}`, copy.collections[id].title)}</li>`).join("")}</ul></nav>`,
+        ...HUB_COLLECTIONS.map(({ id, workspaceId, repository }) => {
+          const entry = copy.collections[id];
+          const template = id === "product"
+            ? link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].examples["meeting-notes"].heading)
+            : "";
+          return `<section id="${id}"><h2>${escapeHTML(entry.title)}</h2>${p(entry.description)}${p(`${copy.testLabel} · ${entry.task}`)}${p(`${copy.requirementsLabel} · ${entry.requirements}`)}<p>${link(localHref(ctx, `/repositories/${workspaceId}`), repository)} ${template}</p></section>`;
+        }),
+      ].join("");
+    }
     case "repositories": {
       const labels = t.agentWorkspace;
+      const selected = parseRepositoryDirectorySearch(Object.fromEntries(new URL(ctx.request.url).searchParams));
+      const filters = new URLSearchParams({ q: selected.q ?? "" });
+      if (selected.source) filters.set("source", selected.source);
+      if (selected.category) filters.set("category", selected.category);
+      if (selected.koiInstallable) filters.set("koiInstallable", "true");
       const listing = await backendJSON<{ repositories?: RepositorySummary[] }>(
         ctx,
-        "/api/agent/repositories?q=",
+        `/api/agent/repositories?${filters}`,
         { optional: true },
       );
       const items = validRepositories(listing?.status === 200 ? listing.data?.repositories : undefined);
@@ -537,6 +619,8 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         p(labels.hubMemberAccess),
         p(labels.hubInstallAccess),
         p(labels.hubFreeFeatures),
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.hubCollections), hubCollections[ctx.locale].link)}</p>`,
+        `<search><form method="get" action="/repositories"><label for="hub-search">${escapeHTML(labels.publicSearch)}</label> <input type="search" id="hub-search" name="q" maxlength="80" value="${escapeHTML(selected.q ?? "")}">${ctx.explicitLocale ? `<input type="hidden" name="lang" value="${ctx.locale}">` : ""} <button type="submit">${escapeHTML(labels.hubSearchAction)}</button></form></search>`,
         items.length
           ? `<ul>${items
               .map(
@@ -862,7 +946,8 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     ctx.pricing = pricing;
     const prices = ctx.pricing?.prices ?? [];
     if (prices.length > 0) {
-      ctx.membershipPrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
+      const localePrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
+      ctx.membershipPrice = billingPriceFor(prices, url.searchParams.get("currency") ?? localePrice.currency, localePrice);
     }
   }
   // 定价页的问答已由 pageBody 用 h3 渲染，这里只补 FAQPage，避免正文重复。
@@ -1073,7 +1158,21 @@ async function routeSeoRequest(
   // 带扩展名的可能是真实静态文件（public/ 下的图片等），原样转发，条件请求照常 304；
   // 不存在时 SPA 兜底返回的 index.html 改成 404
   const asset = await env.ASSETS.fetch(request);
-  const isShell = (asset.headers.get("content-type") ?? "").includes("text/html");
-  if (!isShell || !asset.ok) return asset;
-  return notFoundResponse(request, asset, await asset.text());
+  const type = asset.headers.get("content-type") ?? "";
+  const isShell = type.includes("text/html");
+  if (isShell && asset.ok) return notFoundResponse(request, asset, await asset.text());
+
+  // Keep fingerprinted Vite scripts and styles. Plain assets can change at
+  // the same URL, and missing assets may have received the SPA shell above.
+  const hashed = /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(js|css)$/.exec(pathname);
+  const matchesType = hashed?.[1] === "css" ? type.startsWith("text/css") : /^(?:text|application)\/javascript\b/.test(type);
+  if (
+    !hashed || request.headers.has("authorization") || request.headers.has("range") ||
+    asset.headers.has("set-cookie") ||
+    (asset.status !== 304 && !(asset.status === 200 && matchesType))
+  ) return asset;
+
+  const headers = new Headers(asset.headers);
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  return new Response(asset.body, { status: asset.status, headers });
 }

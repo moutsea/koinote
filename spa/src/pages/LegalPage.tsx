@@ -45,7 +45,7 @@ const SEAL_LABEL: Record<LegalKind, string> = {
 export function LegalPage({ kind }: { kind: LegalKind }) {
   const { t, locale } = useI18n();
   const doc: LegalDoc = t.legal[kind];
-  const updated = kind === "terms" ? UPDATED : "2026-12-04";
+  const updated = kind === "terms" ? UPDATED : kind === "cookies" ? "2026-12-10" : "2026-12-04";
   const others = (["privacy", "terms", "cookies"] as const).filter(
     (k) => k !== kind,
   );

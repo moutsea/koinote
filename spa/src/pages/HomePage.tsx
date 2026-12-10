@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
@@ -17,7 +18,9 @@ import { LOCALES, useI18n } from "../i18n";
 import { PageContainer } from "../components/PageContainer";
 import { PublicFaq } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
-import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { desktopDownloadHref } from "../desktopDownload";
+import { authEntryHref } from "../loginRedirect";
+import { templateGallery } from "../publicTemplates";
 import {
   HTML_LANG,
   PAGE_STRUCTURED_DATA_ID,
@@ -144,15 +147,22 @@ export function HomePage() {
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/editor"
-              className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-              style={{ background: "var(--cinnabar)" }}
-            >
-              {t.home.ctaStart}
-            </Link>
+            {user ? (
+              <Link to="/editor" className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
+                {t.home.ctaStart}
+              </Link>
+            ) : (
+              <>
+                <Link to="/templates/meeting-notes" search={keepPublicLocale} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
+                  {templateGallery[locale].trySample}
+                </Link>
+                <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} onClick={() => recordBrowserGrowthAction("home_register")} className="rounded-full border px-6 py-3 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
+                  {t.home.ctaRegister}
+                </a>
+              </>
+            )}
             <a
-              href={DESKTOP_DOWNLOAD_URL}
+              href={desktopDownloadHref(locale)}
               className="inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
               style={{
                 borderColor: "var(--ink-line)",
@@ -162,18 +172,6 @@ export function HomePage() {
               <Download className="h-4 w-4" />
               {t.home.ctaDownload}
             </a>
-            {!user && (
-              <Link
-                to="/register"
-                className="rounded-full border px-6 py-3 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
-                style={{
-                  borderColor: "var(--ink-line)",
-                  color: "var(--ink-strong)",
-                }}
-              >
-                {t.home.ctaRegister}
-              </Link>
-            )}
           </div>
         </PageContainer>
       </section>

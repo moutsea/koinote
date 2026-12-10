@@ -1,6 +1,6 @@
 import { WECHAT_CLOUD_EGRESS_IP } from "../wechatEgress";
 import type { Messages } from "./types";
-import { agentWorkspaceZh } from "./agentWorkspace";
+import { agentWorkspaceZh } from "./agentWorkspace.zh";
 
 export const zh: Messages = {
   nav: {
@@ -155,7 +155,7 @@ export const zh: Messages = {
     desktop: "桌面端支持本地优先，也可选择完全本地加密模式，在本机保存文档与图片。联网 Agent、云同步和发布需要云端模式。",
     ctaStart: "立即开始写作",
     ctaDownload: "下载桌面客户端",
-    ctaRegister: "注册账号",
+    ctaRegister: "免费注册",
     features: [
       {
         title: "写 · Markdown 写作",
@@ -205,7 +205,6 @@ export const zh: Messages = {
     },
   },
   pricing: {
-    eyebrow: "简单透明的价格",
     title: "一次升级，长期安心写作",
     subtitle:
       "免费版支持编辑、同步、图床、导出与分享。终生会员解锁 MCP 文档访问和站内 AI 助手，平台模型按实际用量扣 credits。",
@@ -217,7 +216,6 @@ export const zh: Messages = {
     lifetimeDescription: "为长期写作与 Agent 协作准备。",
     lifetimePeriod:
       "一次性付款，终生有效，无自动续费",
-    recommended: "推荐",
     included: "包含权益",
     freeFeatures: [
       "{storage} 云端存储（基础额度），邀请奖励另计",
@@ -238,6 +236,7 @@ export const zh: Messages = {
       "10 款管理、写作、产品、研究与技术高级模板",
     ],
     loginToUpgrade: "登录后升级",
+    usageSummary: "含 1,000 credits。站内 AI 用量与部分发布功能另计 credits。",
     manageMembership: "管理 AI 与 MCP",
     active: "你的终生会员已生效",
     loading: "正在读取最新价格…",
@@ -2998,7 +2997,7 @@ function hello(name) {
         },
         {
           title: "网页浏览统计",
-          body: ["网页使用第一方浏览统计，记录浏览时间、脱敏页面类型、当前标签页首次来源域名及落地页面类型。浏览器随机标识通过同源请求传输，服务器按 Asia/Shanghai（UTC+8）日期计算摘要后保存，浏览事件保留 30 天并每小时清理到期记录。统计用于汇总每日浏览量、可识别浏览器数及 AI 等来源。"],
+          body: ["网页使用第一方浏览统计，记录浏览时间、脱敏页面类型、当前标签页首次来源域名及落地页面类型。浏览器随机标识通过同源请求传输，服务器按 Asia/Shanghai（UTC+8）日期计算摘要后保存，浏览事件保留 30 天并每小时清理到期记录。统计用于汇总每日浏览量、可识别浏览器数及 AI 等来源。", "我们也统计开始试写、选择安装包、完成分享复制等操作。这些记录仅包含操作类型、发生时间和随机事件编号，保留 30 天，不含账号、浏览器标识或文档正文。"],
         },
       ],
     },
@@ -3049,6 +3048,10 @@ function hello(name) {
         {
           title: "浏览统计存储",
           body: ["IndexedDB 的 koinote_browser_analytics 保存随机浏览器标识，供同日跨页面和跨标签页去重。sessionStorage 的 koinote_browser_first_touch_v1 保存当前标签页的首次来源域名、脱敏落地路径与时间，刷新和浏览器会话恢复时保留。清除站点数据会重置这些信息。存储受限时仍可能记录浏览量，并在报表中标明访客识别缺口。"],
+        },
+        {
+          title: "公开模板试写",
+          body: ["试写内容存放在当前标签页的 sessionStorage 中，恢复时只使用两小时以内的草稿。登录后需确认创建文档，内容才会上传。"],
         },
       ],
     },

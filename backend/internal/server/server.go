@@ -362,12 +362,13 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /api/documents/{docId}/versions/{revision}", a.documentVersionGet)
 	mux.HandleFunc("POST /api/documents/{docId}/versions/{revision}/restore", a.documentVersionRestore)
 
-	// 分享：前两条需登录且限本人文档，后两条公开（token 即凭证）
+	// 分享设置限本人文档，公开读取使用 token，应用内复制需已验证会话。
 	mux.HandleFunc("POST /api/documents/{docId}/share", a.shareCreate)
 	mux.HandleFunc("DELETE /api/documents/{docId}/share", a.shareRevoke)
 	mux.HandleFunc("GET /api/share/{token}", a.shareGet)
 	mux.HandleFunc("POST /api/share/{token}/verify", a.shareVerify)
 	mux.HandleFunc("GET /api/share/{token}/meta", a.shareMeta)
+	mux.HandleFunc("GET /api/share/{token}/copy-permission", a.shareCopyPermission)
 
 	return a.withCORS(mux)
 }

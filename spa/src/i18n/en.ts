@@ -1,6 +1,6 @@
 import { WECHAT_CLOUD_EGRESS_IP } from "../wechatEgress";
 import type { Messages } from "./types";
-import { agentWorkspace } from "./agentWorkspace";
+import { agentWorkspace } from "./agentWorkspace.en";
 
 export const en: Messages = {
   nav: {
@@ -205,7 +205,6 @@ export const en: Messages = {
     },
   },
   pricing: {
-    eyebrow: "Simple, transparent pricing",
     title: "Upgrade once, write with confidence",
     subtitle:
       "Edit, sync, host images, export and share for free. Lifetime members get MCP document access and the built-in AI assistant. Platform model usage costs credits.",
@@ -218,7 +217,6 @@ export const en: Messages = {
     lifetimeDescription: "Built for long-term writing and agent collaboration.",
     lifetimePeriod:
       "One-time payment, lifetime access, no automatic renewal",
-    recommended: "Recommended",
     included: "What's included",
     freeFeatures: [
       "{storage} base cloud storage, plus invitation rewards",
@@ -239,6 +237,7 @@ export const en: Messages = {
       "10 premium management, writing, product, research and technical templates",
     ],
     loginToUpgrade: "Log in to upgrade",
+    usageSummary: "Includes 1,000 credits. In-app AI usage and some publishing actions consume credits.",
     manageMembership: "Manage AI and MCP",
     active: "Your lifetime membership is active",
     loading: "Loading current prices…",
@@ -3158,7 +3157,7 @@ function hello(name) {
         },
         {
           title: "Browser traffic measurement",
-          body: ["First-party browser analytics records visit time, redacted page types, and the current tab’s first referring hostname and landing page type. A random browser identifier is sent to our same-origin endpoint. The server stores a digest calculated for each Asia/Shanghai (UTC+8) date. Pageview records are retained for 30 days, with expired records cleaned hourly. Aggregates describe daily pageviews, identifiable browsers, and sources including AI services."],
+          body: ["First-party browser analytics records visit time, redacted page types, and the current tab’s first referring hostname and landing page type. A random browser identifier is sent to our same-origin endpoint. The server stores a digest calculated for each Asia/Shanghai (UTC+8) date. Pageview records are retained for 30 days, with expired records cleaned hourly. Aggregates describe daily pageviews, identifiable browsers, and sources including AI services.", "We count actions such as starting a template, selecting an installer or copying a shared document. For those records, we store the action, its time and a random event identifier for 30 days. These records contain neither account or browser identifiers nor document contents."],
         },
       ],
     },
@@ -3211,6 +3210,10 @@ function hello(name) {
         {
           title: "Browser analytics storage",
           body: ["The koinote_browser_analytics IndexedDB database stores a random browser identifier for same-day deduplication across pages and tabs. The koinote_browser_first_touch_v1 sessionStorage entry stores the tab’s initial referring hostname, redacted landing path, and time, persisting through reloads and browser session restoration. Clearing site data resets these records. When storage is restricted, pageviews may still be recorded, with missing visitor identification reported."],
+        },
+        {
+          title: "Public template drafts",
+          body: ["Drafts from public templates are stored in this tab’s sessionStorage and can be restored for two hours. The content is uploaded only when you confirm document creation after signing in."],
         },
       ],
     },

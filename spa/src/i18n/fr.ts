@@ -1,6 +1,6 @@
 import { WECHAT_CLOUD_EGRESS_IP } from "../wechatEgress";
 import type { Messages } from "./types";
-import { agentWorkspaceFr } from "./agentWorkspace";
+import { agentWorkspaceFr } from "./agentWorkspace.fr";
 
 export const fr: Messages = {
   nav: {
@@ -205,7 +205,6 @@ export const fr: Messages = {
     },
   },
   pricing: {
-    eyebrow: "Des tarifs simples et transparents",
     title: "Une mise à niveau, une écriture sereine",
     subtitle:
       "Éditez, synchronisez, hébergez vos images, exportez et partagez gratuitement. L’offre à vie inclut MCP et l’assistant IA intégré, facturé en credits à l’usage.",
@@ -219,7 +218,6 @@ export const fr: Messages = {
       "Pour l'écriture au long cours et la collaboration avec les agents.",
     lifetimePeriod:
       "Paiement unique, accès à vie, sans renouvellement automatique",
-    recommended: "Recommandé",
     included: "Inclus",
     freeFeatures: [
       "{storage} de stockage cloud de base, plus les bonus d’invitation",
@@ -240,6 +238,7 @@ export const fr: Messages = {
       "10 modèles premium de gestion, rédaction, produit, recherche et technique",
     ],
     loginToUpgrade: "Se connecter pour passer membre",
+    usageSummary: "1 000 crédits inclus. L’assistant IA intégré et certaines actions de publication consomment des crédits.",
     manageMembership: "Gérer l’IA et MCP",
     active: "Votre accès à vie est actif",
     loading: "Chargement des tarifs actuels…",
@@ -3203,7 +3202,7 @@ function hello(name) {
         },
         {
           title: "Mesure du trafic web",
-          body: ["Les statistiques internes enregistrent l’heure de consultation, le type de page anonymisé, ainsi que le premier domaine référent et le type de page d’arrivée de l’onglet. Un identifiant aléatoire du navigateur est envoyé à notre point de collecte de même origine. Le serveur conserve une empreinte calculée pour chaque date Asia/Shanghai (UTC+8). Les consultations sont conservées 30 jours et les données expirées sont supprimées chaque heure. Les agrégats décrivent les pages vues, les navigateurs identifiables et les sources, dont les services d’IA."],
+          body: ["Les statistiques internes enregistrent l’heure de consultation, le type de page anonymisé, ainsi que le premier domaine référent et le type de page d’arrivée de l’onglet. Un identifiant aléatoire du navigateur est envoyé à notre point de collecte de même origine. Le serveur conserve une empreinte calculée pour chaque date Asia/Shanghai (UTC+8). Les consultations sont conservées 30 jours et les données expirées sont supprimées chaque heure. Les agrégats décrivent les pages vues, les navigateurs identifiables et les sources, dont les services d’IA.", "Nous comptons aussi les actions comme commencer un modèle, choisir un installateur ou copier un document partagé. Le type d’action, l’heure et un identifiant aléatoire sont conservés 30 jours. Ces événements ne contiennent ni identifiant de compte ou de navigateur ni contenu de document."],
         },
       ],
     },
@@ -3256,6 +3255,10 @@ function hello(name) {
         {
           title: "Stockage des statistiques web",
           body: ["La base IndexedDB koinote_browser_analytics conserve un identifiant aléatoire pour dédupliquer les visites du même jour entre pages et onglets. L’entrée sessionStorage koinote_browser_first_touch_v1 conserve le premier domaine référent, le chemin d’arrivée anonymisé et l’heure de l’onglet, y compris après rechargement et restauration de session. Effacer les données du site réinitialise ces informations. Si le stockage est limité, des consultations peuvent être comptées avec une indication de l’identification manquante."],
+        },
+        {
+          title: "Brouillons des modèles publics",
+          body: ["Les brouillons restent dans le sessionStorage de cet onglet et peuvent être restaurés pendant deux heures. Leur contenu est envoyé lorsque vous confirmez la création du document après connexion."],
         },
       ],
     },
