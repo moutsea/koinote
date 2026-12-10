@@ -7,42 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { en } from "./en";
-import { zh } from "./zh";
-import { fr } from "./fr";
-import { ja } from "./ja";
-import { LOCALES, type Locale, type Messages } from "./types";
+import type { Locale, Messages } from "./types";
+import { detectLocale, getLocaleMessages, loadLocaleMessages, LOCALE_STORAGE_KEY } from "./localeMessages";
 import { syncDesktopMenuLocale } from "../desktop/menu";
 // 与 Worker 首屏渲染的 <html lang> 一致（zh → zh-CN），JS 接管后不改写成另一个值
 import { HTML_LANG } from "../seoMeta";
 
 export { LOCALES, LOCALE_LABELS } from "./types";
 export type { Locale, Messages } from "./types";
-
-const MESSAGES: Record<Locale, Messages> = { en, zh, fr, ja };
-const STORAGE_KEY = "koinote-locale";
-
-// 浏览器语言 → 支持的 Locale，默认 en。
-function detectLocale(): Locale {
-  if (typeof window === "undefined") return "en";
-  // ?lang= 是各语言版本的固定地址（hreflang 与 Worker 边缘渲染都指向它），
-  // 优先级最高，但只决定这次打开的语言、不写进 localStorage：点一次搜索结果里
-  // 的外语链接，不该把用户自己选过的界面语言永久改掉。站内跳转期间语言保存在
-  // React 状态里，不会因为地址里没了 ?lang 而变。用户在语言菜单里主动切换才保存。
-  const requested = new URLSearchParams(window.location.search).get("lang");
-  if (requested && (LOCALES as readonly string[]).includes(requested)) {
-    return requested as Locale;
-  }
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored && (LOCALES as readonly string[]).includes(stored)) {
-    return stored as Locale;
-  }
-  const nav = window.navigator.language.toLowerCase();
-  if (nav.startsWith("zh")) return "zh";
-  if (nav.startsWith("fr")) return "fr";
-  if (nav.startsWith("ja")) return "ja";
-  return "en";
-}
 
 interface I18nContextValue {
   locale: Locale;
@@ -54,33 +26,52 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => detectLocale());
+export function I18nProvider({ children, initialLocale }: { children: ReactNode; initialLocale?: Locale }) {
+  const [requestedLocale, setRouteLocale] = useState(() => initialLocale ?? detectLocale());
+  const [current, setCurrent] = useState(() => {
+    const messages = getLocaleMessages(requestedLocale);
+    return messages ? { locale: requestedLocale, messages } : null;
+  });
 
-  const setLocale = useCallback((l: Locale) => {
-    setLocaleState(l);
+  const setLocale = useCallback((locale: Locale) => {
+    setRouteLocale(locale);
     try {
-      window.localStorage.setItem(STORAGE_KEY, l);
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     } catch {
-      // 忽略隐私模式写入失败
+      // 用户主动切换仍可生效。
     }
-    document.documentElement.lang = HTML_LANG[l];
   }, []);
 
-  // 挂载时同步 <html lang>，与初始检测到的语言对齐（index.html 里的静态值可能不符）。
   useEffect(() => {
-    document.documentElement.lang = HTML_LANG[locale];
-    void syncDesktopMenuLocale(locale).catch((error) =>
+    if (current?.locale === requestedLocale) return;
+    let active = true;
+    const ready = getLocaleMessages(requestedLocale);
+    if (ready) {
+      setCurrent({ locale: requestedLocale, messages: ready });
+    } else {
+      void loadLocaleMessages(requestedLocale)
+        .then((messages) => {
+          if (active) setCurrent({ locale: requestedLocale, messages });
+        })
+        .catch((error) => console.warn("Could not load language", error));
+    }
+    return () => { active = false; };
+  }, [current?.locale, requestedLocale]);
+
+  useEffect(() => {
+    if (!current) return;
+    document.documentElement.lang = HTML_LANG[current.locale];
+    void syncDesktopMenuLocale(current.locale).catch((error) =>
       console.warn("Desktop menu locale sync failed", error),
     );
-  }, [locale]);
+  }, [current]);
 
-  const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, setRouteLocale: setLocaleState, t: MESSAGES[locale] }),
-    [locale, setLocale],
+  const value = useMemo<I18nContextValue | null>(
+    () => current && ({ locale: current.locale, setLocale, setRouteLocale, t: current.messages }),
+    [current, setLocale],
   );
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return value ? <I18nContext.Provider value={value}>{children}</I18nContext.Provider> : null;
 }
 
 export function useI18n(): I18nContextValue {

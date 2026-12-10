@@ -1,6 +1,6 @@
 import { WECHAT_CLOUD_EGRESS_IP } from "../wechatEgress";
 import type { Messages } from "./types";
-import { agentWorkspaceFr } from "./agentWorkspace";
+import { agentWorkspaceFr } from "./agentWorkspace.fr";
 
 export const fr: Messages = {
   nav: {

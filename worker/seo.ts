@@ -1158,7 +1158,21 @@ async function routeSeoRequest(
   // 带扩展名的可能是真实静态文件（public/ 下的图片等），原样转发，条件请求照常 304；
   // 不存在时 SPA 兜底返回的 index.html 改成 404
   const asset = await env.ASSETS.fetch(request);
-  const isShell = (asset.headers.get("content-type") ?? "").includes("text/html");
-  if (!isShell || !asset.ok) return asset;
-  return notFoundResponse(request, asset, await asset.text());
+  const type = asset.headers.get("content-type") ?? "";
+  const isShell = type.includes("text/html");
+  if (isShell && asset.ok) return notFoundResponse(request, asset, await asset.text());
+
+  // Keep fingerprinted Vite scripts and styles. Plain assets can change at
+  // the same URL, and missing assets may have received the SPA shell above.
+  const hashed = /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(js|css)$/.exec(pathname);
+  const matchesType = hashed?.[1] === "css" ? type.startsWith("text/css") : /^(?:text|application)\/javascript\b/.test(type);
+  if (
+    !hashed || request.headers.has("authorization") || request.headers.has("range") ||
+    asset.headers.has("set-cookie") ||
+    (asset.status !== 304 && !(asset.status === 200 && matchesType))
+  ) return asset;
+
+  const headers = new Headers(asset.headers);
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  return new Response(asset.body, { status: asset.status, headers });
 }

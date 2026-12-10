@@ -1,4 +1,3 @@
-import { AgentBottomPanel } from "./AgentBottomPanel";
 import { DocumentImportProvider } from "../useDocumentImport";
 import { ImportTaskNotice } from "./ImportTaskNotice";
 import {
@@ -94,6 +93,10 @@ import {
 } from "./editor/editorShortcuts";
 import { isModalOpen, isOnlyModalOpen } from "../modalStack";
 import { feedbackPagePath } from "../feedback";
+
+const AgentBottomPanel = lazy(() =>
+  import("./AgentBottomPanel").then((module) => ({ default: module.AgentBottomPanel })),
+);
 
 const DesktopSyncStatus = lazy(() =>
   import("./DesktopSyncStatus").then((module) => ({
@@ -712,11 +715,13 @@ export function AppShell() {
       </main>
 
       {user?.membershipTier === "lifetime" && !localMode && (
-        <AgentBottomPanel
-          key={user.authUserId}
-          accountKey={user.authUserId}
-          onOpenDocument={(docId) => void navigate({ to: "/editor/$docId", params: { docId } })}
-        />
+        <Suspense fallback={null}>
+          <AgentBottomPanel
+            key={user.authUserId}
+            accountKey={user.authUserId}
+            onOpenDocument={(docId) => void navigate({ to: "/editor/$docId", params: { docId } })}
+          />
+        </Suspense>
       )}
 
       {!desktopRuntime && hasFooter(pathname) && <AppFooter />}

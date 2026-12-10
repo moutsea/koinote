@@ -62,6 +62,9 @@ function env(overrides = {}) {
         if (request.headers.get("if-none-match") === '"shell"') {
           return new Response(null, { status: 304, headers: { etag: '"shell"' } });
         }
+        if (url.pathname === "/assets/style-M4n2K6p_.css") {
+          return new Response("body{}", { headers: { "content-type": "text/css" } });
+        }
         if (url.pathname.startsWith("/assets/")) {
           return new Response("console.log(1)", { headers: { "content-type": "text/javascript" } });
         }
@@ -904,6 +907,22 @@ try {
   const script = await get("/assets/index.js");
   assert.equal(script.status, 200);
   assert.equal(script.headers.get("x-robots-tag"), null);
+  assert.doesNotMatch(script.headers.get("cache-control") ?? "", /immutable/);
+  for (const path of ["/assets/index-M4n2K6p_.js", "/assets/style-M4n2K6p_.css"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const hashed = await worker.fetch(new Request(`https://koinote.app${path}`, { method }), env());
+      assert.equal(hashed.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    }
+  }
+  const hashedCached = await get("/assets/index-M4n2K6p_.js", { "if-none-match": '"shell"' });
+  assert.equal(hashedCached.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  const requestedWithCredentials = await get("/assets/index-M4n2K6p_.js", { authorization: "fixture", range: "bytes=0-2" });
+  assert.doesNotMatch(requestedWithCredentials.headers.get("cache-control") ?? "", /immutable/);
+  const fallbackHTMLAsset = await worker.fetch(new Request("https://koinote.app/assets/missing-M4n2K6p_.js"), env({
+    ASSETS: { fetch: async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }) },
+  }));
+  assert.doesNotMatch(fallbackHTMLAsset.headers.get("cache-control") ?? "", /immutable/);
+
 
   // 大小写：前端路由不区分大小写，Worker 不能把能打开的页面判成 404
   const upper = await get("/Pricing?lang=ja");

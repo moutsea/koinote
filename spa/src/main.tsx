@@ -13,7 +13,8 @@ import {
 } from "@tanstack/react-router";
 
 import "./globals.css";
-import { I18nProvider } from "./i18n";
+import { I18nProvider, type Locale } from "./i18n";
+import { detectLocale, loadLocaleMessages } from "./i18n/localeMessages";
 import { AppShell } from "./components/AppShell";
 import { HomePage } from "./pages/HomePage";
 import { EditorEntryPage } from "./pages/EditorEntryPage";
@@ -26,6 +27,15 @@ import { parseRepositoryDirectorySearch } from "./agentRepositoryDirectory";
 import { parseSpaceSearch } from "./spaceSearch";
 import { parseMCPGuideOrigin, type MCPGuideOrigin } from "./publicWorkflows";
 import { isPublicTemplateId, type PublicTemplateId } from "./publicTemplates";
+
+const initialLanguage = detectLocale();
+const startupLanguage = loadLocaleMessages(initialLanguage)
+  .then(() => initialLanguage)
+  .catch(async () => {
+    if (initialLanguage === "en") throw new Error("Could not load the site language");
+    await loadLocaleMessages("en");
+    return "en" as const;
+  });
 
 const queryClient = new QueryClient();
 const desktopRuntime = isDesktopRuntime();
@@ -554,10 +564,10 @@ function RoutePending() {
   );
 }
 
-function renderApp() {
+function renderApp(locale: Locale) {
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <I18nProvider>
+      <I18nProvider initialLocale={locale}>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
         </QueryClientProvider>
@@ -570,25 +580,38 @@ function renderApp() {
 // 清空它；若此时懒加载的页面 chunk 还没到，用户会看到正文 → 「加载中…」→ 正文
 // 的闪烁。先把当前路由的 chunk 拉下来再挂载，静态正文一直留到真页面能直接接上。
 // 预加载失败也照常挂载，交给路由自己的错误处理。
-if (document.querySelector("#root > .seo-static")) {
-  // 只预加载组件代码，不动 router 状态：挂载后 RouterProvider 照常自己 load，
-  // 那时 lazyRouteComponent 已有缓存，会直接渲染而不是挂起。
+async function preloadPublicPage() {
+  if (!document.querySelector("#root > .seo-static")) return;
+  // Keep the static page visible until its route and selected language are ready.
   const components = router
     .matchRoutes(router.latestLocation.pathname, router.latestLocation.search)
     .map(
-      (match) =>
-        router.looseRoutesById[match.routeId]?.options.component as
-          | { preload?: () => Promise<unknown> }
-          | undefined,
+      (match) => router.looseRoutesById[match.routeId]?.options.component as
+        | { preload?: () => Promise<unknown> }
+        | undefined,
     );
-  // 最多等 3 秒：chunk 请求卡住时宁可闪一下「加载中…」，也不能让页面一直停在
-  // 静态正文、点什么都没反应
-  void Promise.race([
-    Promise.all(components.map((component) => component?.preload?.())),
-    new Promise((resolve) => setTimeout(resolve, 3000)),
-  ])
-    .catch(() => undefined)
-    .finally(renderApp);
-} else {
-  renderApp();
+
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(components.map((component) => component?.preload?.())),
+      new Promise((resolve) => { timeout = setTimeout(resolve, 3000); }),
+    ]);
+  } catch {
+    // RouterProvider handles route failures after mounting.
+  } finally {
+    clearTimeout(timeout);
+  }
 }
+
+void Promise.all([startupLanguage, preloadPublicPage()])
+  .then(([locale]) => renderApp(locale))
+  .catch((error) => {
+    console.error("Could not start Koinote", error);
+    const root = document.getElementById("root");
+    if (!root) return;
+    const link = document.createElement("a");
+    link.href = window.location.href;
+    link.textContent = { zh: "重新加载", en: "Reload", fr: "Recharger", ja: "再読み込み" }[initialLanguage];
+    root.append(link);
+  });
