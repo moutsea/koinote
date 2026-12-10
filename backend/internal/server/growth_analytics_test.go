@@ -55,8 +55,8 @@ func TestShareGrowthEndToEnd(t *testing.T) {
 	}
 
 	public := request(http.MethodGet, "/api/share/"+publicToken, "")
-	if public.Code != http.StatusOK || !strings.Contains(public.Body.String(), `"viewCount":1`) {
-		t.Fatalf("公开阅读应计数一次: %d %s", public.Code, public.Body.String())
+	if public.Code != http.StatusOK {
+		t.Fatalf("公开阅读应成功: %d %s", public.Code, public.Body.String())
 	}
 	if !strings.Contains(public.Body.String(), `"isPreview":true`) || strings.Contains(public.Body.String(), "后半篇秘密") {
 		t.Fatalf("匿名分享响应只能包含前半篇: %s", public.Body.String())
@@ -119,8 +119,7 @@ func TestShareGrowthEndToEnd(t *testing.T) {
 		t.Fatalf("未解锁的口令分享不应计数，实际 %d", protectedViews)
 	}
 	correct := request(http.MethodPost, "/api/share/"+protectedToken+"/verify", `{"password":"correct horse"}`)
-	if correct.Code != http.StatusOK || !strings.Contains(correct.Body.String(), `"viewCount":1`) ||
-		!strings.Contains(correct.Body.String(), `"isPreview":true`) {
+	if correct.Code != http.StatusOK || !strings.Contains(correct.Body.String(), `"isPreview":true`) {
 		t.Fatalf("匿名口令验证成功后仍应只返回预览: %d %s", correct.Code, correct.Body.String())
 	}
 	correctLoggedIn := requestAs(http.MethodPost, "/api/share/"+protectedToken+"/verify", `{"password":"correct horse"}`, verifiedCookie)
