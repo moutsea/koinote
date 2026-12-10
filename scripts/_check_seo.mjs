@@ -223,8 +223,26 @@ try {
     "/docs/ai-assistant/case", "/docs/wechat-official-account", "/changelog",
     "/privacy", "/terms", "/cookies", "/repositories",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
+    "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
+  for (const [locale, language] of Object.entries(languages)) {
+    const gallery = await get(`/templates?lang=${locale}`);
+    const index = parseHTML(await gallery.text()).document;
+    assert.equal(gallery.status, 200);
+    assert.equal(index.documentElement.lang, language);
+    for (const id of ["meeting-notes", "weekly-review", "todo-list"]) {
+      const path = `/templates/${id}?lang=${locale}`;
+      assert.ok(index.querySelector(`main a[href="${path}"]`));
+      const response = await get(path);
+      assert.equal(response.status, 200);
+      const document = parseHTML(await response.text()).document;
+      assert.ok(document.querySelector("main pre").textContent.includes("- [ ]"));
+      assert.equal(document.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}`);
+      assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+    }
+  }
+  assert.equal((await get("/templates/not-published")).status, 404);
   const expectedUrls = publicPaths.flatMap((path) => [
     `https://koinote.app${path}`,
     ...Object.keys(languages).map((locale) => `https://koinote.app${path}?lang=${locale}`),

@@ -54,6 +54,7 @@ import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
 import { authEntryHref } from "../spa/src/loginRedirect";
+import { PUBLIC_TEMPLATE_IDS, TEMPLATE_PAGE_IDS, publicTemplatePath, templateGallery } from "../spa/src/publicTemplates";
 import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
@@ -292,6 +293,7 @@ function siteNav(ctx: RenderContext): string {
     ["home", t.footer.home],
     ["pricing", t.footer.pricing],
     ["docs", t.footer.docsCenter],
+    ["templates", templateGallery[ctx.locale].title],
     ["mcpGuide", t.footer.mcpGuide],
     ["versionGuide", t.footer.versionHistoryGuide],
     ["aiGuide", t.footer.aiGuide],
@@ -339,9 +341,24 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         titled(t.home.features),
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
-        `<p>${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link("/download", t.home.ctaDownload)}</p>`,
+        `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link("/download", t.home.ctaDownload)}</p>`,
         faq,
       ].join("");
+    case "templates": {
+      const gallery = templateGallery[ctx.locale];
+      return h1(gallery.title) + p(gallery.description) + PUBLIC_TEMPLATE_IDS.map((id) => {
+        const entry = gallery.examples[id];
+        return section(entry.heading, p(entry.description), `<p>${link(localHref(ctx, publicTemplatePath(id)), entry.heading)}</p>`);
+      }).join("");
+    }
+    case "meetingTemplate":
+    case "weeklyTemplate":
+    case "todoTemplate": {
+      const gallery = templateGallery[ctx.locale];
+      const entry = gallery.examples[TEMPLATE_PAGE_IDS[page]];
+      return h1(entry.heading) + p(entry.description) + `<pre>${escapeHTML(entry.example)}</pre>` +
+        `<p>${link(localHref(ctx, "/templates"), gallery.browse)}</p>`;
+    }
     case "pricing": {
       // 容量的真值在后端，与前端价格页读同一个接口；读不到时用同一组兜底常量
       const quota = ctx.pricing;

@@ -12,6 +12,7 @@ const body = [
   "",
   "- [Koinote](https://koinote.app/)",
   "- [Documentation](https://koinote.app/docs)",
+  "- [Free Markdown templates](https://koinote.app/templates)",
   "- [MCP knowledge base](https://koinote.app/docs/mcp)",
   ...MCP_CLIENTS.map((client) => `- [${client.name} setup](https://koinote.app${client.path})`),
   "- [Version history](https://koinote.app/docs/version-history)",

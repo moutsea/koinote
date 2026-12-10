@@ -3211,6 +3211,10 @@ function hello(name) {
           title: "Browser analytics storage",
           body: ["The koinote_browser_analytics IndexedDB database stores a random browser identifier for same-day deduplication across pages and tabs. The koinote_browser_first_touch_v1 sessionStorage entry stores the tab’s initial referring hostname, redacted landing path, and time, persisting through reloads and browser session restoration. Clearing site data resets these records. When storage is restricted, pageviews may still be recorded, with missing visitor identification reported."],
         },
+        {
+          title: "Public template drafts",
+          body: ["Drafts from public templates are stored in this tab’s sessionStorage and can be restored for two hours. The content is uploaded only when you confirm document creation after signing in."],
+        },
       ],
     },
   },

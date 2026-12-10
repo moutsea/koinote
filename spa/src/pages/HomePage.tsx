@@ -19,6 +19,7 @@ import { PublicFaq } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
 import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
 import { authEntryHref } from "../loginRedirect";
+import { templateGallery } from "../publicTemplates";
 import {
   HTML_LANG,
   PAGE_STRUCTURED_DATA_ID,
@@ -150,9 +151,14 @@ export function HomePage() {
                 {t.home.ctaStart}
               </Link>
             ) : (
-              <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
-                {t.home.ctaRegister}
-              </a>
+              <>
+                <Link to="/templates/meeting-notes" search={keepPublicLocale} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
+                  {templateGallery[locale].trySample}
+                </Link>
+                <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} className="rounded-full border px-6 py-3 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
+                  {t.home.ctaRegister}
+                </a>
+              </>
             )}
             <a
               href={DESKTOP_DOWNLOAD_URL}

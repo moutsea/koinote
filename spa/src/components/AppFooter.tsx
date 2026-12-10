@@ -6,6 +6,7 @@ import { InkSeal } from "./Ink";
 import { Logo } from "./Logo";
 import { EDGE_PADDING } from "../layout";
 import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { templateGallery } from "../publicTemplates";
 
 /** 兄弟站点。与 KeepAsk 的页脚同源，改一处这里也要跟着改 */
 const SIBLING_SITES = [
@@ -27,7 +28,7 @@ const CONTACT_EMAIL = "cfjwlchangji@gmail.com";
  * 就地把墨色令牌反相了，这里的子元素照常写 var(--ink-mid) 即可。
  */
 export function AppFooter() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const year = new Date().getFullYear();
 
   return (
@@ -116,6 +117,7 @@ export function AppFooter() {
                 </FooterExternal>
                 <FooterRoute to="/pricing">{t.footer.pricing}</FooterRoute>
                 <FooterRoute to="/docs">{t.footer.docsCenter}</FooterRoute>
+                <FooterRoute to="/templates">{templateGallery[locale].title}</FooterRoute>
                 <FooterRoute to="/docs/ai-assistant">
                   {t.footer.aiGuide}
                 </FooterRoute>

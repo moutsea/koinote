@@ -19,6 +19,8 @@ import { Logo } from "../components/Logo";
 import { PageContainer } from "../components/PageContainer";
 import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
 import { useI18n } from "../i18n";
+import { templateGallery } from "../publicTemplates";
+import { keepPublicLocale } from "../seoMeta";
 
 const WORKFLOW_ICONS = [
   FilePenLine,
@@ -33,7 +35,7 @@ const QUICK_START_LINKS = ["/editor", "/documents", "/editor", "/editor"] as con
 const MODE_ICONS = [WifiOff, CloudOff, FolderInput] as const;
 
 export function DocsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
@@ -59,6 +61,9 @@ export function DocsPage() {
             {t.docsCenter.subtitle}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/templates" search={keepPublicLocale} className="rounded-full border px-5 py-2.5 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
+              {templateGallery[locale].title}
+            </Link>
             <Link
               to="/editor"
               className="rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"

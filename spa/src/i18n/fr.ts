@@ -3256,6 +3256,10 @@ function hello(name) {
           title: "Stockage des statistiques web",
           body: ["La base IndexedDB koinote_browser_analytics conserve un identifiant aléatoire pour dédupliquer les visites du même jour entre pages et onglets. L’entrée sessionStorage koinote_browser_first_touch_v1 conserve le premier domaine référent, le chemin d’arrivée anonymisé et l’heure de l’onglet, y compris après rechargement et restauration de session. Effacer les données du site réinitialise ces informations. Si le stockage est limité, des consultations peuvent être comptées avec une indication de l’identification manquante."],
         },
+        {
+          title: "Brouillons des modèles publics",
+          body: ["Les brouillons restent dans le sessionStorage de cet onglet et peuvent être restaurés pendant deux heures. Leur contenu est envoyé lorsque vous confirmez la création du document après connexion."],
+        },
       ],
     },
   },

@@ -30,6 +30,7 @@ import {
 } from "../documentTemplates";
 import { useI18n } from "../i18n";
 import { pushModal } from "../modalStack";
+import { templateGallery, type PublicTemplateId } from "../publicTemplates";
 
 const CATEGORY_ORDER: readonly DocumentTemplateCategory[] = [
   "everyday",
@@ -62,6 +63,7 @@ export function DocumentTemplateDialog({
   localMode,
   creating,
   createFailed,
+  publicDraft,
   onCreate,
   onUpgrade,
   onClose,
@@ -70,11 +72,14 @@ export function DocumentTemplateDialog({
   localMode: boolean;
   creating: boolean;
   createFailed: boolean;
+  publicDraft?: { id: PublicTemplateId; content?: string };
   onCreate: (templateId: DocumentTemplateId | null) => void;
   onUpgrade: () => void;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const gallery = templateGallery[locale];
+  const panelRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const grouped = useMemo(
@@ -95,21 +100,30 @@ export function DocumentTemplateDialog({
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
 
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || creating) return;
-      onClose();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !creating) onClose();
+      const panel = panelRef.current;
+      if (!publicDraft || event.key !== "Tab" || !panel) return;
+      const buttons = [...panel.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+      const first = buttons[0];
+      const last = buttons.at(-1);
+      const active = document.activeElement;
+      if (!first || !panel.contains(active) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        ((event.shiftKey ? last : first) ?? panel).focus();
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("keydown", handleKey);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("keydown", handleKey);
       releaseModal();
       previousFocusRef.current?.focus();
     };
-  }, [creating, onClose]);
+  }, [creating, onClose, publicDraft]);
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:p-5">
+    <div className={`fixed inset-0 z-[90] flex items-center justify-center bg-black/45 backdrop-blur-[2px] ${publicDraft ? "p-4" : "p-0 sm:p-5"}`}>
       <button
         type="button"
         aria-label={t.documentTemplates.close}
@@ -118,24 +132,27 @@ export function DocumentTemplateDialog({
         className="absolute inset-0 cursor-default disabled:pointer-events-none"
       />
       <section
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="document-template-title"
-        className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--background)] shadow-2xl sm:h-auto sm:max-h-[min(88vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-black/10 dark:sm:border-white/10"
+        aria-describedby="document-template-subtitle"
+        tabIndex={-1}
+        className={`relative flex w-full flex-col overflow-hidden bg-[var(--background)] shadow-2xl ${publicDraft ? "max-h-[88dvh] max-w-lg rounded-2xl" : "h-full sm:h-auto sm:max-h-[min(88vh,900px)] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-black/10 dark:sm:border-white/10"}`}
       >
         <header className="flex shrink-0 items-start gap-4 border-b px-5 py-4 sm:px-6 sm:py-5 dark:border-white/10">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cinnabar-600 dark:text-cinnabar-400">
+            {!publicDraft && <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cinnabar-600 dark:text-cinnabar-400">
               {t.documentTemplates.eyebrow}
-            </p>
+            </p>}
             <h2
               id="document-template-title"
               className="kn-heading-cn mt-1.5 text-xl font-bold text-neutral-950 dark:text-white sm:text-2xl"
             >
-              {t.documentTemplates.title}
+                {publicDraft ? gallery.examples[publicDraft.id].heading : t.documentTemplates.title}
             </h2>
-            <p className="mt-1.5 max-w-3xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">
-              {t.documentTemplates.subtitle}
+            <p id="document-template-subtitle" className="mt-1.5 max-w-3xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+                {publicDraft ? (publicDraft.content === undefined ? gallery.resumeFallback : gallery.resume) : t.documentTemplates.subtitle}
             </p>
           </div>
           <button
@@ -150,7 +167,15 @@ export function DocumentTemplateDialog({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+        {publicDraft ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+            {publicDraft.content !== undefined && <pre className="mb-4 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 text-sm">{publicDraft.content}</pre>}
+            <button type="button" disabled={creating} onClick={() => onCreate(publicDraft.id)} className="min-h-11 rounded-full bg-cinnabar-600 px-4 text-sm font-semibold text-white hover:bg-cinnabar-500 disabled:opacity-50">
+              {gallery.create}
+            </button>
+            {createFailed && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{t.documentTemplates.createFailed}</p>}
+          </div>
+        ) : <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
           <button
             type="button"
             disabled={creating}
@@ -268,7 +293,7 @@ export function DocumentTemplateDialog({
               {t.documentTemplates.createFailed}
             </p>
           )}
-        </div>
+        </div>}
       </section>
     </div>
   );

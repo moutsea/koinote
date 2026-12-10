@@ -121,7 +121,7 @@ const routes = readFileSync(
 );
 
 const dialogClasses = (
-  dialog.match(/role="dialog"[^>]*className="([^"]*)"/)?.[1] ?? ""
+  dialog.match(/role="dialog"[^>]*className=\{`([^$`]*)/)?.[1] ?? ""
 ).split(/\s+/);
 ok(
   "模板弹窗复用主页面背景并随主题切换",
@@ -160,7 +160,8 @@ ok(
 );
 ok(
   "编辑器 create 查询参数为可选布尔值",
-  routes.includes("): { create?: true }") &&
+  routes.includes("): { create?: true; template?: PublicTemplateId }") &&
+    routes.includes("isPublicTemplateId(search.template)") &&
     routes.match(/validateSearch: parseEditorSearch/g)?.length === 2,
 );
 

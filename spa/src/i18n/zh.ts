@@ -3049,6 +3049,10 @@ function hello(name) {
           title: "浏览统计存储",
           body: ["IndexedDB 的 koinote_browser_analytics 保存随机浏览器标识，供同日跨页面和跨标签页去重。sessionStorage 的 koinote_browser_first_touch_v1 保存当前标签页的首次来源域名、脱敏落地路径与时间，刷新和浏览器会话恢复时保留。清除站点数据会重置这些信息。存储受限时仍可能记录浏览量，并在报表中标明访客识别缺口。"],
         },
+        {
+          title: "公开模板试写",
+          body: ["试写内容存放在当前标签页的 sessionStorage 中，恢复时只使用两小时以内的草稿。登录后需确认创建文档，内容才会上传。"],
+        },
       ],
     },
   },

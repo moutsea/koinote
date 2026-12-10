@@ -55,6 +55,8 @@ for (const [path, expected] of [
   ["/editor/private-id?search=secret", "/editor/:docId"],
   ["/repositories/123", "/repositories/:repositoryId"],
   ["/agent/workspaces/42", "/agent/workspaces/:workspaceId"],
+  ["/templates/meeting-notes?content=private", "/templates/meeting-notes"],
+  ["/templates/not-published", undefined],
   ["/private-file.docx", undefined], ["/editor/a/b", undefined],
   ["https://koinote.app/docs", undefined], ["//evil.test", undefined],
 ]) assert.equal(current.module.attributionLandingPath(path), expected);

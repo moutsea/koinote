@@ -17,6 +17,8 @@ import type { EditorEvents } from "@tiptap/core";
 import { FolderTree, ListTree, Plus, Share2, X } from "lucide-react";
 import { LiveEditor } from "../components/editor/LiveEditor";
 import { DocumentTemplateDialog } from "../components/DocumentTemplateDialog";
+import { clearPublicTemplateDraft, readPublicTemplateDraft } from "../publicTemplateDraft";
+import type { PublicTemplateId } from "../publicTemplates";
 import { openAgentOrganizer } from "../agentContext";
 import { DocumentList } from "../components/editor/DocumentList";
 import { DocumentImportDropZone } from "../components/editor/DocumentImportDropZone";
@@ -129,9 +131,10 @@ export function EditorPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const params = useParams({ strict: false }) as { docId?: string };
-  const search = useSearch({ strict: false }) as { create?: boolean };
+  const search = useSearch({ strict: false }) as { create?: boolean; template?: PublicTemplateId };
   const activeDocId = params.docId;
-  const createFromRoute = search.create === true;
+  const publicTemplate = search.template;
+  const createFromRoute = search.create === true || Boolean(publicTemplate);
 
   const loggedIn = Boolean(session.data?.user);
   const localMode = Boolean(session.data?.user?.isLocalMode);
@@ -173,6 +176,7 @@ export function EditorPage() {
     folderId: string | null;
     fromRoute: boolean;
     theme?: string;
+    publicDraft?: { id: PublicTemplateId; content?: string };
   } | null>(() =>
     createFromRoute ? { folderId: null, fromRoute: true } : null,
   );
@@ -352,8 +356,8 @@ export function EditorPage() {
   useEffect(() => {
     if (!createFromRoute) return;
     create.reset();
-    setTemplateRequest({ folderId: null, fromRoute: true });
-  }, [createFromRoute]);
+    setTemplateRequest({ folderId: null, fromRoute: true, publicDraft: publicTemplate ? { id: publicTemplate, content: readPublicTemplateDraft(publicTemplate) } : undefined });
+  }, [createFromRoute, publicTemplate]);
 
   // 无 docId 时：跳最近编辑的一篇；一篇都没有则新建（顺带导入本地遗留草稿）
   useEffect(() => {
@@ -890,9 +894,11 @@ export function EditorPage() {
       const copy = templateId
         ? buildDocumentFromTemplate(templateId, locale)
         : { title: "", content: "" };
+      const draft = templateRequest.publicDraft;
       create.mutate(
         {
           ...copy,
+          content: draft && draft.id === templateId ? (draft.content ?? copy.content) : copy.content,
           folderId: templateRequest.folderId,
           ...(templateRequest.theme !== undefined
             ? { theme: templateRequest.theme }
@@ -900,6 +906,7 @@ export function EditorPage() {
         },
         {
           onSuccess: ({ document }) => {
+            if (draft && draft.id === templateId) clearPublicTemplateDraft(draft.id);
             createdHere.current.add(document.docId);
             setTemplateRequest(null);
             void navigate({
@@ -1641,6 +1648,7 @@ export function EditorPage() {
           localMode={Boolean(session.data.user.isLocalMode)}
           creating={create.isPending}
           createFailed={create.isError}
+          publicDraft={templateRequest.publicDraft}
           onCreate={handleTemplateCreate}
           onUpgrade={() => void navigate({ to: "/pricing" })}
           onClose={handleTemplateClose}

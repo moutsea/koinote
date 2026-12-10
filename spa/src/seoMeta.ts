@@ -4,9 +4,12 @@
 import { LOCALES, type FaqEntry, type Locale, type Messages } from "./i18n/types";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
+import { PUBLIC_TEMPLATE_PATHS, TEMPLATE_PAGE_IDS, templateGallery } from "./publicTemplates";
 
 export type PublicPage =
   | MCPClientPage
+  | keyof typeof PUBLIC_TEMPLATE_PATHS
+  | "templates"
   | "home"
   | "pricing"
   | "docs"
@@ -24,6 +27,8 @@ export type PublicPage =
 export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   home: "/",
   pricing: "/pricing",
+  templates: "/templates",
+  ...PUBLIC_TEMPLATE_PATHS,
   docs: "/docs",
   mcpGuide: "/docs/mcp",
   mcpCodex: "/docs/mcp/codex",
@@ -119,6 +124,16 @@ export function publicPageMeta(
       return { title: defaultSiteTitle(locale), description: clipDescription(t.home.subtitle) };
     case "pricing":
       return page(t.footer.pricing, null, t.pricing.subtitle);
+    case "templates": {
+      const copy = templateGallery[locale];
+      return page(copy.title, null, copy.description);
+    }
+    case "meetingTemplate":
+    case "weeklyTemplate":
+    case "todoTemplate": {
+      const copy = templateGallery[locale].examples[TEMPLATE_PAGE_IDS[target]];
+      return page(copy.heading, null, copy.description);
+    }
     case "docs":
       return page(t.footer.docsCenter, t.docsCenter.title, t.docsCenter.subtitle);
     case "mcpGuide":

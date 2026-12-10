@@ -24,6 +24,7 @@ import { installDropNavigationGuard } from "./dropNavigation";
 import { parseRepositorySearch } from "./agentRepositoryMarkdown";
 import { parseRepositoryDirectorySearch } from "./agentRepositoryDirectory";
 import { parseSpaceSearch } from "./spaceSearch";
+import { isPublicTemplateId, type PublicTemplateId } from "./publicTemplates";
 
 const queryClient = new QueryClient();
 const desktopRuntime = isDesktopRuntime();
@@ -79,6 +80,26 @@ const pricingRoute = createRoute({
     () => import("./pages/PricingPage"),
     "PricingPage",
   ),
+});
+const publicTemplatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "PublicTemplatesPage"),
+});
+const meetingTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/meeting-notes",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "MeetingTemplatePage"),
+});
+const weeklyTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/weekly-review",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "WeeklyTemplatePage"),
+});
+const todoTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/todo-list",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "TodoTemplatePage"),
 });
 const docsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -175,10 +196,11 @@ const changelogRoute = createRoute({
 // /editor/$docId：打开指定文档
 function parseEditorSearch(
   search: Record<string, unknown>,
-): { create?: true } {
+): { create?: true; template?: PublicTemplateId } {
   return {
     create:
       search.create === true || search.create === 1 || search.create === "1" ? true : undefined,
+    template: isPublicTemplateId(search.template) ? search.template : undefined,
   };
 }
 
@@ -441,6 +463,10 @@ const cookiesRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   pricingRoute,
+  publicTemplatesRoute,
+  meetingTemplateRoute,
+  weeklyTemplateRoute,
+  todoTemplateRoute,
   docsRoute,
   mcpGuideRoute,
   mcpCodexRoute,
