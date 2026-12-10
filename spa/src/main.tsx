@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-router";
 
 import "./globals.css";
-import { I18nProvider, type Locale } from "./i18n";
+import { I18nProvider, useI18n, type Locale } from "./i18n";
 import { detectLocale, loadLocaleMessages } from "./i18n/localeMessages";
 import { AppShell } from "./components/AppShell";
 import { HomePage } from "./pages/HomePage";
@@ -27,6 +27,7 @@ import { parseRepositoryDirectorySearch } from "./agentRepositoryDirectory";
 import { parseSpaceSearch } from "./spaceSearch";
 import { parseMCPGuideOrigin, type MCPGuideOrigin } from "./publicWorkflows";
 import { isPublicTemplateId, type PublicTemplateId } from "./publicTemplates";
+import { billingPricingQuery, seedBillingPricing } from "./billingPricingQuery";
 
 const initialLanguage = detectLocale();
 const startupLanguage = loadLocaleMessages(initialLanguage)
@@ -39,6 +40,7 @@ const startupLanguage = loadLocaleMessages(initialLanguage)
 
 const queryClient = new QueryClient();
 const desktopRuntime = isDesktopRuntime();
+if (!desktopRuntime) seedBillingPricing(queryClient);
 if (!desktopRuntime) void captureRegistrationFirstTouch();
 startBrowserAnalytics();
 
@@ -87,6 +89,12 @@ const indexRoute = createRoute({
 const pricingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pricing",
+  loader: () => {
+    if (!desktopRuntime && !queryClient.getQueryData(billingPricingQuery.queryKey)) {
+      return queryClient.prefetchQuery(billingPricingQuery);
+    }
+  },
+  pendingComponent: PricingPending,
   component: lazyRouteComponent(
     () => import("./pages/PricingPage"),
     "PricingPage",
@@ -560,6 +568,15 @@ function RoutePending() {
   return (
     <div className="flex flex-1 items-center justify-center py-24 text-sm text-neutral-400">
       加载中…
+    </div>
+  );
+}
+
+function PricingPending() {
+  const { t } = useI18n();
+  return (
+    <div role="status" className="grid min-h-dvh place-items-center text-sm text-neutral-500">
+      {t.pricing.loading}
     </div>
   );
 }

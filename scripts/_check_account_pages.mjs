@@ -32,6 +32,7 @@ const membershipCard = fs.readFileSync("spa/src/components/MembershipCard.tsx", 
 const shareDialog = fs.readFileSync("spa/src/components/editor/ShareDialog.tsx", "utf8");
 const historySettings = fs.readFileSync("spa/src/components/DocumentHistorySettingsCard.tsx", "utf8");
 const pricing = fs.readFileSync("spa/src/pages/PricingPage.tsx", "utf8");
+const pricingQuery = fs.readFileSync("spa/src/billingPricingQuery.ts", "utf8");
 const accountDeletion = fs.readFileSync("spa/src/components/AccountDeletionCard.tsx", "utf8");
 const admin = fs.readFileSync("spa/src/pages/AdminPage.tsx", "utf8");
 
@@ -103,7 +104,8 @@ excludes("分享链接不使用 Tauri 本地域名", shareDialog, "window.locati
 includes("分享请求期间显示进度", shareDialog, "t.editor.shareSaving");
 includes("分享成功后立即更新当前文档", documentHooks, "{ ...document, share }");
 includes("撤销分享后立即清除当前文档状态", documentHooks, "{ ...document, share: null }");
-includes("价格页读取公开价目表", pricing, "getBillingPricing");
+includes("价格页订阅共用的价目表查询", pricing, "useQuery(billingPricingQuery)");
+includes("共用价目表查询读取公开接口", pricingQuery, "getBillingPricing(");
 includes("价格页登录用户可直接结账", pricing, "createMembershipCheckout");
 includes("价格页展示 credits 套餐", pricing, "creditPacks.map");
 includes("会员可在价格页购买 credits", pricing, "createAgentCreditsCheckout");

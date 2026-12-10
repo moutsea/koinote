@@ -7,7 +7,6 @@ import {
   ApiError,
   createAgentCreditsCheckout,
   createMembershipCheckout,
-  getBillingPricing,
   getMembershipStatus,
   type AgentCreditPack,
 } from "../api";
@@ -21,6 +20,7 @@ import {
   billingPriceFor,
   validMembershipPrices,
 } from "../billingCore";
+import { billingPricingQuery } from "../billingPricingQuery";
 import { PageContainer } from "../components/PageContainer";
 import { useFaqStructuredData } from "../components/PublicFaq";
 import { formatCreditPackPrice } from "../components/AgentCreditsCard";
@@ -29,8 +29,6 @@ import { formatBytes } from "../storage";
 import { openMembershipCheckout } from "../externalNavigation";
 import { authEntryHref } from "../loginRedirect";
 import { isDesktopRuntime } from "../desktop/runtime";
-
-const PRICING_KEY = ["billing-pricing"] as const;
 
 export function PricingPage() {
   const user = useCurrentUser();
@@ -42,11 +40,7 @@ export function PricingPage() {
   const [chosenCurrency, setSelectedCurrency] = useState<string>();
   const defaultCurrency = DEFAULT_CURRENCY_BY_LOCALE[locale] ?? "usd";
   const selectedCurrency = chosenCurrency ?? (requestedCurrency && Object.values(DEFAULT_CURRENCY_BY_LOCALE).includes(requestedCurrency) ? requestedCurrency : defaultCurrency);
-  const pricing = useQuery({
-    queryKey: PRICING_KEY,
-    queryFn: getBillingPricing,
-    retry: false,
-  });
+  const pricing = useQuery(billingPricingQuery);
   const checkout = useMutation({
     async mutationFn(currency: string) {
       const result = await createMembershipCheckout(currency);
@@ -123,7 +117,7 @@ export function PricingPage() {
             {t.pricing.loading}
           </div>
         )}
-        {!pricing.isLoading && (pricing.isError || !selectedPrice) && (
+        {!pricing.isLoading && !selectedPrice && (
           <p role="status" className="mt-6 text-center text-sm" style={{ color: "var(--ink-mid)" }}>
             {t.pricing.loadFailed}
           </p>

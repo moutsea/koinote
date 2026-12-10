@@ -3,6 +3,7 @@ package server
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -150,11 +151,35 @@ func TestShareReadSkipsContendedViewCounter(t *testing.T) {
 	}
 	head := httptest.NewRecorder()
 	a.Routes().ServeHTTP(head, httptest.NewRequest("HEAD", "/api/share/"+token, nil))
-	w = httptest.NewRecorder()
-	a.Routes().ServeHTTP(w, httptest.NewRequest("GET", "/api/share/"+token, nil))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"viewCount":1`) {
-		t.Fatalf("HEAD counted as a view or normal counting failed: %s", w.Body.String())
+	var stored int64
+	if err := pool.QueryRow(ctx, `SELECT share_view_count FROM documents WHERE doc_id=$1`, doc.DocID).Scan(&stored); err != nil {
+		t.Fatal(err)
 	}
+	if head.Code != http.StatusOK || stored != 0 {
+		t.Fatalf("HEAD changed the view count: status=%d count=%d", head.Code, stored)
+	}
+
+	// Each individual write is best effort even after the row is unlocked.
+	// Allow a few reads to establish that normal traffic still advances it.
+	for reads := int64(1); reads <= 8; reads++ {
+		w = httptest.NewRecorder()
+		a.Routes().ServeHTTP(w, httptest.NewRequest("GET", "/api/share/"+token, nil))
+		var response struct {
+			Document struct {
+				ViewCount *int64 `json:"viewCount"`
+			} `json:"document"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &response); w.Code != http.StatusOK || err != nil || response.Document.ViewCount == nil {
+			t.Fatalf("unlocked share read failed: status=%d body=%s err=%v", w.Code, w.Body.String(), err)
+		}
+		if *response.Document.ViewCount > reads {
+			t.Fatalf("%d reads incremented the counter to %d", reads, *response.Document.ViewCount)
+		}
+		if *response.Document.ViewCount > 0 {
+			return
+		}
+	}
+	t.Fatal("the view counter did not advance after the lock was released")
 }
 
 func TestShareDatabaseWaitHonorsRequestDeadline(t *testing.T) {
