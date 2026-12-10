@@ -42,12 +42,14 @@ import {
   type PublicPage,
 } from "../spa/src/seoMeta";
 import {
+  BILLING_PRICING_DATA_ID,
   DEFAULT_CURRENCY_BY_LOCALE,
   billingPriceAmount,
   billingPriceFor,
   formatBillingPrice,
   validMembershipPrices,
   type BillingPrice,
+  type BillingPricing,
   DEFAULT_FREE_STORAGE_QUOTA_BYTES,
   DEFAULT_LIFETIME_STORAGE_QUOTA_BYTES,
 } from "../spa/src/billingCore";
@@ -186,7 +188,7 @@ export function escapeHTML(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** JSON-LD 里出现 </script> 会提前闭合标签，统一转义尖括号 */
+/** 内嵌 JSON 里出现 </script> 会提前闭合标签，统一转义尖括号 */
 function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 }
@@ -284,7 +286,7 @@ type RenderContext = {
   origin: string;
   env: SeoEnv;
   request: Request;
-  pricing?: PublicPricing;
+  pricing?: BillingPricing;
   membershipPrice?: BillingPrice;
 };
 
@@ -704,23 +706,38 @@ async function backendJSON<T>(
   }
 }
 
-type PublicPricing = {
-  freeStorageQuotaBytes?: number;
-  lifetimeStorageQuotaBytes?: number;
-  prices: BillingPrice[];
-  billingEnabled?: boolean;
-};
-let pricingCache: { backend: string; expires: number; value: PublicPricing } | null = null;
+function publicCreditPacks(packs: BillingPricing["creditPacks"]) {
+  if (!Array.isArray(packs)) return [];
+  return packs.flatMap((pack) => {
+    if (!pack || typeof pack.code !== "string" || !Number.isSafeInteger(pack.credits) || pack.credits <= 0) return [];
+    const [price] = validMembershipPrices([pack]);
+    return price ? [{
+      code: pack.code,
+      credits: pack.credits,
+      ...price,
+      prices: validMembershipPrices(pack.prices),
+    }] : [];
+  });
+}
 
-async function publicPricing(ctx: { env: SeoEnv; request: Request }): Promise<PublicPricing | undefined> {
+let pricingCache: { backend: string; expires: number; value: BillingPricing } | null = null;
+
+async function publicPricing(ctx: { env: SeoEnv; request: Request }): Promise<BillingPricing | undefined> {
   const now = Date.now();
   if (pricingCache && pricingCache.backend === ctx.env.BACKEND_URL && pricingCache.expires > now) {
     return pricingCache.value;
   }
-  const response = await backendJSON<{ pricing?: PublicPricing }>(ctx, "/api/billing/pricing", { optional: true });
+  const response = await backendJSON<{ pricing?: Partial<BillingPricing> }>(ctx, "/api/billing/pricing", { optional: true });
   const pricing = response?.status === 200 ? response.data?.pricing : undefined;
   if (pricing && typeof pricing === "object") {
-    const value = { ...pricing, prices: validMembershipPrices(pricing.prices) };
+    const value: BillingPricing = {
+      billingEnabled: pricing.billingEnabled === true,
+      creditPurchaseEnabled: pricing.creditPurchaseEnabled === true,
+      freeStorageQuotaBytes: positiveBytes(pricing.freeStorageQuotaBytes) ?? DEFAULT_FREE_STORAGE_QUOTA_BYTES,
+      lifetimeStorageQuotaBytes: positiveBytes(pricing.lifetimeStorageQuotaBytes) ?? DEFAULT_LIFETIME_STORAGE_QUOTA_BYTES,
+      prices: validMembershipPrices(pricing.prices),
+      creditPacks: publicCreditPacks(pricing.creditPacks),
+    };
     // Let the next request retry an empty/invalid price list.
     if (value.prices.length > 0) {
       pricingCache = { backend: ctx.env.BACKEND_URL, expires: now + PRICING_CACHE_MS, value };
@@ -742,6 +759,7 @@ type DocumentMeta = {
   ogType: "website" | "article";
   jsonLd?: unknown;
   faqs?: FaqEntry[];
+  pricing?: BillingPricing;
   body: string;
 };
 
@@ -783,6 +801,9 @@ function renderDocument(template: string, origin: string, meta: DocumentMeta): s
   }
   if (meta.faqs) {
     tags.push(`<script type="application/ld+json" id="${FAQ_STRUCTURED_DATA_ID}">${jsonForScript(faqStructuredData(meta.faqs))}</script>`);
+  }
+  if (meta.pricing?.prices.length) {
+    tags.push(`<script type="application/json" id="${BILLING_PRICING_DATA_ID}">${jsonForScript(meta.pricing)}</script>`);
   }
   tags.push(STATIC_HEAD);
 
@@ -965,6 +986,7 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     ogType: "website",
     jsonLd: structuredData(page, ctx, meta, canonical),
     faqs,
+    pricing: ctx.pricing,
     body: body + siteNav(ctx),
   });
   const noindex = page === "repositories" && repositoryDirectoryNoindex(url.searchParams);

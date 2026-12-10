@@ -13,7 +13,7 @@ const bundle = await build({
   },
   bundle: true, write: false, format: "esm", platform: "node",
 });
-const { zh, en, fr, ja, formatBillingPrice } = await import(
+const { zh, en, fr, ja, formatBillingPrice, BILLING_PRICING_DATA_ID } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`
 );
 const messages = { zh, en, fr, ja };
@@ -22,12 +22,19 @@ const originalFetch = globalThis.fetch;
 const originalNow = Date.now;
 const initialPricing = {
   billingEnabled: true,
+  creditPurchaseEnabled: true,
   prices: [
     { amount: 749, currency: "usd" }, { amount: 5300, currency: "CNY" },
     { amount: 1099, currency: "eur" }, { amount: 1234, currency: "jpy" },
   ],
   freeStorageQuotaBytes: 2 * 1024 ** 3,
   lifetimeStorageQuotaBytes: 50 * 1024 ** 3,
+  creditPacks: [{
+    code: "credits_3000", credits: 3000, amount: 129, currency: "USD",
+    prices: [{ amount: 129, currency: "USD" }, { amount: 200, currency: "JPY" }],
+    privateField: "omit-credit-pack-field",
+  }],
+  privateField: "omit-billing-field",
 };
 let pricing = structuredClone(initialPricing);
 let backendCalls = 0;
@@ -51,8 +58,10 @@ async function readPage(path, headers) {
   const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)["@graph"];
   const offers = graph.find(item => item["@type"] === "SoftwareApplication").offers;
   assert.ok(graph.some(item => item["@type"] === "BreadcrumbList"));
-  assert.doesNotMatch(html, /test-internal-pricing|test-origin-pricing/);
-  return { response, document, offers, text: document.querySelector("main").textContent };
+  assert.doesNotMatch(html, /test-internal-pricing|test-origin-pricing|omit-credit-pack-field|omit-billing-field/);
+  const data = document.getElementById(BILLING_PRICING_DATA_ID);
+  if (data) assert.equal(data.type, "application/json");
+  return { response, document, offers, snapshot: data ? JSON.parse(data.textContent) : undefined, text: document.querySelector("main").textContent };
 }
 
 globalThis.fetch = async (input, init) => {
@@ -81,6 +90,13 @@ try {
     assert.equal(page.offers[1].priceCurrency, currency);
     assert.equal(page.offers[1].description, messages[locale].pricing.lifetimePeriod);
     assert.equal(page.offers[1].url, `https://koinote.app/pricing?lang=${locale}`);
+    assert.equal(page.snapshot.billingEnabled, true);
+    assert.equal(page.snapshot.creditPurchaseEnabled, true);
+    assert.equal(page.snapshot.freeStorageQuotaBytes, initialPricing.freeStorageQuotaBytes);
+    assert.deepEqual(page.snapshot.creditPacks, [{
+      code: "credits_3000", credits: 3000, amount: 129, currency: "usd",
+      prices: [{ amount: 129, currency: "usd" }, { amount: 200, currency: "jpy" }],
+    }]);
     const source = pricing.prices.find(price => price.currency.toUpperCase() === currency);
     assert.ok(page.text.includes(formatBillingPrice(source.amount, currency, locale)));
     assert.ok(page.text.includes(formatBillingPrice(0, currency, locale)));
@@ -113,6 +129,7 @@ try {
   const fallback = await readPage("/pricing?lang=ja");
   assert.equal(fallback.offers[1].priceCurrency, "EUR");
   assert.equal(fallback.offers[1].price, "8.50");
+  assert.equal(fallback.snapshot.billingEnabled, false);
   assert.ok(fallback.text.includes(ja.pricing.unavailable));
 
   const failures = [
@@ -137,6 +154,7 @@ try {
     respond = failure;
     const page = await readPage("/pricing?lang=zh");
     assert.equal(page.offers.length, 1, `failure ${index} must omit a paid offer`);
+    assert.equal(page.snapshot, undefined);
     assert.equal(page.offers[0].price, "0");
     assert.ok(page.text.includes(zh.pricing.loadFailed));
     assert.ok(page.text.includes(zh.pricing.lifetimeFeatures[1]));

@@ -3,6 +3,27 @@ export type BillingPrice = {
   currency: string;
 };
 
+export type AgentCreditPack = {
+  code: "credits_3000" | "credits_10000" | "credits_30000";
+  credits: number;
+  /** 旧客户端默认使用的 USD 价格，Stripe 最小货币单位 */
+  amount: number;
+  currency: string;
+  /** 与会员购买一致的可选币种价格；旧后端响应可能暂时缺少此字段 */
+  prices?: BillingPrice[];
+};
+
+export type BillingPricing = {
+  billingEnabled: boolean;
+  creditPurchaseEnabled?: boolean;
+  freeStorageQuotaBytes: number;
+  lifetimeStorageQuotaBytes: number;
+  prices: BillingPrice[];
+  creditPacks?: AgentCreditPack[];
+};
+
+export const BILLING_PRICING_DATA_ID = "koinote-billing-pricing";
+
 export const DEFAULT_CURRENCY_BY_LOCALE: Record<string, string> = {
   zh: "cny",
   ja: "jpy",

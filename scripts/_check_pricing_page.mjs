@@ -44,6 +44,7 @@ const adapters = {
     export const Link=({to,search,children,...props})=>createElement('a',{href:to,...props},children);
     export const useRouterState=({select})=>select({location:{pathname:'/pricing',searchStr:window.location.search}});`,
 };
+adapters["./api"] = adapters["../api"];
 const bundle = await build({
   stdin: { contents: `export {createElement,act} from 'react'; export {createRoot} from 'react-dom/client';
     export {QueryClient,QueryClientProvider} from '@tanstack/react-query';
@@ -51,7 +52,8 @@ const bundle = await build({
     export {I18nProvider,useI18n} from './spa/src/i18n';
     export {zh} from './spa/src/i18n/zh'; export {en} from './spa/src/i18n/en';
     export {fr} from './spa/src/i18n/fr'; export {ja} from './spa/src/i18n/ja';
-    export {formatBillingPrice} from './spa/src/billingCore';`, resolveDir: process.cwd() },
+    export {formatBillingPrice,BILLING_PRICING_DATA_ID} from './spa/src/billingCore';
+    export {seedBillingPricing,billingPricingQuery} from './spa/src/billingPricingQuery';`, resolveDir: process.cwd() },
   bundle: true, format: "esm", platform: "node", write: false, jsx: "automatic",
   plugins: [{ name: "pricing-test-adapters", setup(builder) {
     builder.onResolve({ filter: /.*/ }, ({ path }) => Object.hasOwn(adapters, path) ? { path, namespace: "pricing-adapter" } : undefined);
@@ -59,7 +61,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^(?:react(?:-dom)?(?:\/|$)|@tanstack\/react-query$|lucide-react$)/ }, ({ path }) => ({ path: pathToFileURL(require.resolve(path)).href, external: true }));
   }}],
 });
-const { createElement, act, createRoot, QueryClient, QueryClientProvider, PricingPage, I18nProvider, useI18n, zh, en, fr, ja, formatBillingPrice } = await import(
+const { createElement, act, createRoot, QueryClient, QueryClientProvider, PricingPage, I18nProvider, useI18n, zh, en, fr, ja, formatBillingPrice, BILLING_PRICING_DATA_ID, seedBillingPricing, billingPricingQuery } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`
 );
 const messages = { zh, en, fr, ja };
@@ -69,9 +71,17 @@ function LocaleControl() {
   return null;
 }
 let root, client;
-async function mount(locale = "en", query = "") {
+async function mount(locale = "en", query = "", snapshot) {
   window.location.search = `?lang=${locale}${query}`;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
+  if (snapshot !== undefined) {
+    const script = document.createElement("script");
+    script.id = BILLING_PRICING_DATA_ID;
+    script.type = "application/json";
+    script.textContent = snapshot;
+    document.head.append(script);
+  }
+  seedBillingPricing(client);
   root = createRoot(document.getElementById("root"));
   await act(async () => root.render(createElement(QueryClientProvider, { client },
     createElement(I18nProvider, null, createElement(LocaleControl), createElement(PricingPage)))));
@@ -126,6 +136,24 @@ try {
   await unmount();
   assert.equal(document.getElementById("koinote-faq-structured-data"), null, "离开定价页移除 FAQPage");
 
+  let rejectRefresh;
+  pendingRead = new Promise((_, reject) => { rejectRefresh = reject; });
+  await mount("fr", "&currency=jpy", JSON.stringify(pricing));
+  assert.equal(document.getElementById(BILLING_PRICING_DATA_ID), null, "the edge snapshot is consumed once");
+  assert.equal(upgrade().searchParams.get("redirectTo"), "/pricing?lang=fr&currency=jpy");
+  assert.ok(content().includes(fr.pricing.creditsTitle), "credit packs are present before the browser request completes");
+  assert.ok(!content().includes(fr.pricing.loading));
+  await act(async () => rejectRefresh(new Error("offline")));
+  await waitFor(() => client.getQueryState(billingPricingQuery.queryKey)?.status === "error", "background request failed");
+  assert.ok(!content().includes(fr.pricing.loadFailed), "a valid edge quote remains visible when the refresh fails");
+  pendingRead = undefined;
+  const newerJPY = 1357;
+  pricing.prices.find(price => price.currency === "jpy").amount = newerJPY;
+  await act(async () => client.invalidateQueries({ queryKey: billingPricingQuery.queryKey }));
+  await waitFor(() => content().includes(formatBillingPrice(newerJPY, "jpy", "fr")), "fresh API quote replaces the snapshot");
+  pricing.prices.find(price => price.currency === "jpy").amount = 1234;
+  await unmount();
+
   user = { membershipTier: "free" };
   await mount("fr", "&currency=jpy");
   await waitFor(() => button(fr.membership.purchase)?.disabled === false, "purchase is enabled");
@@ -155,7 +183,7 @@ try {
 
   user = { membershipTier: "free" };
   rejectRead = true;
-  await mount("fr");
+  await mount("fr", "", "{broken");
   await waitFor(() => content().includes(fr.pricing.loadFailed), "error shown");
   assert.ok(content().includes(fr.pricing.freeFeatures[1]));
   assert.ok(content().includes(fr.pricing.faqs[0].answer));

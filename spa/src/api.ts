@@ -9,6 +9,8 @@ import { isDesktopAuthenticationRejection } from "./desktop/networkPolicy";
 import { isDesktopLocalImageURL } from "./desktop/offlineImagesCore";
 import { IMPORT_OWNER_HEADER, IMPORT_ACCOUNT_CHANGED_CODE } from "./documentImportCore";
 import { sessionIdentityEpoch } from "./sessionCache";
+import type { AgentCreditPack, BillingPricing } from "./billingCore";
+export type { AgentCreditPack, BillingPricing } from "./billingCore";
 
 function importOwnerHeaders(owner?: string): Record<string, string> {
   return owner ? { [IMPORT_OWNER_HEADER]: owner } : {};
@@ -448,17 +450,8 @@ export type MembershipStatus = {
   }>;
 };
 
-export type BillingPricing = {
-  billingEnabled: boolean;
-  creditPurchaseEnabled?: boolean;
-  freeStorageQuotaBytes: number;
-  lifetimeStorageQuotaBytes: number;
-  prices: MembershipStatus["prices"];
-  creditPacks?: AgentCreditPack[];
-};
-
-export function getBillingPricing() {
-  return apiJson<{ pricing: BillingPricing }>("/api/billing/pricing");
+export function getBillingPricing(signal?: AbortSignal) {
+  return apiJson<{ pricing: BillingPricing }>("/api/billing/pricing", { signal });
 }
 
 export function getMembershipStatus() {
@@ -533,16 +526,6 @@ export function confirmMembershipCheckout(sessionId: string) {
 }
 
 // ---------- AI 优化 ----------
-
-export type AgentCreditPack = {
-  code: "credits_3000" | "credits_10000" | "credits_30000";
-  credits: number;
-  /** 旧客户端默认使用的 USD 价格，Stripe 最小货币单位 */
-  amount: number;
-  currency: string;
-  /** 与会员购买一致的可选币种价格；旧后端响应可能暂时缺少此字段 */
-  prices?: MembershipStatus["prices"];
-};
 
 export type AgentCreditTransaction = {
   entryId: string;
