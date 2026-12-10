@@ -110,7 +110,11 @@ try {
         assertPublicFaq(document, t.home.faqs);
         assert.equal(document.querySelectorAll('script[type="application/ld+json"]').length, 2);
         assert.deepEqual(JSON.parse(document.getElementById(PAGE_STRUCTURED_DATA_ID).textContent), homeStructuredData(t, locale, window.location.origin));
-        for (const path of ["/editor", "/register", `/pricing?lang=${initialLocale}`, `/docs/mcp?lang=${initialLocale}`]) assert.ok(document.querySelector(`a[href="${path}"]`));
+        for (const path of [`/pricing?lang=${initialLocale}`, `/docs/mcp?lang=${initialLocale}`]) assert.ok(document.querySelector(`a[href="${path}"]`));
+        const guestLink = new URL(document.querySelector('section a[href^="/register?"]').getAttribute("href"), window.location.origin);
+        assert.equal(guestLink.searchParams.get("lang"), locale);
+        assert.equal(guestLink.searchParams.get("redirectTo"), `/editor?lang=${locale}`);
+        assert.equal(document.querySelector('section a[href="/editor"]'), null, "guest hero should open registration directly");
         cases++;
       }
       await act(async () => root.unmount());

@@ -155,7 +155,7 @@ export const zh: Messages = {
     desktop: "桌面端支持本地优先，也可选择完全本地加密模式，在本机保存文档与图片。联网 Agent、云同步和发布需要云端模式。",
     ctaStart: "立即开始写作",
     ctaDownload: "下载桌面客户端",
-    ctaRegister: "注册账号",
+    ctaRegister: "免费注册",
     features: [
       {
         title: "写 · Markdown 写作",
@@ -205,7 +205,6 @@ export const zh: Messages = {
     },
   },
   pricing: {
-    eyebrow: "简单透明的价格",
     title: "一次升级，长期安心写作",
     subtitle:
       "免费版支持编辑、同步、图床、导出与分享。终生会员解锁 MCP 文档访问和站内 AI 助手，平台模型按实际用量扣 credits。",
@@ -217,7 +216,6 @@ export const zh: Messages = {
     lifetimeDescription: "为长期写作与 Agent 协作准备。",
     lifetimePeriod:
       "一次性付款，终生有效，无自动续费",
-    recommended: "推荐",
     included: "包含权益",
     freeFeatures: [
       "{storage} 云端存储（基础额度），邀请奖励另计",
@@ -238,6 +236,7 @@ export const zh: Messages = {
       "10 款管理、写作、产品、研究与技术高级模板",
     ],
     loginToUpgrade: "登录后升级",
+    usageSummary: "含 1,000 credits。站内 AI 用量与部分发布功能另计 credits。",
     manageMembership: "管理 AI 与 MCP",
     active: "你的终生会员已生效",
     loading: "正在读取最新价格…",

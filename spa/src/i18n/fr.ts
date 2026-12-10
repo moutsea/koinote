@@ -205,7 +205,6 @@ export const fr: Messages = {
     },
   },
   pricing: {
-    eyebrow: "Des tarifs simples et transparents",
     title: "Une mise à niveau, une écriture sereine",
     subtitle:
       "Éditez, synchronisez, hébergez vos images, exportez et partagez gratuitement. L’offre à vie inclut MCP et l’assistant IA intégré, facturé en credits à l’usage.",
@@ -219,7 +218,6 @@ export const fr: Messages = {
       "Pour l'écriture au long cours et la collaboration avec les agents.",
     lifetimePeriod:
       "Paiement unique, accès à vie, sans renouvellement automatique",
-    recommended: "Recommandé",
     included: "Inclus",
     freeFeatures: [
       "{storage} de stockage cloud de base, plus les bonus d’invitation",
@@ -240,6 +238,7 @@ export const fr: Messages = {
       "10 modèles premium de gestion, rédaction, produit, recherche et technique",
     ],
     loginToUpgrade: "Se connecter pour passer membre",
+    usageSummary: "1 000 crédits inclus. L’assistant IA intégré et certaines actions de publication consomment des crédits.",
     manageMembership: "Gérer l’IA et MCP",
     active: "Votre accès à vie est actif",
     loading: "Chargement des tarifs actuels…",

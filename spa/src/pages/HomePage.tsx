@@ -18,6 +18,7 @@ import { PageContainer } from "../components/PageContainer";
 import { PublicFaq } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
 import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { authEntryHref } from "../loginRedirect";
 import {
   HTML_LANG,
   PAGE_STRUCTURED_DATA_ID,
@@ -144,13 +145,15 @@ export function HomePage() {
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/editor"
-              className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-              style={{ background: "var(--cinnabar)" }}
-            >
-              {t.home.ctaStart}
-            </Link>
+            {user ? (
+              <Link to="/editor" className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
+                {t.home.ctaStart}
+              </Link>
+            ) : (
+              <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
+                {t.home.ctaRegister}
+              </a>
+            )}
             <a
               href={DESKTOP_DOWNLOAD_URL}
               className="inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
@@ -162,18 +165,6 @@ export function HomePage() {
               <Download className="h-4 w-4" />
               {t.home.ctaDownload}
             </a>
-            {!user && (
-              <Link
-                to="/register"
-                className="rounded-full border px-6 py-3 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
-                style={{
-                  borderColor: "var(--ink-line)",
-                  color: "var(--ink-strong)",
-                }}
-              >
-                {t.home.ctaRegister}
-              </Link>
-            )}
           </div>
         </PageContainer>
       </section>

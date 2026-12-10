@@ -53,6 +53,7 @@ import {
 import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
+import { authEntryHref } from "../spa/src/loginRedirect";
 import { REPOSITORY_CATEGORIES, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
 import { SEO_GUARD_SCRIPT } from "./seoGuard";
@@ -338,7 +339,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         titled(t.home.features),
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
-        `<p>${link("/editor", t.home.ctaStart)} · ${link("/download", t.home.ctaDownload)}</p>`,
+        `<p>${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link("/download", t.home.ctaDownload)}</p>`,
         faq,
       ].join("");
     case "pricing": {
@@ -349,6 +350,9 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       const free = {
         storage: formatBytes(positiveBytes(quota?.freeStorageQuotaBytes) ?? DEFAULT_FREE_STORAGE_QUOTA_BYTES, ctx.locale),
       };
+      const upgrade = price && quota?.billingEnabled
+        ? authEntryHref("login", ctx.locale, `/pricing?${new URLSearchParams({ lang: ctx.locale, currency: price.currency })}`)
+        : undefined;
       const lifetime = {
         storage: formatBytes(
           positiveBytes(quota?.lifetimeStorageQuotaBytes) ?? DEFAULT_LIFETIME_STORAGE_QUOTA_BYTES,
@@ -361,12 +365,15 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         section(
           `${t.pricing.freeName} · ${formatBillingPrice(0, currency, ctx.locale)}`,
           p(t.pricing.freeDescription),
+          `<p>${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)}</p>`,
           ul(t.pricing.freeFeatures.map((item) => fill(item, free))),
         ),
         section(
           `${t.pricing.lifetimeName} · ${price ? formatBillingPrice(price.amount, price.currency, ctx.locale) : "—"}`,
           p(t.pricing.lifetimePeriod),
           p(t.pricing.lifetimeDescription),
+          p(t.pricing.usageSummary),
+          ...(upgrade ? [`<p>${link(upgrade, t.pricing.loginToUpgrade)}</p>`] : []),
           ...(!price ? [p(t.pricing.loadFailed)] : []),
           ...(price && !quota?.billingEnabled ? [p(t.pricing.unavailable)] : []),
           ul(t.pricing.lifetimeFeatures.map((item) => fill(item, lifetime))),
@@ -862,7 +869,8 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     ctx.pricing = pricing;
     const prices = ctx.pricing?.prices ?? [];
     if (prices.length > 0) {
-      ctx.membershipPrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
+      const localePrice = billingPriceFor(prices, DEFAULT_CURRENCY_BY_LOCALE[locale], prices[0]);
+      ctx.membershipPrice = billingPriceFor(prices, url.searchParams.get("currency") ?? localePrice.currency, localePrice);
     }
   }
   // 定价页的问答已由 pageBody 用 h3 渲染，这里只补 FAQPage，避免正文重复。

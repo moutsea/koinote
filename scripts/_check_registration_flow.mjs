@@ -141,6 +141,17 @@ try {
     const destination = new URL(navigations.pop(), "https://koinote.app");
     assert.equal(destination.searchParams.has("shareSignupToken"), false);
   });
+  const pricingReturn = "/pricing?lang=fr&currency=jpy";
+  await scenario(`?${new URLSearchParams({lang: "fr", redirectTo: pricingReturn})}`, async () => {
+    for (const provider of ["Google", "GitHub"]) {
+      await click(button(`continueWith${provider}`));
+      const destination = new URL(navigations.pop(), "https://koinote.app");
+      assert.equal(destination.searchParams.get("redirectTo"), pricingReturn);
+    }
+    await click(document.querySelector('[aria-controls="email-registration-form"]'));
+    await submit();
+    assert.equal(navigations.pop(), pricingReturn);
+  });
   window.localStorage = {
     getItem() { throw new Error("disabled"); },
     setItem() { throw new Error("disabled"); },

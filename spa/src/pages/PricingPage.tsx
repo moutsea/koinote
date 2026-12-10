@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Check, Coins, Crown, LoaderCircle } from "lucide-react";
 import {
   ApiError,
@@ -26,6 +26,8 @@ import { formatCreditPackPrice } from "../components/AgentCreditsCard";
 import { interpolate, useI18n } from "../i18n";
 import { formatBytes } from "../storage";
 import { openMembershipCheckout } from "../externalNavigation";
+import { authEntryHref } from "../loginRedirect";
+import { isDesktopRuntime } from "../desktop/runtime";
 
 const PRICING_KEY = ["billing-pricing"] as const;
 
@@ -34,8 +36,11 @@ export function PricingPage() {
   const queryClient = useQueryClient();
   const { t, locale } = useI18n();
   useFaqStructuredData(t.pricing.faqs);
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  const requestedCurrency = new URLSearchParams(searchStr).get("currency")?.toLowerCase();
   const [chosenCurrency, setSelectedCurrency] = useState<string>();
-  const selectedCurrency = chosenCurrency ?? DEFAULT_CURRENCY_BY_LOCALE[locale] ?? "usd";
+  const defaultCurrency = DEFAULT_CURRENCY_BY_LOCALE[locale] ?? "usd";
+  const selectedCurrency = chosenCurrency ?? (requestedCurrency && Object.values(DEFAULT_CURRENCY_BY_LOCALE).includes(requestedCurrency) ? requestedCurrency : defaultCurrency);
   const pricing = useQuery({
     queryKey: PRICING_KEY,
     queryFn: getBillingPricing,
@@ -80,7 +85,7 @@ export function PricingPage() {
   const data = pricing.data?.pricing;
   const prices = validMembershipPrices(data?.prices);
   const selectedPrice = prices.length > 0
-    ? billingPriceFor(prices, selectedCurrency, prices[0])
+    ? billingPriceFor(prices, selectedCurrency, billingPriceFor(prices, defaultCurrency, prices[0]))
     : undefined;
   const freeStorage = formatBytes(data?.freeStorageQuotaBytes ?? DEFAULT_FREE_STORAGE_QUOTA_BYTES, locale);
   const lifetimeStorage = formatBytes(data?.lifetimeStorageQuotaBytes ?? DEFAULT_LIFETIME_STORAGE_QUOTA_BYTES, locale);
@@ -90,25 +95,23 @@ export function PricingPage() {
   const active =
     membership.data?.membership.active ?? user?.membershipTier === "lifetime";
   const creditPacks = data?.creditPacks ?? [];
+  const returnSearch = new URLSearchParams({ lang: locale });
+  if (selectedPrice) returnSearch.set("currency", selectedPrice.currency);
+  const editorHref = authEntryHref("register", locale, `/editor?lang=${locale}`);
+  const upgradeHref = authEntryHref("login", locale, `/pricing?${returnSearch}`);
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <InkClouds withCinnabar />
-      <PageContainer className="relative flex-1 py-16 sm:py-20">
+      <PageContainer className="relative flex-1 py-6 sm:py-16">
         <div className="mx-auto max-w-3xl text-center">
-          <p
-            className="text-xs font-semibold uppercase tracking-[0.2em]"
-            style={{ color: "var(--cinnabar)" }}
-          >
-            {t.pricing.eyebrow}
-          </p>
           <h1
-            className="kn-heading-cn mt-4 text-3xl font-bold tracking-tight sm:text-5xl"
+            className="kn-heading-cn text-3xl font-bold tracking-tight sm:text-5xl"
             style={{ color: "var(--ink-black)" }}
           >
             {t.pricing.title}
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-7" style={{ color: "var(--ink-mid)" }}>
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 sm:mt-5 sm:text-base sm:leading-7" style={{ color: "var(--ink-mid)" }}>
             {t.pricing.subtitle}
           </p>
         </div>
@@ -125,7 +128,7 @@ export function PricingPage() {
           </p>
         )}
           <>
-            <div className="mx-auto mt-12 grid max-w-5xl gap-5 lg:grid-cols-2">
+            <div className="mx-auto mt-6 grid max-w-5xl grid-cols-2 items-start gap-2 sm:mt-10 sm:gap-5">
               <PricingCard
                 name={t.pricing.freeName}
                 description={t.pricing.freeDescription}
@@ -135,7 +138,7 @@ export function PricingPage() {
                 features={t.pricing.freeFeatures.map((feature) =>
                   interpolate(feature, { storage: freeStorage }),
                 )}
-                action={
+                action={user || isDesktopRuntime() ? (
                   <Link
                     to="/editor"
                     className="inline-flex w-full items-center justify-center rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
@@ -143,7 +146,11 @@ export function PricingPage() {
                   >
                     {t.home.ctaStart}
                   </Link>
-                }
+                ) : (
+                  <a href={editorHref} className="inline-flex w-full items-center justify-center rounded-full border px-2 py-2.5 text-center text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}>
+                    {t.home.ctaRegister}
+                  </a>
+                )}
               />
 
               <PricingCard
@@ -152,6 +159,7 @@ export function PricingPage() {
                 description={t.pricing.lifetimeDescription}
                 price={lifetimePrice}
                 period={t.pricing.lifetimePeriod}
+                summary={t.pricing.usageSummary}
                 priceControl={
                   prices.length > 1 ? (
                     <label className="mt-4 block max-w-56 text-xs" style={{ color: "var(--ink-mid)" }}>
@@ -173,7 +181,7 @@ export function PricingPage() {
                   ) : undefined
                 }
                 included={t.pricing.included}
-                badge={active ? t.membership.activeBadge : t.pricing.recommended}
+                badge={active ? t.membership.activeBadge : undefined}
                 features={t.pricing.lifetimeFeatures.map((feature) =>
                   interpolate(feature, { storage: lifetimeStorage }),
                 )}
@@ -203,15 +211,15 @@ export function PricingPage() {
                       {checkout.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
                       {checkout.isPending ? t.membership.redirecting : t.membership.purchase}
                     </button>
-                  ) : (
+                  ) : data?.billingEnabled && selectedPrice ? (
                     <a
-                      href="/login?redirectTo=%2Fpricing"
+                      href={upgradeHref}
                       className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
                       style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
                     >
                       {t.pricing.loginToUpgrade}
                     </a>
-                  )
+                  ) : null
                 }
                 note={
                   active
@@ -348,6 +356,7 @@ function PricingCard({
   description,
   price,
   period,
+  summary,
   priceControl,
   included,
   features,
@@ -360,6 +369,7 @@ function PricingCard({
   description: string;
   price: string;
   period: string;
+  summary?: string;
   priceControl?: React.ReactNode;
   included: string;
   features: string[];
@@ -369,24 +379,21 @@ function PricingCard({
   featured?: boolean;
 }) {
   return (
-    <PaperCard className={`relative flex h-full flex-col p-6 sm:p-8 ${featured ? "shadow-lg" : ""}`}>
+    <article className={`min-w-0 rounded-2xl border p-3 sm:p-8 ${featured ? "shadow-lg" : ""}`} style={{ borderColor: "var(--ink-line)", background: "var(--ink-paper-soft)" }}>
       {badge && (
         <span
-          className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold"
+          className="mb-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold"
           style={{ borderColor: "var(--ink-line)", background: "var(--ink-wash)", color: "var(--ink-strong)" }}
         >
           {featured && <Crown className="h-3.5 w-3.5" />}
           {badge}
         </span>
       )}
-      <h2 className="kn-heading-cn pr-24 text-xl font-bold" style={{ color: "var(--ink-black)" }}>
+      <h2 className="kn-heading-cn break-words text-lg font-bold sm:text-xl" style={{ color: "var(--ink-black)" }}>
         {name}
       </h2>
-      <p className="mt-2 min-h-12 text-sm leading-6" style={{ color: "var(--ink-mid)" }}>
-        {description}
-      </p>
-      <div className="mt-7">
-        <p className="text-4xl font-bold tracking-tight" style={{ color: "var(--ink-black)" }}>
+      <div className="mt-3 sm:mt-5">
+        <p className="break-words text-xl font-bold tracking-tight sm:text-4xl" style={{ color: "var(--ink-black)" }}>
           {price}
         </p>
         <p className="mt-1.5 text-xs" style={{ color: "var(--ink-faint)" }}>
@@ -394,27 +401,27 @@ function PricingCard({
         </p>
         {priceControl}
       </div>
-      <div className="mt-7 border-t pt-6" style={{ borderColor: "var(--ink-line)" }}>
-        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--ink-faint)" }}>
-          {included}
-        </p>
-        <ul className="mt-4 space-y-3">
-          {features.map((feature) => (
-            <li key={feature} className="flex items-start gap-2.5 text-sm leading-6" style={{ color: "var(--ink-strong)" }}>
-              <Check className="mt-1 h-4 w-4 shrink-0" style={{ color: "var(--ink-mid)" }} />
-              <span>{feature}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="mt-auto pt-8">
+      <div className="mt-4 [&_a]:px-2 [&_a]:text-center [&_button]:px-2 sm:[&_a]:px-5 sm:[&_button]:px-5">
         {action}
+        {summary && <p className="mt-2 text-xs leading-5" style={{ color: "var(--ink-mid)" }}>{summary}</p>}
         {note && (
           <p className="mt-3 text-center text-xs leading-5" style={{ color: "var(--ink-faint)" }}>
             {note}
           </p>
         )}
       </div>
-    </PaperCard>
+      <details className="mt-4 border-t pt-3" style={{ borderColor: "var(--ink-line)" }}>
+        <summary className="cursor-pointer text-sm font-semibold" style={{ color: "var(--ink-strong)" }}>{included}</summary>
+        <p className="mt-2 text-sm leading-6" style={{ color: "var(--ink-mid)" }}>{description}</p>
+        <ul className="mt-3 space-y-2">
+          {features.map((feature) => (
+            <li key={feature} className="flex items-start gap-1.5 break-words text-sm leading-6 sm:gap-2.5" style={{ color: "var(--ink-strong)" }}>
+              <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" style={{ color: "var(--ink-mid)" }} />
+              <span className="min-w-0">{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </article>
   );
 }

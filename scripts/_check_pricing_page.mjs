@@ -42,7 +42,7 @@ const adapters = {
   "../desktop/menu": "export const syncDesktopMenuLocale=async()=>{};",
   "@tanstack/react-router": `import {createElement} from 'react';
     export const Link=({to,search,children,...props})=>createElement('a',{href:to,...props},children);
-    export const useRouterState=({select})=>select({location:{pathname:'/pricing'}});`,
+    export const useRouterState=({select})=>select({location:{pathname:'/pricing',searchStr:window.location.search}});`,
 };
 const bundle = await build({
   stdin: { contents: `export {createElement,act} from 'react'; export {createRoot} from 'react-dom/client';
@@ -69,8 +69,8 @@ function LocaleControl() {
   return null;
 }
 let root, client;
-async function mount(locale = "en") {
-  window.location.search = `?lang=${locale}`;
+async function mount(locale = "en", query = "") {
+  window.location.search = `?lang=${locale}${query}`;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   root = createRoot(document.getElementById("root"));
   await act(async () => root.render(createElement(QueryClientProvider, { client },
@@ -109,7 +109,8 @@ try {
   await act(async () => resolveRead({ pricing }));
   pendingRead = undefined;
   await waitFor(() => content().includes("$7.49"), "price loaded");
-  assert.ok(document.querySelector('a[href="/login?redirectTo=%2Fpricing"]'));
+  const upgrade = () => new URL(document.querySelector('a[href^="/login?"]').getAttribute("href"), "https://koinote.app");
+  assert.equal(upgrade().searchParams.get("redirectTo"), "/pricing?lang=en&currency=usd");
   for (const [locale, currency] of [["zh", "cny"], ["fr", "eur"], ["ja", "jpy"], ["en", "usd"]]) {
     await act(async () => setLocale(locale));
     const source = pricing.prices.find(price => price.currency === currency);
@@ -118,15 +119,18 @@ try {
     for (const faq of messages[locale].pricing.faqs) assert.ok(content().includes(faq.answer));
     assertPricingFaq(document, messages[locale].pricing.faqs);
   }
+  await act(async () => setLocale("fr"));
+  await selectCurrency("jpy");
+  assert.equal(upgrade().searchParams.get("lang"), "fr");
+  assert.equal(upgrade().searchParams.get("redirectTo"), "/pricing?lang=fr&currency=jpy");
   await unmount();
   assert.equal(document.getElementById("koinote-faq-structured-data"), null, "离开定价页移除 FAQPage");
 
   user = { membershipTier: "free" };
-  await mount();
-  await waitFor(() => button(en.membership.purchase)?.disabled === false, "purchase is enabled");
-  await selectCurrency("jpy");
-  assert.ok(content().includes("¥1,234"));
-  await act(async () => button(en.membership.purchase).click());
+  await mount("fr", "&currency=jpy");
+  await waitFor(() => button(fr.membership.purchase)?.disabled === false, "purchase is enabled");
+  assert.ok(content().includes(formatBillingPrice(1234, "jpy", "fr")));
+  await act(async () => button(fr.membership.purchase).click());
   await waitFor(() => opened.length === 1, "checkout opened");
   assert.deepEqual(checkouts[0], ["membership", "jpy"]);
   await unmount();

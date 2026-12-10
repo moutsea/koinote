@@ -205,7 +205,6 @@ export const en: Messages = {
     },
   },
   pricing: {
-    eyebrow: "Simple, transparent pricing",
     title: "Upgrade once, write with confidence",
     subtitle:
       "Edit, sync, host images, export and share for free. Lifetime members get MCP document access and the built-in AI assistant. Platform model usage costs credits.",
@@ -218,7 +217,6 @@ export const en: Messages = {
     lifetimeDescription: "Built for long-term writing and agent collaboration.",
     lifetimePeriod:
       "One-time payment, lifetime access, no automatic renewal",
-    recommended: "Recommended",
     included: "What's included",
     freeFeatures: [
       "{storage} base cloud storage, plus invitation rewards",
@@ -239,6 +237,7 @@ export const en: Messages = {
       "10 premium management, writing, product, research and technical templates",
     ],
     loginToUpgrade: "Log in to upgrade",
+    usageSummary: "Includes 1,000 credits. In-app AI usage and some publishing actions consume credits.",
     manageMembership: "Manage AI and MCP",
     active: "Your lifetime membership is active",
     loading: "Loading current prices…",

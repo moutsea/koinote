@@ -205,7 +205,6 @@ export const ja: Messages = {
     },
   },
   pricing: {
-    eyebrow: "シンプルで透明な料金",
     title: "一度のアップグレードで、安心して書き続ける",
     subtitle:
       "編集、同期、画像ホスティング、エクスポート、共有は無料です。終身会員は MCP 文書アクセスと内蔵 AI アシスタントを利用でき、プラットフォームモデルは実際の使用量に応じて credits を消費します。",
@@ -218,7 +217,6 @@ export const ja: Messages = {
     lifetimeDescription: "長期の執筆と Agent との共同作業に。",
     lifetimePeriod:
       "一回限りの支払い、終身アクセス、自動更新なし",
-    recommended: "おすすめ",
     included: "含まれるもの",
     freeFeatures: [
       "基本クラウド容量 {storage}、招待特典は別途加算",
@@ -239,6 +237,7 @@ export const ja: Messages = {
       "管理・執筆・製品・研究・技術向けの上級テンプレート 10 種",
     ],
     loginToUpgrade: "ログインしてアップグレード",
+    usageSummary: "1,000 クレジット付き。内蔵 AI と一部の公開操作にはクレジットを消費します。",
     manageMembership: "AI と MCP を管理",
     active: "終身会員が有効です",
     loading: "最新料金を読み込み中…",

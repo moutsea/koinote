@@ -16,6 +16,7 @@ import "./globals.css";
 import { I18nProvider } from "./i18n";
 import { AppShell } from "./components/AppShell";
 import { HomePage } from "./pages/HomePage";
+import { EditorEntryPage } from "./pages/EditorEntryPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { isDesktopRuntime } from "./desktop/runtime";
 import { installDesktopSyncQueryRefresh } from "./desktop/syncQueries";
@@ -177,7 +178,7 @@ function parseEditorSearch(
 ): { create?: true } {
   return {
     create:
-      search.create === true || search.create === "1" ? true : undefined,
+      search.create === true || search.create === 1 || search.create === "1" ? true : undefined,
   };
 }
 
@@ -249,10 +250,7 @@ const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/editor",
   validateSearch: parseEditorSearch,
-  component: lazyRouteComponent(
-    () => import("./pages/EditorPage"),
-    "EditorPage",
-  ),
+  component: EditorEntryPage,
 });
 const editorDocRoute = createRoute({
   // 文档与空白工作区共享 EditorPage，关闭最后一个标签时保存层和撤销状态仍存活。
