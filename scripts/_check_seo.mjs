@@ -351,6 +351,27 @@ try {
   assert.equal((zhHTML.match(/<title>/g) ?? []).length, 1);
   assert.equal((zhHTML.match(/name="description"/g) ?? []).length, 1);
 
+  for (const [path, locale] of [["/pricing", "en"], ["/pricing?lang=fr", "fr"]]) {
+    const messages = copy[locale];
+    const { subtitle } = messages.pricing;
+    const meta = copy.publicPageMeta("pricing", messages, locale);
+    assert.equal(meta.description, subtitle, `${path} 摘要应保留完整定价文案`);
+    assert.ok(subtitle.length <= 160 && /[^.]\.$/.test(subtitle), `${path} 摘要需在 160 字符内以完整句号收尾`);
+    if (locale === "en") assert.match(subtitle, /\b(free|lifetime|MCP)\b/i);
+
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    const { document } = parseHTML(await response.text());
+    assert.equal(document.title, locale === "en" ? "Pricing — Koinote" : meta.title);
+    assert.equal(document.querySelector("h1").textContent, messages.pricing.title);
+    assert.equal(document.querySelector('link[rel="canonical"]').href, `https://koinote.app${path}`);
+    assert.equal(document.querySelector('meta[name="description"]').content, subtitle);
+    assert.equal(document.querySelector('meta[property="og:description"]').content, subtitle);
+    assert.equal(document.querySelector('meta[name="twitter:description"]').content, subtitle);
+    const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)["@graph"];
+    assert.equal(graph.find(item => item["@type"] === "SoftwareApplication").description, subtitle);
+  }
+
   // x-default：按 Accept-Language 选语言并声明 Vary
   const enHome = await get("/", { "accept-language": "en-US,en;q=0.9" });
   assert.equal(enHome.headers.get("vary"), "Accept-Language");

@@ -208,7 +208,7 @@ export const en: Messages = {
     eyebrow: "Simple, transparent pricing",
     title: "Upgrade once, write with confidence",
     subtitle:
-      "Edit, sync, host images, export and share for free. Lifetime membership unlocks MCP document access and the built-in AI assistant, with platform model usage charged in credits.",
+      "Edit, sync, host images, export and share for free. Lifetime members get MCP document access and the built-in AI assistant. Platform model usage costs credits.",
     freeName: "Free",
     freeDescription:
       "Everything needed to start writing and try the complete editor workflow.",
