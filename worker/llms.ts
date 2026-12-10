@@ -11,6 +11,7 @@ const body = [
   "## Public pages",
   "",
   "- [Koinote](https://koinote.app/)",
+  "- [Desktop downloads](https://koinote.app/download)",
   "- [Documentation](https://koinote.app/docs)",
   "- [Free Markdown templates](https://koinote.app/templates)",
   "- [MCP knowledge base](https://koinote.app/docs/mcp)",

@@ -107,6 +107,11 @@ const hubCollectionsRoute = createRoute({
   path: "/repositories/collections",
   component: lazyRouteComponent(() => import("./pages/HubCollectionsPage"), "HubCollectionsPage"),
 });
+const downloadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/download",
+  component: lazyRouteComponent(() => import("./pages/DownloadPage"), "DownloadPage"),
+});
 const docsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/docs",
@@ -481,6 +486,7 @@ const routeTree = rootRoute.addChildren([
   weeklyTemplateRoute,
   todoTemplateRoute,
   docsRoute,
+  downloadRoute,
   hubCollectionsRoute,
   mcpGuideRoute,
   mcpCodexRoute,

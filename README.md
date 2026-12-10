@@ -42,8 +42,8 @@ Koinote 是个人 AI 知识文档库：用 Markdown 写作与整理，通过 MCP
 
 ### 下载桌面客户端
 
-[官网下载入口](https://koinote.app/download)会跳转到最新 GitHub Release，提供 macOS Apple
-芯片、macOS Intel 和 Windows x64 安装包及 SHA-256 校验文件。客户端启动后通过 Cloudflare R2
+[官网下载入口](https://koinote.app/download?lang=zh)提供 macOS Apple 芯片、macOS Intel 和 Windows x64
+安装包、SHA-256 校验文件及版本说明。客户端启动后通过 Cloudflare R2
 自动检查更新，也可在账户菜单手动检查；更新包使用独立的 Tauri 签名验证。
 
 当前安装包尚未购买平台证书，macOS 只做 ad-hoc 签名，首次运行会看到安全提醒：请右键应用

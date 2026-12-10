@@ -64,7 +64,7 @@ import { Avatar } from "./Avatar";
 import { QuotaDialog } from "./QuotaDialog";
 import { AnnouncementDialog } from "./AnnouncementDialog";
 import { confirmAction } from "../confirmAction";
-import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { desktopDownloadHref } from "../desktopDownload";
 import { useStorageUsage } from "./StorageCard";
 import { GlobalSearch } from "./GlobalSearch";
 import { isDesktopRuntime } from "../desktop/runtime";
@@ -572,7 +572,7 @@ export function AppShell() {
             ) : (
               <>
                 <a
-                  href={DESKTOP_DOWNLOAD_URL}
+                  href={desktopDownloadHref(locale)}
                   className={`kn-ink-link transition ${navHidden("download") ? "hidden" : ""}`}
                 >
                   {t.nav.download}
@@ -1525,6 +1525,7 @@ function HeaderMoreMenu({
     wechatLabel: string;
   };
 }) {
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -1608,7 +1609,7 @@ function HeaderMoreMenu({
                 </HeaderDocsMenuItem>
               </div>
             ) : key === "download" ? (
-              <a key={key} href={DESKTOP_DOWNLOAD_URL} role="menuitem" onClick={close} className={itemClass} style={{ color: "var(--ink-strong)" }}>
+              <a key={key} href={desktopDownloadHref(locale)} role="menuitem" onClick={close} className={itemClass} style={{ color: "var(--ink-strong)" }}>
                 {labels.download}
               </a>
             ) : (

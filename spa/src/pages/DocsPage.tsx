@@ -17,7 +17,7 @@ import {
 import { InkClouds, PaperCard } from "../components/Ink";
 import { Logo } from "../components/Logo";
 import { PageContainer } from "../components/PageContainer";
-import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { desktopDownloadHref } from "../desktopDownload";
 import { useI18n } from "../i18n";
 import { publicWorkflows } from "../publicWorkflows";
 import { templateGallery } from "../publicTemplates";
@@ -80,7 +80,7 @@ export function DocsPage() {
               {t.docsCenter.manageDocuments}
             </Link>
             <a
-              href={DESKTOP_DOWNLOAD_URL}
+              href={desktopDownloadHref(locale)}
               className="rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-[var(--ink-wash)]"
               style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
             >

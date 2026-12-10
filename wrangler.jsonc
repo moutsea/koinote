@@ -20,6 +20,7 @@
   ],
   "r2_buckets": [
     { "binding": "AGENT_REPOSITORIES", "bucket_name": "koinote-agent-repositories" },
+    { "binding": "DESKTOP_RELEASES", "bucket_name": "koinote-desktop-releases" },
     {
       "binding": "IMAGES",
       "bucket_name": "koinote-images",
@@ -84,6 +85,7 @@
       },
       "r2_buckets": [
         { "binding": "AGENT_REPOSITORIES", "bucket_name": "koinote-agent-repositories" },
+        { "binding": "DESKTOP_RELEASES", "bucket_name": "koinote-desktop-releases" },
         {
           "binding": "IMAGES",
           "bucket_name": "koinote-images"

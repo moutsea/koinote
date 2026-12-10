@@ -56,6 +56,7 @@ import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
 import { authEntryHref } from "../spa/src/loginRedirect";
 import { PUBLIC_TEMPLATE_IDS, TEMPLATE_PAGE_IDS, publicTemplatePath, templateGallery } from "../spa/src/publicTemplates";
+import { DESKTOP_PACKAGES, DESKTOP_RELEASES_URL, desktopDownloadCopy } from "../spa/src/desktopDownload";
 import { HUB_COLLECTIONS, hubCollections } from "../spa/src/hubCollections";
 import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
@@ -298,6 +299,7 @@ function siteNav(ctx: RenderContext): string {
     ["home", t.footer.home],
     ["pricing", t.footer.pricing],
     ["docs", t.footer.docsCenter],
+    ["download", t.home.ctaDownload],
     ["templates", templateGallery[ctx.locale].title],
     ["mcpGuide", t.footer.mcpGuide],
     ["versionGuide", t.footer.versionHistoryGuide],
@@ -350,7 +352,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         titled(t.home.features),
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
-        `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link("/download", t.home.ctaDownload)}</p>`,
+        `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
         faq,
       ].join("");
     case "templates": {
@@ -409,6 +411,16 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
           t.pricing.faqTitle,
           ...t.pricing.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`),
         ),
+      ].join("");
+    }
+    case "download": {
+      const d = desktopDownloadCopy[ctx.locale];
+      return [
+        h1(d.title), p(d.description), link(localHref(ctx, "/editor"), d.web),
+        section("macOS", p(d.mac), link("/download/mac-apple", DESKTOP_PACKAGES["mac-apple"].label), " · ",
+          link("/download/mac-intel", DESKTOP_PACKAGES["mac-intel"].label)),
+        section("Windows", p(d.windows), link("/download/windows-x64", DESKTOP_PACKAGES["windows-x64"].label)),
+        section(d.installation, p(d.signatures), link("/download/checksums", d.verify), " · ", link(DESKTOP_RELEASES_URL, d.releases)),
       ].join("");
     }
     case "docs": {

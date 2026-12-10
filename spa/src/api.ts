@@ -1701,6 +1701,7 @@ export type DocumentShare = {
   token: string;
   access: ShareAccess;
   requiresPassword: boolean;
+  allowCopy?: boolean;
   /** 后端因放宽权限换了新 token，老链接已失效 —— 需要提示用户重新分享 */
   tokenRotated?: boolean;
   viewCount: number;
@@ -1732,6 +1733,7 @@ export type SharedDocument = {
   content: string;
   /** 未登录时服务端只返回前半篇；不得把预览用于全文复制。 */
   isPreview: boolean;
+  allowCopy?: boolean;
   updatedAt?: string | null;
   ownerName?: string;
   viewCount: number;
@@ -2152,7 +2154,7 @@ export function putEditorTabs(params: EditorTabs) {
 
 export async function createShare(
   docId: string,
-  params: { access: ShareAccess; password?: string },
+  params: { access: ShareAccess; password?: string; allowCopy?: boolean },
 ) {
   const desktopStore = isDesktopRuntime()
     ? await import("./desktop/offlineStore")
@@ -2229,6 +2231,12 @@ export async function revokeShare(docId: string) {
 export function getSharedDocument(token: string) {
   return apiJson<{ document?: SharedDocument; requiresPassword?: boolean }>(
     `/api/share/${encodeURIComponent(token)}`,
+  );
+}
+
+export function getShareCopyPermission(token: string) {
+  return apiJson<{ allowCopy: boolean }>(
+    `/api/share/${encodeURIComponent(token)}/copy-permission`,
   );
 }
 

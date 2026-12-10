@@ -88,7 +88,7 @@ ok(
   "文档中心提供可执行下一步",
   /to="\/editor"/.test(page) &&
     /to="\/documents"/.test(page) &&
-    /DESKTOP_DOWNLOAD_URL/.test(page),
+    /desktopDownloadHref\(locale\)/.test(page),
   "读完说明后应能直接写作、迁移或下载客户端",
 );
 ok(

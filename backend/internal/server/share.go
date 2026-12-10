@@ -110,8 +110,9 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Access   string `json:"access"`
-		Password string `json:"password"`
+		Access    string `json:"access"`
+		Password  string `json:"password"`
+		AllowCopy *bool  `json:"allowCopy"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "bad_request", "Invalid request")
@@ -133,7 +134,7 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	passwordHash := sql.NullString{}
-	if access == shareAccessPassword {
+	if access == shareAccessPassword && strings.TrimSpace(body.Password) != "" {
 		if problem := sharePasswordProblem(body.Password); problem != "" {
 			httpx.ErrorCode(w, http.StatusBadRequest, "share_password_too_short", problem)
 			return
@@ -148,14 +149,25 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 		passwordHash = sql.NullString{String: string(hashed), Valid: true}
 	}
 
-	// 现有 token 与现有口令状态都要查：是否轮换取决于「改动前有没有口令」
+	// Hold the row across the authorization lookup and update so concurrent
+	// access and copy changes always use the most recent committed share.
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		log.Printf("share begin: %v", err)
+		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
 	var existing sql.NullString
 	var existingHash sql.NullString
 	var viewCount int64
-	err := a.db.QueryRow(r.Context(), `
-		SELECT share_token, share_password_hash, share_view_count
+	var allowCopy bool
+	err = tx.QueryRow(r.Context(), `
+		SELECT share_token, share_password_hash, share_view_count, share_allow_copy
 		FROM documents WHERE doc_id = $1 AND user_id = $2 AND trashed_at IS NULL
-	`, docID, user.ID).Scan(&existing, &existingHash, &viewCount)
+		FOR UPDATE
+	`, docID, user.ID).Scan(&existing, &existingHash, &viewCount, &allowCopy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.ErrorCode(w, http.StatusNotFound, "not_found", "Document not found")
 		return
@@ -168,6 +180,19 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 
 	token := strings.TrimSpace(existing.String)
 	hadPassword := existingHash.Valid && strings.TrimSpace(existingHash.String) != ""
+	if access == shareAccessPassword && !passwordHash.Valid {
+		if token == "" || !hadPassword {
+			httpx.ErrorCode(w, http.StatusBadRequest, "share_password_too_short", sharePasswordProblem(body.Password))
+			return
+		}
+		passwordHash = existingHash
+	}
+	if token == "" {
+		allowCopy = false
+	}
+	if body.AllowCopy != nil {
+		allowCopy = *body.AllowCopy
+	}
 	rotated := shouldRotateShareToken(token, hadPassword, passwordHash.Valid)
 
 	if token == "" || rotated {
@@ -185,12 +210,12 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 		hashArg = passwordHash.String
 	}
 
-	updated, err := a.db.Exec(r.Context(), `
+	updated, err := tx.Exec(r.Context(), `
 		UPDATE documents
 		SET share_token = $3, share_access = $4, share_password_hash = $5,
-		    shared_at = COALESCE(shared_at, now())
+		    shared_at = COALESCE(shared_at, now()), share_allow_copy = $6
 		WHERE doc_id = $1 AND user_id = $2 AND trashed_at IS NULL
-	`, docID, user.ID, token, access, hashArg)
+	`, docID, user.ID, token, access, hashArg, allowCopy)
 	if err != nil {
 		log.Printf("share create: %v", err)
 		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
@@ -201,6 +226,11 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusNotFound, "not_found", "Document not found")
 		return
 	}
+	if err := tx.Commit(r.Context()); err != nil {
+		log.Printf("share commit: %v", err)
+		httpx.ErrorCode(w, http.StatusInternalServerError, "server_error", "Server error, please try again later")
+		return
+	}
 	a.recordProductMilestone(r.Context(), user.ID, milestoneFirstShare, productMilestoneDetails{Detail: access})
 
 	httpx.JSON(w, http.StatusOK, map[string]any{
@@ -209,6 +239,7 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 			"access":           access,
 			"requiresPassword": passwordHash.Valid,
 			"viewCount":        viewCount,
+			"allowCopy":        allowCopy,
 			// 轮换必须回传：用户可能已经把老链接发给别人了，
 			// 界面得告诉他老链接已失效，需要重新分享。
 			"tokenRotated": rotated,
@@ -233,7 +264,7 @@ func (a *App) shareRevoke(w http.ResponseWriter, r *http.Request) {
 	tag, err := a.db.Exec(r.Context(), `
 		UPDATE documents
 		SET share_token = NULL, share_access = NULL,
-		    share_password_hash = NULL, shared_at = NULL
+		    share_password_hash = NULL, shared_at = NULL, share_allow_copy = false
 		WHERE doc_id = $1 AND user_id = $2 AND trashed_at IS NULL
 	`, docID, user.ID)
 	if err != nil {
@@ -261,6 +292,7 @@ type sharedDocument struct {
 	UpdatedAt    *time.Time
 	OwnerName    sql.NullString
 	ViewCount    int64
+	AllowCopy    bool
 }
 
 func (a *App) sharedDocumentByToken(ctx context.Context, token string) (sharedDocument, error) {
@@ -268,14 +300,14 @@ func (a *App) sharedDocumentByToken(ctx context.Context, token string) (sharedDo
 	var access sql.NullString
 	err := a.db.QueryRow(ctx, `
 		SELECT d.id, d.title, d.theme, d.content, d.share_access, d.share_password_hash,
-		       d.updated_at, COALESCE(u.nickname, u.username), d.share_view_count
+		       d.updated_at, COALESCE(u.nickname, u.username), d.share_view_count, d.share_allow_copy
 		FROM documents d
 		JOIN users u ON u.id = d.user_id
 		WHERE d.share_token = $1 AND d.trashed_at IS NULL
 		LIMIT 1
 	`, token).Scan(
 		&doc.ID, &doc.Title, &doc.Theme, &doc.Content, &access, &doc.PasswordHash,
-		&doc.UpdatedAt, &doc.OwnerName, &doc.ViewCount,
+		&doc.UpdatedAt, &doc.OwnerName, &doc.ViewCount, &doc.AllowCopy,
 	)
 	doc.Access = normalizeShareAccess(access.String)
 	return doc, err
@@ -312,6 +344,30 @@ func (a *App) shareGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeSharedDocument(w, doc, !a.authenticatedShareViewer(r))
+}
+
+// shareCopyPermission rechecks current consent without returning document content
+// or changing the viewer's access to protected shares.
+func (a *App) shareCopyPermission(w http.ResponseWriter, r *http.Request) {
+	r, finish, allowed := a.beginShareRead(w, r)
+	if !allowed {
+		return
+	}
+	defer finish()
+	if !a.authenticatedShareViewer(r) {
+		httpx.ErrorCode(w, http.StatusUnauthorized, "unauthorized", "Sign in to copy")
+		return
+	}
+	var allowCopy bool
+	err := a.db.QueryRow(r.Context(), `
+		SELECT share_allow_copy FROM documents
+		WHERE share_token = $1 AND trashed_at IS NULL
+	`, r.PathValue("token")).Scan(&allowCopy)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		writeShareReadError(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]bool{"allowCopy": allowCopy})
 }
 
 // shareVerify 校验口令后返回正文。两层限流防爆破。
@@ -440,6 +496,7 @@ func writeSharedDocument(w http.ResponseWriter, doc sharedDocument, preview bool
 			"theme":     doc.Theme,
 			"content":   content,
 			"isPreview": preview,
+			"allowCopy": doc.AllowCopy,
 			"updatedAt": doc.UpdatedAt,
 			"ownerName": strings.TrimSpace(doc.OwnerName.String),
 			"viewCount": doc.ViewCount,

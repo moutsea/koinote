@@ -6,11 +6,19 @@ const baseHTML =
   '<!doctype html><html lang="en"><head><title>Koinote</title><meta name="description" content="base"></head><body></body></html>';
 const originalFetch = globalThis.fetch;
 
+let releaseVersion = "1.1.29";
+
 function env() {
   return {
     BACKEND_URL: "https://backend.example",
     BACKEND_INTERNAL_TOKEN: "internal",
     IMAGE_PUBLIC_BASE: "https://img.koinote.app",
+    DESKTOP_RELEASES: {
+      async get(key) {
+        assert.equal(key, "desktop-updates/latest.json");
+        return { json: async () => ({ version: releaseVersion }) };
+      },
+    },
     ASSETS: {
       fetch: async () =>
         new Response(baseHTML, { headers: { "content-type": "text/html" } }),
@@ -19,15 +27,28 @@ function env() {
 }
 
 try {
-  const downloadResponse = await worker.fetch(
-    new Request("https://koinote.app/download"),
-    env(),
-  );
-  assert.equal(downloadResponse.status, 302);
-  assert.equal(
-    downloadResponse.headers.get("location"),
-    "https://github.com/moutsea/koinote/releases/latest",
-  );
+  const downloadPage = await worker.fetch(new Request("https://koinote.app/download?lang=en"), env());
+  assert.equal(downloadPage.status, 200);
+  assert.match(await downloadPage.text(), /Download Koinote for desktop/);
+  for (const [key, name] of Object.entries({
+    "mac-apple": "Koinote_1.1.29_aarch64.dmg",
+    "mac-intel": "Koinote_1.1.29_x64.dmg",
+    "windows-x64": "Koinote_1.1.29_x64-setup.exe",
+    checksums: "SHA256SUMS.txt",
+  })) {
+    const result = await worker.fetch(new Request(`https://koinote.app/download/${key}?next=https://example.net`, { method: "HEAD" }), env());
+    assert.equal(result.status, 302);
+    assert.equal(result.headers.get("location"), key === "checksums"
+      ? `https://github.com/moutsea/koinote/releases/download/desktop-v1.1.29/${name}`
+      : `https://downloads.koinote.app/desktop-updates/${name}`);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    assert.equal(result.headers.get("x-robots-tag"), "noindex");
+  }
+  releaseVersion = "../external";
+  const unavailable = await worker.fetch(new Request("https://koinote.app/download/mac-intel"), env());
+  assert.equal(unavailable.headers.get("location"), "https://github.com/moutsea/koinote/releases/latest");
+  const unknown = await worker.fetch(new Request("https://koinote.app/download/toString"), env());
+  assert.equal(unknown.status, 404);
 
   globalThis.fetch = async (request) => {
     assert.equal(

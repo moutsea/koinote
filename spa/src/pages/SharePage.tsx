@@ -1,3 +1,5 @@
+import { authEntryHref } from "../loginRedirect";
+import { shareCopy } from "../shareCopy";
 import { shareRegistrationHref } from "../registrationAttribution";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +9,7 @@ import { Copy, Eye, FileText, LoaderCircle, Lock, LogIn } from "lucide-react";
 import {
   ApiError,
   getSharedDocument,
+  getShareCopyPermission,
   verifySharePassword,
   type SharedDocument,
 } from "../api";
@@ -141,7 +144,7 @@ function ShareReader({ token, viewerKey, revocationVersion }: {
     return <Centered>{t.editor.loading}</Centered>;
   }
 
-  return <SharedView key={`${token}:${viewerKey}:${shared.isPreview}`} shared={shared} />;
+  return <SharedView key={`${token}:${viewerKey}:${shared.isPreview}`} token={token!} shared={shared} />;
 }
 
 function PasswordGate({
@@ -227,13 +230,17 @@ function PasswordGate({
   );
 }
 
-function SharedView({ shared }: { shared: SharedDocument }) {
+function SharedView({ shared, token }: { shared: SharedDocument; token: string }) {
   const { t, locale } = useI18n();
   const session = useSession();
   const navigate = useNavigate();
   const [copying, setCopying] = useState(false);
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [copyDisabled, setCopyDisabled] = useState(false);
+  const copy = shareCopy[locale];
+  const canCopy = shared.allowCopy === true && !copyDisabled;
+  const returnPath = `${window.location.pathname}?lang=${locale}`;
 
   const extensions = useMemo(() => createEditorExtensions(""), []);
   const normalizedContent = useMemo(
@@ -268,14 +275,22 @@ function SharedView({ shared }: { shared: SharedDocument }) {
   }, [shared.title, t.editor.untitled]);
 
   async function copyToMine() {
+    const owner = session.data?.user?.authUserId;
+    if (!owner || !canCopy || shared.isPreview || copying) return;
     setCopying(true);
     setCopyError(null);
     setCopyNotice(null);
     try {
+      const permission = await getShareCopyPermission(token);
+      if (!permission.allowCopy) {
+        setCopyDisabled(true);
+        setCopyError(copy.unavailable);
+        return;
+      }
       const result = await copySharedDocument({
         ...shared,
         content: normalizedContent,
-      });
+      }, owner);
       setCopyNotice(t.editor.copiedToMine);
       await navigate({
         to: "/editor/$docId",
@@ -350,14 +365,14 @@ function SharedView({ shared }: { shared: SharedDocument }) {
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <a
-              href={shareRegistrationHref(window.location.pathname)}
+              href={shareRegistrationHref(window.location.pathname, locale)}
               className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
               style={{ background: "var(--cinnabar)" }}
             >
-              {t.editor.sharedReadFull}
+              {canCopy ? copy.signup : t.editor.sharedReadFull}
             </a>
             <a
-              href={`/login?redirectTo=${encodeURIComponent(window.location.pathname)}`}
+              href={authEntryHref("login", locale, returnPath)}
               className="inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
               style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
             >
@@ -375,7 +390,7 @@ function SharedView({ shared }: { shared: SharedDocument }) {
         style={{ borderColor: "var(--ink-line)" }}
       >
         <InkSeal className="h-8 px-0.5 text-[10px]" />
-        {!shared.isPreview && session.data?.user ? (
+        {!shared.isPreview && session.data?.user && canCopy ? (
           <button
             type="button"
             onClick={() => void copyToMine()}
@@ -390,7 +405,7 @@ function SharedView({ shared }: { shared: SharedDocument }) {
             )}
             {copying ? t.editor.copyingToMine : t.editor.copyToMine}
           </button>
-        ) : !shared.isPreview ? (
+        ) : !shared.isPreview && !session.data?.user ? (
           <>
             <p
               className="max-w-md text-sm leading-6"
@@ -399,20 +414,20 @@ function SharedView({ shared }: { shared: SharedDocument }) {
               {t.editor.sharedSignupPrompt}
             </p>
             <a
-              href={shareRegistrationHref(window.location.pathname)}
+              href={shareRegistrationHref(window.location.pathname, locale)}
               className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
               style={{ background: "var(--cinnabar)" }}
             >
               {t.editor.sharedSignup}
             </a>
-            <a
-              href={`/login?redirectTo=${encodeURIComponent(window.location.pathname)}`}
+            {canCopy && <a
+              href={authEntryHref("login", locale, returnPath)}
               className="inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
               style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
             >
               <Copy className="h-4 w-4" />
               {t.editor.loginToCopy}
-            </a>
+            </a>}
           </>
         ) : null}
         {copyNotice && (

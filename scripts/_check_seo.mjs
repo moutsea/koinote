@@ -227,7 +227,7 @@ try {
   assert.equal(sitemap.headers.get("cache-control"), "no-store");
   const sitemapXml = await sitemap.text();
   const publicPaths = [
-    "/", "/pricing", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
+    "/", "/pricing", "/download", "/docs", "/docs/mcp", "/docs/version-history", "/docs/ai-assistant",
     "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog",
     "/privacy", "/terms", "/cookies", "/repositories", "/repositories/collections",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",

@@ -1,3 +1,5 @@
+import type { Locale } from "./i18n/types";
+
 const storageKey = "koinote_registration_first_touch_v1";
 const campaignLabel = /^[A-Za-z0-9_-]{1,128}$/;
 const shareToken = /^[a-f0-9]{32}$/;
@@ -15,7 +17,7 @@ export type RegistrationFirstTouch = {
 };
 
 const staticPaths = new Set([
-  "/", "/pricing", "/docs", "/docs/mcp", "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw", "/docs/version-history", "/docs/ai-optimization",
+  "/", "/pricing", "/download", "/docs", "/docs/mcp", "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw", "/docs/version-history", "/docs/ai-optimization",
   "/docs/ai-optimization/case", "/docs/ai-assistant", "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog", "/editor",
   "/login", "/register", "/desktop/authorize", "/billing/desktop-return", "/dashboard",
   "/settings", "/repositories", "/agent/workspaces", "/space/settings", "/agent/settings",
@@ -106,8 +108,10 @@ async function captureFirstTouch(): Promise<void> {
   } catch { /* 存储不可用时省略归因，注册仍正常进行。 */ }
 }
 
-export function shareRegistrationHref(path: string): string {
-  const search = new URLSearchParams({ redirectTo: path });
+export function shareRegistrationHref(path: string, locale?: Locale): string {
+  const redirectTo = locale ? `${path}?lang=${locale}` : path;
+  const search = new URLSearchParams({ redirectTo });
+  if (locale) search.set("lang", locale);
   const token = path.match(/^\/share\/([a-f0-9]{32})\/?$/)?.[1];
   if (token) search.set("shareSignupToken", token);
   return `/register?${search}`;

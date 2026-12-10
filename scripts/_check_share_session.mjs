@@ -71,7 +71,7 @@ try {
   const full = { title: "Article", content: "VISIBLE HALF — HIDDEN HALF", isPreview: false, viewCount: 1 };
   const preview = { ...full, content: "VISIBLE HALF", isPreview: true };
   const shareKey = ["share", "abcdef0123456789abcdef0123456789", user.authUserId];
-  let sessionStatus, protectedShare, delayedVerification, delayedShare, delayedSession, shareFailure;
+  let sessionStatus, protectedShare, delayedVerification, delayedShare, delayedSession, shareFailure, copyAllowed;
   const response = (value, status = 200) => new Response(JSON.stringify(value), { status });
   globalThis.fetch = async (path) => {
     if (path === "/api/auth/session") {
@@ -83,6 +83,7 @@ try {
       if (sessionStatus === "offline") throw new TypeError("Failed to fetch");
       return sessionStatus === 200 ? response({ user }) : response({ error: "rejected" }, sessionStatus);
     }
+    if (path === "/api/share/abcdef0123456789abcdef0123456789/copy-permission") return response({ allowCopy: copyAllowed });
     if (path === "/api/share/abcdef0123456789abcdef0123456789/verify") {
       if (delayedVerification) return delayedVerification;
       return response({ document: sessionStatus === 200 ? full : preview });
@@ -314,7 +315,7 @@ try {
       assert.equal(registrations[0].textContent, label);
       const url = new URL(registrations[0].getAttribute("href"), "https://koinote.app");
       assert.equal(url.searchParams.get("shareSignupToken"), "abcdef0123456789abcdef0123456789");
-      assert.equal(url.searchParams.get("redirectTo"), "/share/abcdef0123456789abcdef0123456789");
+      assert.equal(url.searchParams.get("redirectTo"), "/share/abcdef0123456789abcdef0123456789?lang=en");
       for (const link of document.querySelectorAll('a[href^="/login?"]')) {
         assert.equal(link.getAttribute("href").includes("shareSignupToken"), false);
       }
@@ -326,6 +327,17 @@ try {
     await waitFor(hasFull);
     assertRegistrationCTA("sharedSignup");
   }, 401);
+
+  await scenario(false, async (qc) => {
+    const copyButton = () => [...document.querySelectorAll("button")].find((item) => item.textContent === "copyToMine");
+    assert.equal(copyButton(), undefined);
+    await flush(() => qc.setQueryData(shareKey, { document: { ...full, allowCopy: true } }));
+    await waitFor(copyButton);
+    copyAllowed = false;
+    await flush(() => copyButton().dispatchEvent(new window.Event("click", { bubbles: true })));
+    await waitFor(() => document.querySelector('[role="alert"]')?.textContent.includes("Copying is no longer enabled"));
+    assert.equal(copyButton(), undefined);
+  });
 
   console.log("share session checks passed (expiry, re-login, transient errors, guest-key unlocks, previews, in-flight responses, throttling and retry)");
 } finally {

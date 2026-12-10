@@ -2,6 +2,7 @@
 // 避免两边各写一套、改了一边另一边静默过期。
 // 只依赖 i18n 的类型，不碰 window/document，Worker 里也能直接引用。
 import { LOCALES, type FaqEntry, type Locale, type Messages } from "./i18n/types";
+import { desktopDownloadCopy } from "./desktopDownload";
 import { hubCollections } from "./hubCollections";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
@@ -14,6 +15,7 @@ export type PublicPage =
   | "templates"
   | "home"
   | "pricing"
+  | "download"
   | "docs"
   | "mcpGuide"
   | "versionGuide"
@@ -31,6 +33,7 @@ export type PublicPage =
 export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   home: "/",
   pricing: "/pricing",
+  download: "/download",
   templates: "/templates",
   ...PUBLIC_TEMPLATE_PATHS,
   docs: "/docs",
@@ -130,6 +133,10 @@ export function publicPageMeta(
       return { title: defaultSiteTitle(locale), description: clipDescription(t.home.subtitle) };
     case "pricing":
       return page(t.footer.pricing, null, t.pricing.subtitle);
+    case "download": {
+      const copy = desktopDownloadCopy[locale];
+      return page(copy.title, null, copy.description);
+    }
     case "templates": {
       const copy = templateGallery[locale];
       return page(copy.title, null, copy.description);

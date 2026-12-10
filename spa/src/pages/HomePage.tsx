@@ -17,7 +17,7 @@ import { LOCALES, useI18n } from "../i18n";
 import { PageContainer } from "../components/PageContainer";
 import { PublicFaq } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
-import { DESKTOP_DOWNLOAD_URL } from "../desktopDownload";
+import { desktopDownloadHref } from "../desktopDownload";
 import { authEntryHref } from "../loginRedirect";
 import { templateGallery } from "../publicTemplates";
 import {
@@ -161,7 +161,7 @@ export function HomePage() {
               </>
             )}
             <a
-              href={DESKTOP_DOWNLOAD_URL}
+              href={desktopDownloadHref(locale)}
               className="inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]"
               style={{
                 borderColor: "var(--ink-line)",

@@ -41,9 +41,8 @@ The repository also contains a stable macOS / Windows client (1.0.0) built with 
 local SQLite first and syncs when the network returns. Sign-in stays in the system browser and
 returns a short-lived desktop session through `koinote://auth` with PKCE.
 
-Download the desktop client through the [Koinote download link](https://koinote.app/download),
-which redirects to the latest GitHub Release. Releases include macOS Apple Silicon, macOS Intel,
-and Windows x64 installers plus SHA-256 checksums. The client checks the Cloudflare R2 update
+The [Koinote download page](https://koinote.app/download?lang=en) lists macOS Apple Silicon,
+macOS Intel and Windows x64 installers, SHA-256 checksums and release notes. The client checks the Cloudflare R2 update
 service automatically. Current installers do not yet use paid platform
 certificates. macOS builds are ad-hoc signed but do not have Apple Developer ID signing or
 notarization, so macOS will still show a security warning on first launch. Updates may also prompt for keychain access again. If saved sign-in credentials cannot be read, the client offers a retry: unlock the login keychain and allow Koinote when macOS asks. A stable Apple Developer ID signing identity is needed for consistent app identity across releases; Tauri updater signatures do not replace it.
