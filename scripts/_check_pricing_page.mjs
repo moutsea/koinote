@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { parseHTML } from "linkedom";
+import { assertPricingFaq } from "./_assert_public_faq.mjs";
 
 const require = createRequire(import.meta.url);
 const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
@@ -98,7 +99,10 @@ async function selectCurrency(currency) {
 try {
   let resolveRead;
   pendingRead = new Promise(resolve => { resolveRead = resolve; });
+  document.head.innerHTML = '<script id="koinote-faq-structured-data" type="application/ld+json">{"@type":"FAQPage","mainEntity":[]}</script>';
   await mount();
+  assertPricingFaq(document, en.pricing.faqs);
+  assert.equal(document.querySelectorAll("#koinote-faq-structured-data").length, 1, "接管 Worker 首屏的脚本而不是重复插入");
   assert.ok(content().includes(en.pricing.loading));
   assert.ok(content().includes(en.pricing.freeFeatures[1]));
   assert.ok(content().includes(en.pricing.faqs[0].answer), "FAQ remains readable during loading");
@@ -112,8 +116,10 @@ try {
     assert.ok(content().includes(formatBillingPrice(source.amount, currency, locale)), "locale controls default currency");
     assert.ok(content().includes(formatBillingPrice(0, currency, locale)));
     for (const faq of messages[locale].pricing.faqs) assert.ok(content().includes(faq.answer));
+    assertPricingFaq(document, messages[locale].pricing.faqs);
   }
   await unmount();
+  assert.equal(document.getElementById("koinote-faq-structured-data"), null, "离开定价页移除 FAQPage");
 
   user = { membershipTier: "free" };
   await mount();
