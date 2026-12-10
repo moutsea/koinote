@@ -7,7 +7,10 @@ try {
     stdin: { resolveDir: process.cwd(), contents: `
       export { ApiError } from "./spa/src/api";
       export { githubImportErrorMessage, importGitHubAgentRepository } from "./spa/src/agentGitHubImport";
-      export { agentWorkspace, agentWorkspaceZh, agentWorkspaceFr, agentWorkspaceJa } from "./spa/src/i18n/agentWorkspace";
+      export { agentWorkspace } from "./spa/src/i18n/agentWorkspace.en";
+      export { agentWorkspaceZh } from "./spa/src/i18n/agentWorkspace.zh";
+      export { agentWorkspaceFr } from "./spa/src/i18n/agentWorkspace.fr";
+      export { agentWorkspaceJa } from "./spa/src/i18n/agentWorkspace.ja";
     ` }, bundle: true, write: false, format: "esm", platform: "node",
   });
   const { ApiError, githubImportErrorMessage, importGitHubAgentRepository, agentWorkspace, agentWorkspaceZh, agentWorkspaceFr, agentWorkspaceJa } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);

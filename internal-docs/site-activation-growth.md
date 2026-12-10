@@ -72,3 +72,9 @@
 - **X**。Connect Codex or Claude Code to your Markdown notes. Start with a read-only token and a test note, then verify what your agent can access. The guide includes first tasks to try. Document MCP requires lifetime membership. [MCP setup](https://koinote.app/docs/mcp?lang=en&utm_source=x&utm_medium=owned&utm_campaign=mcp_first_task)
 
 稿件保留在内部文档。发布范围为 Koinote 和已授权的仓库 README。
+
+## 上线前总复核
+
+- 完整前端套件发现 GitHub 导入测试仍引用拆分前的单个仓库词典。已更新测试入口，继续对四套实际词典断言服务端不可用提示与既有错误映射。
+- 核查 0132 和 0133 的升级顺序、旧分享默认值、备份恢复、R2 桶绑定、Worker 与前端路由回落、跟踪 URL 规范化。现有主线工作流先部署并验活后端，再替换备份容器和发布 Worker。
+- 生产验收依 CI 和 Deploy 的同一提交运行结果，使用公开页面、资源响应和只读接口验证；浏览器性能复验拦截分析请求，注册、复制和支付等写操作在隔离环境完成。
