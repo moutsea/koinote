@@ -37,6 +37,21 @@ test("API proxy replaces forged origin/identity/forwarding headers", async t => 
   assert.equal(response.headers.get("x-koinote-origin-token"), null);
 });
 
+test("admin stats preserves the selected window, HTTP status and no-store", async t => {
+  let status;
+  mockFetch(t, async (input, init) => {
+    const { url } = backendRequest(input, init);
+    assert.equal(url.pathname, "/api/admin/stats");
+    assert.equal(url.search, "?funnelDays=7");
+    return Response.json({}, { status, headers: { "cache-control": "no-store" } });
+  });
+  for (status of [200, 400, 401, 403, 500]) {
+    const response = await worker.fetch(new Request("https://app.example/api/admin/stats?funnelDays=7"), environment());
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+});
+
 test("blocked sources cannot reach backend or internal storage routes", async t => {
   mockFetch(t, async () => { throw new Error("blocked request reached an upstream"); });
   const env = { ...environment(), SECURITY_BLOCKED_IPS: " 192.0.2.7, 45.137.180.141 " };

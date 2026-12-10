@@ -112,6 +112,9 @@ func readAdminActivationHTTP(t *testing.T, server *httptest.Server, app *App, us
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("HTTP status=%d body=%s", response.StatusCode, body)
 	}
+	if response.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("admin stats response must not be cached, Cache-Control=%q", response.Header.Get("Cache-Control"))
+	}
 	var stats adminStatsResponse
 	if err := json.Unmarshal(body, &stats); err != nil {
 		t.Fatal(err)
@@ -199,7 +202,7 @@ func TestAdminActivationHTTPWindows(t *testing.T) {
 				}
 			}
 			seedAdminActivationGate(t, app, inside, "mcp", asOf.Add(-time.Microsecond))
-			funnel, err := app.loadAdminFunnel(context.Background())
+			funnel, err := app.loadAdminFunnel(context.Background(), adminFunnelWindow{Cumulative: true, To: asOf.UTC(), TimeZone: app.cfg.TimeZone})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -209,6 +212,9 @@ func TestAdminActivationHTTPWindows(t *testing.T) {
 			}
 			stats, body := readAdminActivationHTTP(t, server, app, admin, fmt.Sprintf("?activationDays=%d", days))
 			got := stats.Activation
+			if !stats.Funnel.Window.Cumulative || stats.Funnel.Window.From != nil || !stats.Funnel.Window.To.Equal(asOf) {
+				t.Errorf("omitted funnelDays must report cumulative counts: %+v", stats.Funnel.Window)
+			}
 			if got.Error != "" || got.Days != days || !got.From.Equal(start) || !got.AsOf.Equal(asOf) || got.AsOf.Location() != time.UTC || !stats.GeneratedAt.Equal(got.AsOf) {
 				t.Fatalf("window/asOf mismatch: %+v", got)
 			}
@@ -250,7 +256,9 @@ func TestAdminActivationHTTPWindows(t *testing.T) {
 			}
 			// pgx uses time.Local while JSON can decode the same instant as UTC.
 			// Compare the timestamp semantically and every retention count exactly.
-			if stats.Funnel != funnel ||
+			funnelWindow := stats.Funnel
+			funnelWindow.Window = funnel.Window
+			if !reflect.DeepEqual(funnelWindow, funnel) ||
 				!stats.Retention.TrackingStartedAt.Equal(retention.TrackingStartedAt) ||
 				stats.Retention.Day1 != retention.Day1 || stats.Retention.Day7 != retention.Day7 || stats.Retention.Day30 != retention.Day30 {
 				t.Errorf("legacy funnel=%+v want=%+v retention=%+v want=%+v", stats.Funnel, funnel, stats.Retention, retention)
@@ -288,16 +296,37 @@ func TestAdminActivationRoutesAndRecovery(t *testing.T) {
 			}
 		})
 	}
+	for _, query := range []string{"?funnelDays=0", "?funnelDays=14", "?funnelDays=7.0", "?funnelDays=07", "?funnelDays=", "?funnelDays=7&funnelDays=28"} {
+		t.Run("funnel"+query, func(t *testing.T) {
+			response := adminRequestPath(app, admin.AuthUserID, "/api/admin/stats"+query)
+			if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid_funnel_days") {
+				t.Fatalf("invalid funnel parameter: %d %s", response.Code, response.Body.String())
+			}
+			if response.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("invalid funnel response must not be cached, Cache-Control=%q", response.Header().Get("Cache-Control"))
+			}
+		})
+	}
+	if rec := adminRequestPath(app, admin.AuthUserID, "/api/admin/stats?funnelDays=%zz"); rec.Code != http.StatusBadRequest || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("invalid encoded window must return 400 with no-store, got %d %q", rec.Code, rec.Header().Get("Cache-Control"))
+	}
 	for _, query := range []string{"", "?activationDays=7", "?activationDays=invalid"} {
 		if rec := doRequest(app, http.MethodGet, "/api/admin/stats"+query); rec.Code != http.StatusUnauthorized {
 			t.Errorf("anonymous status = %d", rec.Code)
+		} else if rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("anonymous admin response must not be cached, Cache-Control=%q", rec.Header().Get("Cache-Control"))
 		}
 		if rec := adminRequestPath(app, normal.AuthUserID, "/api/admin/stats"+query); rec.Code != http.StatusForbidden {
 			t.Errorf("non-admin status = %d", rec.Code)
+		} else if rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("non-admin response must not be cached, Cache-Control=%q", rec.Header().Get("Cache-Control"))
 		}
 	}
 	stats, _ := readAdminActivationHTTP(t, server, app, admin, "")
 	got := stats.Activation
+	if stats.Funnel.Registered != 0 || stats.Funnel.FirstDocument != 0 || len(stats.Funnel.Sources) != len(adminFunnelEvents) {
+		t.Fatalf("empty funnel counts or source enums = %+v", stats.Funnel)
+	}
 	if got.Days != 28 || got.Error != "" || got.Cohort.Registered != 0 || got.Cohort.Activated != 0 || got.FeatureUsers != 0 {
 		t.Fatalf("empty cohort/counts = %+v", got)
 	}
@@ -333,7 +362,8 @@ func TestAdminActivationRoutesAndRecovery(t *testing.T) {
 	log.SetOutput(&logs)
 	defer log.SetOutput(previousLog)
 	failed, _ := readAdminActivationHTTP(t, server, app, admin, "?activationDays=7")
-	if failed.Activation.Error != "unavailable" || failed.Activation.Events != nil || failed.Funnel != stats.Funnel {
+	failed.Funnel.Window.To = stats.Funnel.Window.To // Each HTTP response has its own generation time.
+	if failed.Activation.Error != "unavailable" || failed.Activation.Events != nil || !reflect.DeepEqual(failed.Funnel, stats.Funnel) {
 		t.Fatalf("query failure must preserve old stats and report an error: %+v", failed.Activation)
 	}
 	if !strings.Contains(logs.String(), "admin activation: query_failed") || strings.Contains(logs.String(), "product_feature_gate_hits") {

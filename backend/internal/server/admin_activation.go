@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"net/url"
 	"time"
 )
 
@@ -35,26 +34,6 @@ type adminActivationStats struct {
 	Clients           map[string]int64        `json:"clients"`
 	Cohort            adminActivationCohort   `json:"cohort"`
 	Error             string                  `json:"error,omitempty"`
-}
-
-func adminActivationDays(query url.Values) (int, bool) {
-	values, present := query["activationDays"]
-	if !present {
-		return 28, true
-	}
-	if len(values) != 1 {
-		return 0, false
-	}
-	switch values[0] {
-	case "7":
-		return 7, true
-	case "28":
-		return 28, true
-	case "90":
-		return 90, true
-	default:
-		return 0, false
-	}
 }
 
 func (a *App) loadAdminActivation(ctx context.Context, days int, asOf time.Time) (adminActivationStats, error) {

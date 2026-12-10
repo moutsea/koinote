@@ -31,6 +31,7 @@ import {
   getAdminFeedback,
   getAdminServerStatus,
   getAdminStats,
+  type AdminFunnelDays,
   type AdminServerStatus,
   type AdminStats,
 } from "../api";
@@ -68,10 +69,11 @@ export function AdminPage() {
   const queryClient = useQueryClient();
   const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [funnelDays, setFunnelDays] = useState<AdminFunnelDays>(28);
   const user = session.data?.user;
   const stats = useQuery({
-    queryKey: ["admin-stats"],
-    queryFn: getAdminStats,
+    queryKey: ["admin-stats", funnelDays],
+    queryFn: () => getAdminStats(funnelDays),
     enabled: Boolean(user?.isAdmin),
     staleTime: 30_000,
     retry: false,
@@ -187,6 +189,37 @@ export function AdminPage() {
         aria-labelledby={`admin-tab-${activeTab}`}
         className="mt-6"
       >
+        {activeTab === "growth" && <AdminActivationPanel />}
+        {activeTab === "growth" && (
+          <section className="my-8">
+            <SectionTitle
+              icon={<MousePointerClick className="h-5 w-5" />}
+              title={t.admin.funnel}
+            />
+            <p className="mt-1 text-xs" style={{ color: "var(--ink-faint)" }}>
+              {t.admin.funnelHint}
+            </p>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.admin.funnelWindow}>
+              {([7, 28, 90] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={funnelDays === option}
+                  onClick={() => setFunnelDays(option)}
+                  className="rounded-full border px-4 py-2 text-sm font-medium transition hover:bg-[var(--ink-wash-strong)]"
+                  style={{
+                    borderColor: funnelDays === option ? "var(--ink-strong)" : "var(--ink-line)",
+                    color: funnelDays === option ? "var(--ink-strong)" : "var(--ink-mid)",
+                    background: funnelDays === option ? "var(--ink-wash)" : "transparent",
+                  }}
+                >
+                  {interpolate(t.admin.funnelDays, { days: String(option) })}
+                </button>
+              ))}
+            </div>
+            {stats.data && !stats.isError && <FunnelOverview stats={stats.data} locale={locale} />}
+          </section>
+        )}
         {activeTab === "llm-settings" ? (
           <AdminLLMSettingsPanel />
         ) : activeTab === "system-repositories" ? (
@@ -469,18 +502,6 @@ function AdminContent({
 
       {activeTab === "growth" && (
         <>
-          <AdminActivationPanel />
-          <section>
-            <SectionTitle
-              icon={<MousePointerClick className="h-5 w-5" />}
-              title={t.admin.funnel}
-            />
-            <p className="mt-1 text-xs" style={{ color: "var(--ink-faint)" }}>
-              {t.admin.funnelHint}
-            </p>
-            <FunnelOverview stats={stats} locale={locale} />
-          </section>
-
           <section>
             <SectionTitle
               icon={<UserCheck className="h-5 w-5" />}
@@ -832,48 +853,71 @@ function FunnelOverview({
   locale: Locale;
 }) {
   const { t } = useI18n();
-  const baseline = Math.max(1, stats.funnel.registered);
   const steps = [
-    [t.admin.registered, stats.funnel.registered],
-    [t.admin.firstDocument, stats.funnel.firstDocument],
-    [t.admin.firstUpload, stats.funnel.firstUpload],
-    [t.admin.firstExport, stats.funnel.firstExport],
-    [t.admin.mcpConnected, stats.funnel.mcpConnected],
-    [t.admin.checkoutStarted, stats.funnel.checkoutStarted],
-    [t.admin.checkoutCompleted, stats.funnel.checkoutCompleted],
+    { event: "registered", label: t.admin.registered, value: stats.funnel.registered },
+    { event: "share_signup", label: t.admin.shareSignup, value: stats.funnel.shareSignup },
+    { event: "first_document", label: t.admin.firstDocument, value: stats.funnel.firstDocument },
+    { event: "first_upload", label: t.admin.firstUpload, value: stats.funnel.firstUpload },
+    { event: "first_export", label: t.admin.firstExport, value: stats.funnel.firstExport },
+    { event: "mcp_connected", label: t.admin.mcpConnected, value: stats.funnel.mcpConnected },
+    { event: "checkout_started", label: t.admin.checkoutStarted, value: stats.funnel.checkoutStarted },
+    { event: "checkout_completed", label: t.admin.checkoutCompleted, value: stats.funnel.checkoutCompleted },
+    { event: "first_share", label: t.admin.firstShare, value: stats.funnel.firstShare },
+    { event: "first_sync_wechat_draft", label: t.admin.firstSyncWechatDraft, value: stats.funnel.firstSyncWechatDraft },
+    { event: "first_publish_zhihu", label: t.admin.firstPublishZhihu, value: stats.funnel.firstPublishZhihu },
+    { event: "first_publish_x", label: t.admin.firstPublishX, value: stats.funnel.firstPublishX },
+    { event: "first_sync_x_draft", label: t.admin.firstSyncXDraft, value: stats.funnel.firstSyncXDraft },
+  ] as const;
+  const anyEvents = steps.some(({ value }) => value > 0);
+  const starts = [
+    [t.admin.funnelMilestonesStart, stats.funnel.window.trackingStartedAt],
+    [t.admin.funnelAttributionStart, stats.funnel.window.attributionStartedAt],
+    [t.admin.funnelShareSignupStart, stats.funnel.window.shareSignupStartedAt],
+    [t.admin.funnelActionMilestonesStart, stats.funnel.window.actionMilestonesStartedAt],
   ] as const;
   return (
-    <PaperCard className="mt-4 p-5">
-      <div className="space-y-3">
-        {steps.map(([label, value]) => (
-          <div
-            key={label}
-            className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-xs"
-          >
-            <span className="truncate" style={{ color: "var(--ink-mid)" }}>
-              {label}
-            </span>
-            <span
-              className="h-2 overflow-hidden rounded-full"
-              style={{ background: "var(--ink-wash-strong)" }}
-            >
-              <span
-                className="block h-full rounded-full"
-                style={{
-                  width: `${Math.max(value > 0 ? 2 : 0, Math.min(100, (value / baseline) * 100))}%`,
-                  background: "var(--ink-strong)",
-                }}
-              />
-            </span>
-            <span
-              className="w-20 text-right font-medium"
-              style={{ color: "var(--ink-strong)" }}
-            >
-              {formatNumber(value, locale)} ·{" "}
-              {formatPercent(value / baseline, locale)}
-            </span>
-          </div>
-        ))}
+    <PaperCard className="mt-4 space-y-5 p-5">
+      <p className="text-xs" style={{ color: "var(--ink-faint)" }}>
+        {stats.funnel.window.from
+          ? interpolate(t.admin.funnelRange, {
+              from: formatInTimeZone(stats.funnel.window.from, locale, stats.funnel.window.timeZone),
+              to: formatInTimeZone(stats.funnel.window.to, locale, stats.funnel.window.timeZone),
+              timeZone: stats.funnel.window.timeZone,
+            })
+          : t.admin.funnelCumulative}
+      </p>
+      {!anyEvents && (
+        <p className="text-sm" style={{ color: "var(--ink-mid)" }}>
+          {t.admin.funnelEmpty}
+        </p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {steps.map(({ event, label, value }) => {
+          const sources = stats.funnel.sources[event] ?? [];
+          return (
+            <div key={event} className="min-w-0 rounded-xl border p-4" style={{ borderColor: "var(--ink-line)" }}>
+              <p className="text-xs font-medium" style={{ color: "var(--ink-mid)" }}>{label}</p>
+              <p className="mt-1 text-2xl font-semibold" style={{ color: "var(--ink-black)" }}>
+                {formatNumber(value, locale)}
+              </p>
+              <p className="mt-2 break-words text-xs" style={{ color: "var(--ink-faint)" }}>
+                {sources.length
+                  ? sources.map((item) => `${item.source}: ${formatNumber(item.users, locale)}`).join(" · ")
+                  : t.admin.funnelNoSources}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <div className="border-t pt-4" style={{ borderColor: "var(--ink-line)" }}>
+        <p className="mb-2 text-xs font-semibold" style={{ color: "var(--ink-mid)" }}>{t.admin.funnelCollectionStarts}</p>
+        <div className="grid gap-2 text-xs sm:grid-cols-2">
+          {starts.map(([label, value]) => (
+            <p key={label} className="break-words" style={{ color: "var(--ink-faint)" }}>
+              {label}: {value ? formatInTimeZone(value, locale, stats.funnel.window.timeZone) : t.admin.funnelNotStarted}
+            </p>
+          ))}
+        </div>
       </div>
     </PaperCard>
   );
@@ -1493,6 +1537,13 @@ function formatDateTime(value: string, locale: Locale) {
   return parseAdminDate(value).toLocaleString(DATE_LOCALE[locale], {
     dateStyle: "medium",
     timeStyle: "short",
+  });
+}
+function formatInTimeZone(value: string, locale: Locale, timeZone: string) {
+  return new Date(value).toLocaleString(DATE_LOCALE[locale], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
   });
 }
 function formatDay(value: string, locale: Locale) {
