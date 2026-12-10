@@ -208,7 +208,7 @@ export const fr: Messages = {
     eyebrow: "Des tarifs simples et transparents",
     title: "Une mise à niveau, une écriture sereine",
     subtitle:
-      "Édition, synchronisation, hébergement d’images, export et partage gratuits. L’accès à vie ouvre les documents via MCP et l’assistant IA intégré, avec des credits facturés selon l’utilisation des modèles de la plateforme.",
+      "Éditez, synchronisez, hébergez vos images, exportez et partagez gratuitement. L’offre à vie inclut MCP et l’assistant IA intégré, facturé en credits à l’usage.",
     freeName: "Gratuit",
     freeDescription:
       "Tout ce qu'il faut pour commencer à écrire et découvrir l'éditeur.",
