@@ -192,6 +192,7 @@ func (a *App) adminStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) adminStatsAt(w http.ResponseWriter, r *http.Request, now time.Time) {
+	w.Header().Set("Cache-Control", "no-store")
 	if _, ok := a.requireAdmin(w, r); !ok {
 		return
 	}

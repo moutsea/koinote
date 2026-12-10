@@ -32,6 +32,9 @@ func TestAdminStatsRequiresAuthentication(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("未登录期望 401，实际 %d", rec.Code)
 	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("管理员统计认证失败响应必须禁止缓存，实际 Cache-Control=%q", rec.Header().Get("Cache-Control"))
+	}
 }
 
 func TestAdminServerStatusRequiresAuthentication(t *testing.T) {
