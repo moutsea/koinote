@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { recordFeatureGateHit } from "../activationGateAnalytics";
 import { useDocumentImport } from "../useDocumentImport";
 import { ImportRecoveryActions } from "../components/ImportRecoveryActions";
@@ -906,7 +907,10 @@ export function EditorPage() {
         },
         {
           onSuccess: ({ document }) => {
-            if (draft && draft.id === templateId) clearPublicTemplateDraft(draft.id);
+            if (draft && draft.id === templateId) {
+              clearPublicTemplateDraft(draft.id);
+              recordBrowserGrowthAction("template_saved");
+            }
             createdHere.current.add(document.docId);
             setTemplateRequest(null);
             void navigate({

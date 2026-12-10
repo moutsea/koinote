@@ -1,4 +1,5 @@
-import { useState, type MouseEvent } from "react";
+import { recordBrowserGrowthAction } from "../browserAnalytics";
+import { useRef, useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -44,10 +45,15 @@ function PublicTemplateExample({ id }: { id: PublicTemplateId }) {
   const [draft, setDraft] = useState(() => readPublicTemplateDraft(id) ?? example.example);
   const [feedback, setFeedback] = useState("");
   const [blocked, setBlocked] = useState(false);
+  const edited = useRef(false);
   const destination = `/editor?${new URLSearchParams({ lang: locale, create: "true", template: id })}`;
   const href = user ? destination : authEntryHref("register", locale, destination);
 
   function updateDraft(content: string) {
+    if (!edited.current) {
+      edited.current = true;
+      recordBrowserGrowthAction("template_try");
+    }
     setDraft(content);
     setFeedback("");
     setBlocked(false);

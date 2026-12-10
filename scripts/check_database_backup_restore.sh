@@ -10,11 +10,14 @@ createdb "$db"
 trap 'dropdb "$db"; rm -rf "$work"' EXIT
 
 psql -X -v ON_ERROR_STOP=1 -d "$db" -f backend/migrations/0131_browser_pageviews.sql >/dev/null
+psql -X -v ON_ERROR_STOP=1 -d "$db" -c 'CREATE TABLE product_analytics_meta (singleton boolean PRIMARY KEY)' >/dev/null
+psql -X -v ON_ERROR_STOP=1 -d "$db" -f backend/migrations/0133_browser_growth_actions.sql >/dev/null
 psql -X -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
 INSERT INTO browser_pageviews (event_id, received_at, traffic_date, path, landing_path,
     referrer_host, source_group, source_name, first_seen_at, rule_version)
 VALUES (gen_random_uuid(), now(), (now() AT TIME ZONE 'Asia/Shanghai')::date, '/', '/',
     '', 'unknown', 'unknown', now(), 1);
+INSERT INTO browser_growth_actions (event_id, received_at, action) VALUES (gen_random_uuid(), now(), 'share_copy');
 CREATE TABLE backup_control (value text);
 INSERT INTO backup_control VALUES ('kept');
 SQL
@@ -38,9 +41,9 @@ PATH="$work:$PATH" POSTGRES_HOST="$PGHOST" POSTGRES_USER="$PGUSER" POSTGRES_DB="
 openssl cms -decrypt -binary -inform DER -in "$work/archive.cms" \
   -recip "$work/cert.pem" -inkey "$work/key.pem" -out "$work/backup.dump"
 
-psql -X -v ON_ERROR_STOP=1 -d "$db" -c 'DROP TABLE browser_pageviews, backup_control' >/dev/null
+psql -X -v ON_ERROR_STOP=1 -d "$db" -c 'DROP TABLE browser_pageviews, browser_growth_actions, product_analytics_meta, backup_control' >/dev/null
 pg_restore --exit-on-error --dbname="$db" "$work/backup.dump"
 restored=$(psql -XAt -v ON_ERROR_STOP=1 -d "$db" \
-  -c 'SELECT (SELECT count(*) FROM browser_pageviews), (SELECT value FROM backup_control)')
-echo "Restored browser_pageviews count and control row: $restored"
-test "$restored" = '0|kept'
+  -c 'SELECT (SELECT count(*) FROM browser_pageviews), (SELECT count(*) FROM browser_growth_actions), (SELECT value FROM backup_control)')
+echo "Restored browser event counts and control row: $restored"
+test "$restored" = '0|0|kept'

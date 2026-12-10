@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
@@ -155,7 +156,7 @@ export function HomePage() {
                 <Link to="/templates/meeting-notes" search={keepPublicLocale} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
                   {templateGallery[locale].trySample}
                 </Link>
-                <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} className="rounded-full border px-6 py-3 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
+                <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} onClick={() => recordBrowserGrowthAction("home_register")} className="rounded-full border px-6 py-3 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
                   {t.home.ctaRegister}
                 </a>
               </>

@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { useCurrentUser } from "../auth";
 import { isDesktopRuntime } from "../desktop/runtime";
 import { useI18n } from "../i18n";
@@ -10,7 +11,7 @@ export function MCPSetupLink({ guide, className }: { guide: MCPGuideOrigin; clas
   const destination = mcpTokenSetupPath(locale, guide);
 
   return (
-    <a href={user || isDesktopRuntime() ? destination : authEntryHref("login", locale, destination)} className={className}>
+    <a href={user || isDesktopRuntime() ? destination : authEntryHref("login", locale, destination)} onClick={() => recordBrowserGrowthAction("mcp_setup")} className={className}>
       {t.mcpGuide.tokensCta}
     </a>
   );

@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { authEntryHref } from "../loginRedirect";
 import { shareCopy } from "../shareCopy";
 import { shareRegistrationHref } from "../registrationAttribution";
@@ -291,6 +292,7 @@ function SharedView({ shared, token }: { shared: SharedDocument; token: string }
         ...shared,
         content: normalizedContent,
       }, owner);
+      recordBrowserGrowthAction("share_copy");
       setCopyNotice(t.editor.copiedToMine);
       await navigate({
         to: "/editor/$docId",

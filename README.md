@@ -11,7 +11,7 @@
 
 用 Markdown 写作与整理，通过 MCP 让 Agent 安全检索、读取和修改文档。免费版支持编辑、同步、Koinote 图床、导出与只读分享，MCP 和站内 AI 助手需要终身会员。
 
-**[koinote.app](https://koinote.app)** —— 打开即用，不必自己部署
+**[koinote.app](https://koinote.app/?lang=zh&utm_source=github&utm_medium=readme&utm_campaign=product_home)** —— 打开即用，不必自己部署
 
 [English](README.en.md) · [在线更新日志](https://koinote.app/changelog) · [中文更新日志](CHANGELOG.zh.md) · [路线图](docs/ROADMAP.zh.md) · [设计文档](docs/DESIGN.zh.md) · [MIT License](LICENSE)
 
@@ -22,6 +22,8 @@
 ---
 
 ## 这是什么
+
+[试写 Markdown 模板](https://koinote.app/templates/meeting-notes?lang=zh&utm_source=github&utm_medium=readme&utm_campaign=markdown_templates) · [微信公众号排版实战](https://koinote.app/docs/wechat-markdown-formatting?lang=zh&utm_source=github&utm_medium=readme&utm_campaign=wechat_workflow) · [MCP 接入指南](https://koinote.app/docs/mcp?lang=zh&utm_source=github&utm_medium=readme&utm_campaign=mcp_first_task)
 
 Koinote 是个人 AI 知识文档库：用 Markdown 写作与整理，通过 MCP 让你的 Agent 安全检索、读取和修改文档。写作时无需分栏预览，输入的 Markdown 会直接显示为排版后的样子。
 
@@ -42,7 +44,7 @@ Koinote 是个人 AI 知识文档库：用 Markdown 写作与整理，通过 MCP
 
 ### 下载桌面客户端
 
-[官网下载入口](https://koinote.app/download?lang=zh)提供 macOS Apple 芯片、macOS Intel 和 Windows x64
+[官网下载入口](https://koinote.app/download?lang=zh&utm_source=github&utm_medium=readme&utm_campaign=desktop_download)提供 macOS Apple 芯片、macOS Intel 和 Windows x64
 安装包、SHA-256 校验文件及版本说明。客户端启动后通过 Cloudflare R2
 自动检查更新，也可在账户菜单手动检查；更新包使用独立的 Tauri 签名验证。
 

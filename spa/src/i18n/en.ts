@@ -3157,7 +3157,7 @@ function hello(name) {
         },
         {
           title: "Browser traffic measurement",
-          body: ["First-party browser analytics records visit time, redacted page types, and the current tab’s first referring hostname and landing page type. A random browser identifier is sent to our same-origin endpoint. The server stores a digest calculated for each Asia/Shanghai (UTC+8) date. Pageview records are retained for 30 days, with expired records cleaned hourly. Aggregates describe daily pageviews, identifiable browsers, and sources including AI services."],
+          body: ["First-party browser analytics records visit time, redacted page types, and the current tab’s first referring hostname and landing page type. A random browser identifier is sent to our same-origin endpoint. The server stores a digest calculated for each Asia/Shanghai (UTC+8) date. Pageview records are retained for 30 days, with expired records cleaned hourly. Aggregates describe daily pageviews, identifiable browsers, and sources including AI services.", "We count actions such as starting a template, selecting an installer or copying a shared document. For those records, we store the action, its time and a random event identifier for 30 days. These records contain neither account or browser identifiers nor document contents."],
         },
       ],
     },

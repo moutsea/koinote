@@ -137,6 +137,62 @@ func TestBrowserSourceAndDailyDigest(t *testing.T) {
 	}
 }
 
+func TestBrowserGrowthActionsRemainUnlinkedAndExpire(t *testing.T) {
+	app := newAdminActivationTestApp(t)
+	app.cfg.AppURL = "https://koinote.app"
+	const origin = "https://koinote.app"
+	const ua = "Mozilla/5.0"
+	const id = "01234567-89ab-4cde-8fab-0123456789ab"
+
+	valid := map[string]any{"action": "share_copy", "path": "/share/:token", "eventId": id, "ruleVersion": 1}
+	for key, value := range map[string]any{
+		"path": "/share/private-secret", "action": "unknown", "secret": "article",
+		"browserId": id, "landingPath": "/pricing", "referrerHost": "example.test",
+		"firstSeenAt": time.Now().Format(time.RFC3339),
+	} {
+		input := map[string]any{}
+		for k, v := range valid {
+			input[k] = v
+		}
+		input[key] = value
+		if got := pageviewRequest(app, input, origin, ua).Code; got != http.StatusBadRequest {
+			t.Fatalf("action with invalid %s accepted: %d", key, got)
+		}
+	}
+	if got := pageviewRequest(app, valid, "https://elsewhere.test", ua).Code; got != http.StatusForbidden {
+		t.Fatalf("cross-origin status %d", got)
+	}
+	for range 2 {
+		if got := pageviewRequest(app, valid, origin, ua).Code; got != http.StatusNoContent {
+			t.Fatalf("action status %d", got)
+		}
+	}
+	ctx := context.Background()
+	now := time.Now().UTC()
+	var actions, pageviews int
+	if err := app.db.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM browser_growth_actions), (SELECT count(*) FROM browser_pageviews)
+	`).Scan(&actions, &pageviews); err != nil || actions != 1 || pageviews != 0 {
+		t.Fatalf("actions %d, PV %d, err=%v", actions, pageviews, err)
+	}
+	if _, err := app.db.Exec(ctx, `INSERT INTO browser_growth_actions (event_id, received_at, action)
+		VALUES ('11234567-89ab-4cde-8fab-0123456789ab', $1, 'share_copy'),
+		       ('21234567-89ab-4cde-8fab-0123456789ab', $2, 'share_copy')
+	`, now.Add(-31*24*time.Hour), now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := app.loadAdminActivation(ctx, 90, now)
+	if err != nil || stats.BrowserActions["share_copy"] != 1 || stats.BrowserTrackingStartedAt == nil {
+		t.Fatalf("unexpected browser-action coverage: %+v, %v", stats.BrowserActions, err)
+	}
+	if err := app.cleanupBrowserPageviews(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.db.QueryRow(ctx, `SELECT count(*) FROM browser_growth_actions WHERE received_at < $1`, now.Add(-30*24*time.Hour)).Scan(&actions); err != nil || actions != 0 {
+		t.Fatalf("expired actions %d, err=%v", actions, err)
+	}
+}
+
 func TestBrowserPageviewDatabase(t *testing.T) {
 	app := newAdminActivationTestApp(t)
 	app.cfg.AppURL = "https://koinote.app"

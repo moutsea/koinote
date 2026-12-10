@@ -3202,7 +3202,7 @@ function hello(name) {
         },
         {
           title: "Mesure du trafic web",
-          body: ["Les statistiques internes enregistrent l’heure de consultation, le type de page anonymisé, ainsi que le premier domaine référent et le type de page d’arrivée de l’onglet. Un identifiant aléatoire du navigateur est envoyé à notre point de collecte de même origine. Le serveur conserve une empreinte calculée pour chaque date Asia/Shanghai (UTC+8). Les consultations sont conservées 30 jours et les données expirées sont supprimées chaque heure. Les agrégats décrivent les pages vues, les navigateurs identifiables et les sources, dont les services d’IA."],
+          body: ["Les statistiques internes enregistrent l’heure de consultation, le type de page anonymisé, ainsi que le premier domaine référent et le type de page d’arrivée de l’onglet. Un identifiant aléatoire du navigateur est envoyé à notre point de collecte de même origine. Le serveur conserve une empreinte calculée pour chaque date Asia/Shanghai (UTC+8). Les consultations sont conservées 30 jours et les données expirées sont supprimées chaque heure. Les agrégats décrivent les pages vues, les navigateurs identifiables et les sources, dont les services d’IA.", "Nous comptons aussi les actions comme commencer un modèle, choisir un installateur ou copier un document partagé. Le type d’action, l’heure et un identifiant aléatoire sont conservés 30 jours. Ces événements ne contiennent ni identifiant de compte ou de navigateur ni contenu de document."],
         },
       ],
     },

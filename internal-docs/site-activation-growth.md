@@ -12,7 +12,7 @@
 | 4 | Hub 移动端搜索、三个用途合集与详情收录资格复查 | 本地验收通过，现有详情无合格候选 |
 | 5 | 站内下载页、经作者授权的分享复制与注册回流 | 本地验收通过 |
 | 6 | 公开页 JavaScript 体积、语言词典及静态缓存 | 本地验收通过 |
-| 7 | 入口分发、隐私约束下的激活漏斗、最终 CI 与生产验收 | 待实施 |
+| 7 | 入口分发、隐私约束下的激活漏斗、最终 CI 与生产验收 | 功能本地验收通过，待正式发布 |
 
 ## 第一项复审
 
@@ -56,3 +56,19 @@
 - 根因与改动。原静态包靠每次 ETag 复查。只给 Vite 带内容哈希的 JavaScript、CSS 返回一年 immutable。实际文件的 ETag 保留，URL 不存在时仍返回 404。第一轮发现资源在 SEO 扩展名分支已返回，缓存处理随后接到实际响应分支。HTML、普通图片、未带版本文件、授权或范围请求沿用原行为。
 - 第二轮复测。独立 Chromium 验证四语冷启只下载当前词典，访客未下载助手、KaTeX 或编辑器包，换语言、刷新保留显式选择，单词典故障可用英文恢复。真实 workerd 已看到带哈希脚本的 immutable 和正确的 ETag。SEO、帐号、文档搜索、助手审批、撤销与对话面板的本地回归通过。
 - 390px、150ms 延迟、1.6 Mbps、CPU 4× 的同环境本地测量各跑三次。首页、定价、MCP 的 JavaScript 下载量分别由 701、708、703 KiB 降至 251、257、253 KiB。LCP 中位数约由 904、888、916 ms 降至 840、820、840 ms；三页 CLS 中位数分别保持 0.001、0.067、0.001。Chrome DevTools 跟踪与 Chromium 观测都使用独立浏览器进程。本地 Worker 与模拟价格的数字不能替代公网或真实用户指标。
+
+## 第七项复审
+
+- 中英文 README 加入可归因的官网、会议纪要试写、公众号排版、MCP 指南和客户端下载链接。UTM 进入现有注册首触归因，公开页的 canonical 不含跟踪参数。现有注册队列仍按真实账号的首次事件报告。
+- 根因与改动。之前仅能看页面浏览和登录后里程碑，无法观察公开站具体操作。复用原第一方接收入口，增加七项固定事件。服务端对事件类型和脱敏路径配对校验，存储只保留种类、时间和随机事件编号。浏览器、账号、文档、链接 token 与来源明文均不进入操作表。首页注册、MCP 设置、升档和安装包记录明确点击，试写只记录每次进入后的首次编辑，模板保存和分享复制在成功后记录。管理员报告单独显示次数、覆盖窗口和采集起点，避免把点击当作注册、付款或安装。
+- 第一轮核对了命名、路由和触发时机，复用匿名 POST 的 Origin、限流、防机器人、超时与拒绝未知字段规则。第二轮查到只有浏览 PV 被排除在备份外，将新表同步排除。PG17 验证重复事件、错误路径、标识字段拒绝、90 天窗口截断、过期删除和恢复。使用生产同款加密备份脚本对隔离 PostgreSQL 实际备份并恢复，普通控制数据保留，两张浏览事件表只恢复结构。外部上传为替身。
+- 实际浏览器、workerd、Go 和 PostgreSQL 17 验证带 GitHub 归因链接首触、首页注册链接、开始试写和安装包点击，POST 返回 204，匿名负载四字段，管理接口实际返回持久化次数和采集起点。本地模拟流量没有发送到生产。Search Console 属性访问跳转到产品介绍页，当前会话没有可用授权；robots.txt 的 sitemap 入口继续可用。
+- 既有 28 天观察样本为 14 个注册账号、11 个首次文档、2 个结账启动。该历史样本用于对照，规模不足以判断变更效果。上线后以相同口径观察注册后首篇文档、MCP 首次连接和结账完成，并单看新入口操作。
+
+### 自有渠道稿件
+
+- **公众号**。已有 Markdown 稿件可直接试排。教程对比同一篇文稿在 Koinote 中的原样和复制出来的公众号富文本，示例包括图片、引用和表格，附预览与草稿步骤。[排版实战](https://koinote.app/docs/wechat-markdown-formatting?lang=zh&utm_source=wechat&utm_medium=owned&utm_campaign=wechat_workflow)
+- **知乎**。如果每周都要整理会议纪要，可以先填一份示例。模板保留参与者、决策、负责人和下次检查。网页可匿名试写，注册后确认即可保存。[会议纪要试写](https://koinote.app/templates/meeting-notes?lang=zh&utm_source=zhihu&utm_medium=owned&utm_campaign=markdown_templates)
+- **X**。Connect Codex or Claude Code to your Markdown notes. Start with a read-only token and a test note, then verify what your agent can access. The guide includes first tasks to try. Document MCP requires lifetime membership. [MCP setup](https://koinote.app/docs/mcp?lang=en&utm_source=x&utm_medium=owned&utm_campaign=mcp_first_task)
+
+稿件保留在内部文档。发布范围为 Koinote 和已授权的仓库 README。

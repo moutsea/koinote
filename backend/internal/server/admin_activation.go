@@ -23,17 +23,19 @@ type adminActivationCohort struct {
 }
 
 type adminActivationStats struct {
-	Days              int                     `json:"days"`
-	From              time.Time               `json:"from"`
-	AsOf              time.Time               `json:"asOf"`
-	TrackingStartedAt adminActivationTracking `json:"trackingStartedAt"`
-	Events            map[string]int64        `json:"events"`
-	Features          map[string]int64        `json:"features"`
-	ActivatedUsers    int64                   `json:"activatedUsers"`
-	FeatureUsers      int64                   `json:"featureUsers"`
-	Clients           map[string]int64        `json:"clients"`
-	Cohort            adminActivationCohort   `json:"cohort"`
-	Error             string                  `json:"error,omitempty"`
+	Days                     int                     `json:"days"`
+	From                     time.Time               `json:"from"`
+	AsOf                     time.Time               `json:"asOf"`
+	TrackingStartedAt        adminActivationTracking `json:"trackingStartedAt"`
+	Events                   map[string]int64        `json:"events"`
+	Features                 map[string]int64        `json:"features"`
+	ActivatedUsers           int64                   `json:"activatedUsers"`
+	FeatureUsers             int64                   `json:"featureUsers"`
+	Clients                  map[string]int64        `json:"clients"`
+	Cohort                   adminActivationCohort   `json:"cohort"`
+	BrowserActions           map[string]int64        `json:"browserActions"`
+	BrowserTrackingStartedAt *time.Time              `json:"browserTrackingStartedAt"`
+	Error                    string                  `json:"error,omitempty"`
 }
 
 func (a *App) loadAdminActivation(ctx context.Context, days int, asOf time.Time) (adminActivationStats, error) {
@@ -82,6 +84,12 @@ func (a *App) loadAdminActivation(ctx context.Context, days int, asOf time.Time)
 			meta.tracking_started_at, meta.mcp_tracking_started_at,
 			meta.assistant_tracking_started_at, meta.hub_tracking_started_at,
 			meta.config_tracking_started_at, meta.gate_tracking_started_at,
+			meta.browser_action_tracking_started_at,
+			COALESCE((SELECT jsonb_object_agg(action, total) FROM (
+				SELECT action, COUNT(*) AS total FROM browser_growth_actions
+				WHERE received_at >= GREATEST($1, $4, meta.browser_action_tracking_started_at) AND received_at < $2
+				GROUP BY action
+			) action_counts), '{}'::jsonb),
 			COALESCE((SELECT jsonb_object_agg(event_name, users) FROM (
 				SELECT event_name, COUNT(*) AS users FROM window_events GROUP BY event_name
 			) counts), '{}'::jsonb),
@@ -101,10 +109,11 @@ func (a *App) loadAdminActivation(ctx context.Context, days int, asOf time.Time)
 			(SELECT COUNT(*) FROM cohort WHERE checkout_started),
 			(SELECT COUNT(*) FROM cohort WHERE checkout_completed)
 		FROM product_analytics_meta meta WHERE singleton = true
-	`, out.From, out.AsOf, events).Scan(
+	`, out.From, out.AsOf, events, out.AsOf.Add(-30*24*time.Hour)).Scan(
 		&out.TrackingStartedAt.Legacy, &out.TrackingStartedAt.MCP,
 		&out.TrackingStartedAt.Assistant, &out.TrackingStartedAt.Hub,
 		&out.TrackingStartedAt.Config, &out.TrackingStartedAt.Gates,
+		&out.BrowserTrackingStartedAt, &out.BrowserActions,
 		&eventCounts, &featureCounts, &out.FeatureUsers, &out.ActivatedUsers, &clientCounts,
 		&out.Cohort.Registered, &out.Cohort.FirstDocument, &out.Cohort.Activated,
 		&out.Cohort.CheckoutStarted, &out.Cohort.CheckoutCompleted,

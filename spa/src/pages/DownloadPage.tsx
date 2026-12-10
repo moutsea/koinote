@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { Download, Laptop, Monitor } from "lucide-react";
 import { InkClouds } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
@@ -40,7 +41,7 @@ export function DownloadPage() {
                   <p className="text-sm leading-6" style={{ color: "var(--ink-mid)" }}>{copy[platform]}</p>
                   <ul className="mt-auto space-y-2">
                     {INSTALLERS[platform].map((key) => (
-                      <li key={key}><a href={`/download/${key}`} className="flex min-h-10 items-center gap-2 rounded-lg bg-[var(--ink-strong)] px-3 py-2 text-sm font-semibold text-[var(--ink-paper)] hover:opacity-85">
+                      <li key={key}><a href={`/download/${key}`} onClick={() => recordBrowserGrowthAction("download_installer")} className="flex min-h-10 items-center gap-2 rounded-lg bg-[var(--ink-strong)] px-3 py-2 text-sm font-semibold text-[var(--ink-paper)] hover:opacity-85">
                         <Download className="h-4 w-4" aria-hidden="true" />{DESKTOP_PACKAGES[key].label}
                       </a></li>
                     ))}

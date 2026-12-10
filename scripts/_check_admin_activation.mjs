@@ -9,6 +9,7 @@ await build({
   stdin: {
     contents: `export { AdminActivationPanel } from "./spa/src/components/AdminActivationPanel";
       export { I18nProvider } from "./spa/src/i18n";
+      export { browserGrowthActionText } from "./spa/src/i18n/browserGrowthActions";
       export { activationText } from "./spa/src/i18n/activationStats";`,
     resolveDir: fileURLToPath(new URL("..", import.meta.url)),
     loader: "tsx",
@@ -27,7 +28,7 @@ window.requestAnimationFrame = (callback) => setTimeout(callback, 0);
 
 const originalFetch = globalThis.fetch;
 try {
-  const [{ createElement: h, act }, { createRoot }, { QueryClient, QueryClientProvider }, { AdminActivationPanel, I18nProvider, activationText }] = await Promise.all([
+  const [{ createElement: h, act }, { createRoot }, { QueryClient, QueryClientProvider }, { AdminActivationPanel, I18nProvider, activationText, browserGrowthActionText }] = await Promise.all([
     import("react"), import("react-dom/client"), import("@tanstack/react-query"), import(bundle.href),
   ]);
   const asOf = "2026-11-29T00:00:00Z";
@@ -44,6 +45,8 @@ try {
     activatedUsers: 0,
     clients: { codex: 0, "claude-code": 0, opencode: 0, openclaw: 0, other: 2 },
     cohort: { registered: 0, firstDocument: 0, activated: 0, checkoutStarted: 0, checkoutCompleted: 0 },
+    browserActions: { share_copy: 2, template_saved: 1 },
+    browserTrackingStartedAt: recentStart,
   });
   const essentialLabels = {
     zh: ["首次发起 Clone", "首次签发同步授权", "首次可识别客户端"],
@@ -109,6 +112,9 @@ try {
       assert.equal(metric(text.features.x), "0");
       assert.equal(metric(text.other), "2");
       assert.equal(metric(text.stages.registered), "0");
+      assert.equal(metric(browserGrowthActionText[locale].actions.share_copy), "2");
+      assert.equal(metric(browserGrowthActionText[locale].actions.template_saved), "1");
+      assert.equal(metric(browserGrowthActionText[locale].actions.download_installer), "0");
       assert.equal(metric(text.activatedUsers), "0");
       assert.ok(host.textContent.includes(text.incomplete));
       assert.ok(host.textContent.includes(text.cohortHint));

@@ -1,3 +1,4 @@
+import { recordBrowserGrowthAction } from "../browserAnalytics";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -198,7 +199,11 @@ export function PricingPage() {
                   ) : user ? (
                     <button
                       type="button"
-                      onClick={() => selectedPrice && checkout.mutate(selectedPrice.currency)}
+                      onClick={() => {
+                        if (!selectedPrice) return;
+                        recordBrowserGrowthAction("pricing_upgrade");
+                        checkout.mutate(selectedPrice.currency);
+                      }}
                       disabled={
                         !data?.billingEnabled ||
                         !selectedPrice ||
@@ -214,6 +219,7 @@ export function PricingPage() {
                   ) : data?.billingEnabled && selectedPrice ? (
                     <a
                       href={upgradeHref}
+                      onClick={() => recordBrowserGrowthAction("pricing_upgrade")}
                       className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
                       style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
                     >

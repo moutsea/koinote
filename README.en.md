@@ -14,7 +14,7 @@
 Write and organize in Markdown, with MCP access that lets agents securely search, read, and edit documents.
 Free includes editing, sync, Koinote image hosting, exports, and read-only sharing. MCP and the built-in AI assistant require lifetime membership.
 
-**[koinote.app](https://koinote.app)** — try it without deploying anything
+**[koinote.app](https://koinote.app/?lang=en&utm_source=github&utm_medium=readme&utm_campaign=product_home)** — try it without deploying anything
 
 [中文](README.md) · [Web changelog](https://koinote.app/changelog) · [CHANGELOG.md](CHANGELOG.md) · [Roadmap](docs/ROADMAP.en.md) · [Design notes](docs/DESIGN.en.md) · [MIT License](LICENSE)
 
@@ -25,6 +25,8 @@ Free includes editing, sync, Koinote image hosting, exports, and read-only shari
 ---
 
 ## What it is
+
+[Try a Markdown template](https://koinote.app/templates/meeting-notes?lang=en&utm_source=github&utm_medium=readme&utm_campaign=markdown_templates) · [WeChat formatting walkthrough](https://koinote.app/docs/wechat-markdown-formatting?lang=en&utm_source=github&utm_medium=readme&utm_campaign=wechat_workflow) · [MCP setup guides](https://koinote.app/docs/mcp?lang=en&utm_source=github&utm_medium=readme&utm_campaign=mcp_first_task)
 
 Koinote is a personal AI knowledge-document library where you write and organize documents in Markdown and your agent can securely search, read, and edit them through MCP.
 Markdown is formatted as you type, with no split pane or preview toggle.
@@ -41,7 +43,7 @@ The repository also contains a stable macOS / Windows client (1.0.0) built with 
 local SQLite first and syncs when the network returns. Sign-in stays in the system browser and
 returns a short-lived desktop session through `koinote://auth` with PKCE.
 
-The [Koinote download page](https://koinote.app/download?lang=en) lists macOS Apple Silicon,
+The [Koinote download page](https://koinote.app/download?lang=en&utm_source=github&utm_medium=readme&utm_campaign=desktop_download) lists macOS Apple Silicon,
 macOS Intel and Windows x64 installers, SHA-256 checksums and release notes. The client checks the Cloudflare R2 update
 service automatically. Current installers do not yet use paid platform
 certificates. macOS builds are ad-hoc signed but do not have Apple Developer ID signing or
