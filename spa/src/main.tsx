@@ -120,6 +120,61 @@ const todoTemplateRoute = createRoute({
   path: "/templates/todo-list",
   component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "TodoTemplatePage"),
 });
+const publicQuestionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "PublicQuestionsPage"),
+});
+const questionConnectMcpAgentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/connect-mcp-agent",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "ConnectMcpAgentQuestionPage"),
+});
+const questionMcpSupportedClientsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/mcp-supported-clients",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "McpSupportedClientsQuestionPage"),
+});
+const questionMcpTokenPermissionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/mcp-token-permissions",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "McpTokenPermissionsQuestionPage"),
+});
+const questionFreeVsLifetimeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/free-vs-lifetime",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "FreeVsLifetimeQuestionPage"),
+});
+const questionAiAssistantCreditsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/ai-assistant-credits",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "AiAssistantCreditsQuestionPage"),
+});
+const questionMarkdownTemplatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/markdown-templates",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "MarkdownTemplatesQuestionPage"),
+});
+const questionExportFormatsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/export-formats",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "ExportFormatsQuestionPage"),
+});
+const questionVersionHistoryRestoreRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/version-history-restore",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "VersionHistoryRestoreQuestionPage"),
+});
+const questionDesktopLocalModeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/desktop-local-mode",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "DesktopLocalModeQuestionPage"),
+});
+const questionWechatDraftPushRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/wechat-draft-push",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "WechatDraftPushQuestionPage"),
+});
 const hubCollectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/repositories/collections",
@@ -503,6 +558,17 @@ const routeTree = rootRoute.addChildren([
   meetingTemplateRoute,
   weeklyTemplateRoute,
   todoTemplateRoute,
+  publicQuestionsRoute,
+  questionConnectMcpAgentRoute,
+  questionMcpSupportedClientsRoute,
+  questionMcpTokenPermissionsRoute,
+  questionFreeVsLifetimeRoute,
+  questionAiAssistantCreditsRoute,
+  questionMarkdownTemplatesRoute,
+  questionExportFormatsRoute,
+  questionVersionHistoryRestoreRoute,
+  questionDesktopLocalModeRoute,
+  questionWechatDraftPushRoute,
   docsRoute,
   downloadRoute,
   hubCollectionsRoute,

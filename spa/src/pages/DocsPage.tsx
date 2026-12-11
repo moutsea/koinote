@@ -21,6 +21,7 @@ import { desktopDownloadHref } from "../desktopDownload";
 import { useI18n } from "../i18n";
 import { publicWorkflows } from "../publicWorkflows";
 import { templateGallery } from "../publicTemplates";
+import { publicQuestions } from "../publicQuestions";
 import { keepPublicLocale } from "../seoMeta";
 
 const WORKFLOW_ICONS = [
@@ -233,6 +234,13 @@ export function DocsPage() {
               to="/docs/wechat-official-account"
               action={t.docsCenter.readGuide}
             />
+            <GuideCard
+              icon={<MessageCircle className="h-5 w-5" />}
+              title={publicQuestions[locale].title}
+              description={publicQuestions[locale].description}
+              to="/questions"
+              action={t.docsCenter.readGuide}
+            />
           </div>
         </section>
 
@@ -273,7 +281,8 @@ function GuideCard({
     | "/docs/mcp"
     | "/docs/version-history"
     | "/docs/wechat-official-account"
-    | "/docs/wechat-markdown-formatting";
+    | "/docs/wechat-markdown-formatting"
+    | "/questions";
   action: string;
 }) {
   return (
@@ -283,6 +292,7 @@ function GuideCard({
       <p className="mt-2 text-sm leading-7" style={{ color: "var(--ink-mid)" }}>{description}</p>
       <Link
         to={to}
+        search={keepPublicLocale}
         className="kn-ink-link mt-5 inline-flex text-sm font-semibold"
         style={{ color: "var(--ink-strong)" }}
       >

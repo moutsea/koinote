@@ -17,6 +17,7 @@ const copyBundle = await build({
     export { syncAIAssistantStructuredData } from './spa/src/aiAssistantMeta';
     export { publicPageMeta } from './spa/src/seoMeta';
     export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
+    export { publicQuestions, PUBLIC_QUESTION_IDS, publicQuestionPath } from './spa/src/publicQuestions';
   ` },
   bundle: true, format: "esm", write: false,
 });
@@ -181,6 +182,15 @@ try {
   for (const locale of ["en", "zh", "fr", "ja"]) assert.ok(llmsText.includes(`## ${locale}\n`));
   for (const path of clientPaths) assert.ok(llmsText.includes(`https://koinote.app${path}`));
   for (const term of ["OAuth", "RAG", "180", "koinote-config-sync", "30 minutes"]) assert.ok(llmsText.includes(term));
+  for (const path of ["/questions", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id))]) {
+    assert.ok(llmsText.includes(`https://koinote.app${path}`), `llms.txt 缺少 ${path}`);
+  }
+  for (const id of copy.PUBLIC_QUESTION_IDS) {
+    assert.ok(llmsText.includes(copy.publicQuestions.en.items[id].question), `llms.txt 缺少 ${id} 英文题目`);
+  }
+  const questionIndexMeta = copy.publicPageMeta("questions", copy.en, "en");
+  assert.match(questionIndexMeta.title, /questions and answers/);
+  assert.ok(questionIndexMeta.description.length <= 160);
   assert.doesNotMatch(llmsText, /<html|c29e20c7|internal-docs|koinote-hub-directory-indexing|b1028d18/);
   const llmsHead = await worker.fetch(new Request("https://koinote.app/llms.txt", { method: "HEAD" }), env());
   assert.equal(llmsHead.status, 200);
@@ -235,6 +245,7 @@ try {
     "/privacy", "/terms", "/cookies", "/repositories", "/repositories/collections",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
     "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
+    "/questions", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id)),
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
   for (const [locale, language] of Object.entries(languages)) {
@@ -254,6 +265,118 @@ try {
     }
   }
   assert.equal((await get("/templates/not-published")).status, 404);
+
+  const faqEntitiesIn = (document) =>
+    [...document.querySelectorAll('script[type="application/ld+json"]')]
+      .flatMap((script) => {
+        const data = JSON.parse(script.textContent);
+        return data["@graph"] ?? [data];
+      })
+      .filter((entity) => entity["@type"] === "FAQPage");
+  assert.equal(copy.PUBLIC_QUESTION_IDS.length, 10);
+  for (const [locale, language] of Object.entries(languages)) {
+    const questions = copy.publicQuestions[locale];
+    const indexResponse = await get(`/questions?lang=${locale}`);
+    assert.equal(indexResponse.status, 200);
+    const index = parseHTML(await indexResponse.text()).document;
+    assert.equal(index.documentElement.lang, language);
+    assert.equal(index.querySelector("h1").textContent, questions.title);
+    assert.equal(faqEntitiesIn(index).length, 0, "索引页不放 FAQPage");
+    for (const id of copy.PUBLIC_QUESTION_IDS) {
+      const path = `/questions/${id}?lang=${locale}`;
+      assert.ok(index.querySelector(`main a[href="${path}"]`), `${locale} 索引页缺少 ${path}`);
+      assert.ok(index.body.textContent.includes(questions.items[id].question));
+    }
+
+    for (const id of copy.PUBLIC_QUESTION_IDS) {
+      const item = questions.items[id];
+      const path = `/questions/${id}?lang=${locale}`;
+      const response = await get(path);
+      assert.equal(response.status, 200, path);
+      const html = await response.text();
+      assert.doesNotMatch(html, /internal-docs|koinote-geo-questions|160c7af7/);
+      const document = parseHTML(html).document;
+      assert.equal(document.documentElement.lang, language);
+      assert.equal(document.querySelector("h1").textContent, item.question);
+      assert.ok(document.querySelector("main").textContent.includes(item.answer));
+      for (const paragraph of item.body) assert.ok(document.querySelector("main").textContent.includes(paragraph));
+      assert.equal(document.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}`);
+      assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+      assert.equal(document.querySelectorAll("h1").length, 1);
+      const faqs = faqEntitiesIn(document);
+      assert.equal(faqs.length, 1, `${path} 应恰有一个 FAQPage`);
+      assert.equal(faqs[0]["@context"], "https://schema.org");
+      assert.deepEqual(faqs[0].mainEntity, [{
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      }]);
+      assert.doesNotMatch(faqs[0].mainEntity[0].acceptedAnswer.text, /<[^>]+>|internal-docs/);
+      const mainLinks = [...document.querySelectorAll("main a[href]")];
+      const docsLinks = mainLinks.filter((node) => node.getAttribute("href").startsWith("/docs"));
+      assert.ok(docsLinks.length >= 1, `${path} 至少有一个 /docs 内链`);
+      for (const node of docsLinks) assert.ok(node.getAttribute("href").includes(`lang=${locale}`));
+      assert.ok(mainLinks.some((node) => node.getAttribute("href") === `/questions?lang=${locale}`));
+      for (const [otherLocale, otherCopy] of Object.entries(copy.publicQuestions)) {
+        if (otherLocale === locale) continue;
+        for (const other of Object.values(otherCopy.items)) {
+          assert.ok(!document.body.textContent.includes(other.question), `${path} 混入了 ${otherLocale} 题目`);
+        }
+      }
+      const head = await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), "");
+    }
+  }
+  const defaultQuestions = { en: copy.publicQuestions.en };
+  const defaultIndex = await get("/questions");
+  assert.equal(defaultIndex.status, 200);
+  const defaultIndexDocument = parseHTML(await defaultIndex.text()).document;
+  assert.equal(faqEntitiesIn(defaultIndexDocument).length, 0);
+  for (const id of copy.PUBLIC_QUESTION_IDS) {
+    assert.ok(defaultIndexDocument.querySelector(`main a[href="/questions/${id}"]`), `默认索引页缺少 ${id}`);
+  }
+  for (const id of copy.PUBLIC_QUESTION_IDS) {
+    const item = defaultQuestions.en.items[id];
+    const path = `/questions/${id}`;
+    const response = await get(path);
+    assert.equal(response.status, 200, path);
+    const document = parseHTML(await response.text()).document;
+    assert.equal(document.documentElement.lang, "en");
+    assert.equal(document.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}`);
+    assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+    const faqs = faqEntitiesIn(document);
+    assert.equal(faqs.length, 1, `${path} 默认入口应恰有一个 FAQPage`);
+    assert.deepEqual(faqs[0].mainEntity, [{
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    }]);
+  }
+  for (const path of ["/questions/not-published", "/questions/connect-mcp-agent/extra", "/Questions/Not-Published"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await worker.fetch(new Request(`https://koinote.app${path}`, { method }), env());
+      assert.equal(response.status, 404, path);
+      const html = await response.text();
+      if (method === "HEAD") assert.equal(html, "");
+      else {
+        assert.doesNotMatch(html, /rel="canonical"/);
+        assert.match(html, /data-page-not-found/);
+      }
+    }
+  }
+  const normalizedQuestion = await get("/Questions/Connect-MCP-Agent/?lang=fr");
+  assert.equal(normalizedQuestion.status, 301);
+  assert.equal(normalizedQuestion.headers.get("location"), "https://koinote.app/questions/connect-mcp-agent?lang=fr");
+  for (const locale of Object.keys(languages)) {
+    const docsResponse = await get(`/docs?lang=${locale}`);
+    const docsDocument = parseHTML(await docsResponse.text()).document;
+    assert.ok(
+      [...docsDocument.querySelectorAll("main a[href]")].some((node) => node.getAttribute("href") === `/questions?lang=${locale}`),
+      `${locale} 文档中心缺少 /questions 入口`,
+    );
+  }
+
   const expectedUrls = publicPaths.flatMap((path) => [
     `https://koinote.app${path}`,
     ...Object.keys(languages).map((locale) => `https://koinote.app${path}?lang=${locale}`),

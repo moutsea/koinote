@@ -11,6 +11,7 @@ import { en } from "./_i18n_bundle.mjs";
 import { zh } from "./_i18n_bundle.mjs";
 import { fr } from "./_i18n_bundle.mjs";
 import { ja, WECHAT_THEMES, WECHAT_THEME_GROUPS } from "./_i18n_bundle.mjs";
+import { publicQuestions, PUBLIC_QUESTION_IDS } from "./_i18n_bundle.mjs";
 
 const LOCALES = { en, zh, fr, ja };
 const LEGAL_KINDS = ["privacy", "terms", "cookies"];
@@ -196,6 +197,58 @@ for (const [name, messages] of Object.entries(LOCALES)) {
   }
   // 品牌中文名四语共用同一个词：它是名字，不该被翻译
   eq(`${name}.footer.brandCn 是「锦鲤笔记」`, messages.footer.brandCn, "锦鲤笔记");
+}
+
+// ---------- /questions 四语题数一致且无空串 ----------
+//
+// 题目存在独立的数据文件里，Messages 的类型保证不到它：漏译一整题、某题正文为空、
+// 或某条内链指向不存在的路径，都不会让类型检查失败。
+const questionIds = [...PUBLIC_QUESTION_IDS];
+eq("questions 首批题数", questionIds.length, 10);
+const questionLocales = { en, zh, fr, ja };
+for (const [name, messages] of Object.entries(questionLocales)) {
+  const copy = publicQuestions[name];
+  ok(`${name}.questions 文案存在`, Boolean(copy), copy);
+  if (!copy) continue;
+  eq(`${name}.questions 题数与基准一致`, Object.keys(copy.items).length, questionIds.length);
+  eq(`${name}.questions 标题、简介、返回链接`, [copy.title, copy.intro, copy.docs, copy.back].every((value) => value.trim().length > 0), true);
+  ok(`${name}.questions 摘要非空`, copy.description.trim().length > 0, copy.description);
+  const meta = publicPageMeta("questions", messages, name);
+  ok(`${name}.questions meta 非空`, meta.title.trim().length > 0 && meta.description.trim().length > 0, meta);
+  const questions = [];
+  for (const id of questionIds) {
+    const item = copy.items[id];
+    ok(`${name}.${id} 存在`, Boolean(item), item);
+    if (!item) continue;
+    questions.push(item.question);
+    ok(`${name}.${id}.question 非空`, item.question.trim().length > 0, item.question);
+    ok(`${name}.${id}.question 是问句`, /[?？]\s*$/.test(item.question), item.question);
+    ok(`${name}.${id}.answer 非空`, item.answer.trim().length > 0, item.answer);
+    ok(`${name}.${id}.body 为 2–4 段`, Array.isArray(item.body) && item.body.length >= 2 && item.body.length <= 4, item.body);
+    item.body.forEach((paragraph, index) => {
+      ok(`${name}.${id}.body[${index}] 非空`, paragraph.trim().length > 0, paragraph);
+    });
+    ok(`${name}.${id} 至少一个内链`, item.links.length > 0, item.links);
+    ok(`${name}.${id} 含 /docs 内链`, item.links.some((link) => link.path.startsWith("/docs")), item.links);
+    for (const link of item.links) {
+      ok(`${name}.${id} 内链路径合法`, link.path.startsWith("/") && !link.path.includes(" "), link.path);
+      ok(`${name}.${id} 内链文案非空`, link.label.trim().length > 0, link.label);
+    }
+  }
+  eq(`${name}.questions 题目互不重复`, new Set(questions).size, questionIds.length);
+}
+for (let i = 0; i < questionIds.length; i += 1) {
+  const id = questionIds[i];
+  const answers = Object.values(publicQuestions).map((copy) => copy.items[id].answer);
+  ok(`${id} 四语答案非空`, answers.every((answer) => answer.trim().length > 0));
+}
+const questionBlobs = Object.entries(publicQuestions).map(([name, copy]) => [name, JSON.stringify(copy.items)]);
+for (let i = 0; i < questionBlobs.length; i += 1) {
+  for (let j = i + 1; j < questionBlobs.length; j += 1) {
+    const [a, blobA] = questionBlobs[i];
+    const [b, blobB] = questionBlobs[j];
+    ok(`${a}.questions ≠ ${b}.questions`, blobA !== blobB, `${a} 与 ${b} 完全相同`);
+  }
 }
 
 // ---------- 占位符四语必须齐全 ----------

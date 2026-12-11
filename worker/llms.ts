@@ -1,6 +1,7 @@
 import { mcpKnowledge } from "../spa/src/i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_CONNECTIONS } from "../spa/src/mcpKnowledge";
 import { LOCALES } from "../spa/src/i18n/types";
+import { PUBLIC_QUESTION_IDS, publicQuestionPath, publicQuestions } from "../spa/src/publicQuestions";
 
 // A fixed public index. Never load account data or repository-internal documents.
 const body = [
@@ -14,6 +15,8 @@ const body = [
   "- [Desktop downloads](https://koinote.app/download)",
   "- [Documentation](https://koinote.app/docs)",
   "- [Free Markdown templates](https://koinote.app/templates)",
+  "- [Koinote questions and answers](https://koinote.app/questions)",
+  ...PUBLIC_QUESTION_IDS.map((id) => `- [${publicQuestions.en.items[id].question}](https://koinote.app${publicQuestionPath(id)})`),
   "- [MCP knowledge base](https://koinote.app/docs/mcp)",
   ...MCP_CLIENTS.map((client) => `- [${client.name} setup](https://koinote.app${client.path})`),
   "- [Markdown formatting for WeChat](https://koinote.app/docs/wechat-markdown-formatting)",
