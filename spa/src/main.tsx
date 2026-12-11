@@ -110,6 +110,11 @@ const meetingTemplateRoute = createRoute({
   path: "/templates/meeting-notes",
   component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "MeetingTemplatePage"),
 });
+const dailyNoteTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/daily-note",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "DailyNoteTemplatePage"),
+});
 const weeklyTemplateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/templates/weekly-review",
@@ -119,6 +124,11 @@ const todoTemplateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/templates/todo-list",
   component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "TodoTemplatePage"),
+});
+const tableTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/templates/table",
+  component: lazyRouteComponent(() => import("./pages/PublicTemplatesPage"), "TableTemplatePage"),
 });
 const publicQuestionsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -556,8 +566,10 @@ const routeTree = rootRoute.addChildren([
   pricingRoute,
   publicTemplatesRoute,
   meetingTemplateRoute,
+  dailyNoteTemplateRoute,
   weeklyTemplateRoute,
   todoTemplateRoute,
+  tableTemplateRoute,
   publicQuestionsRoute,
   questionConnectMcpAgentRoute,
   questionMcpSupportedClientsRoute,

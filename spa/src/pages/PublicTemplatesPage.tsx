@@ -124,5 +124,7 @@ function PublicTemplateExample({ id }: { id: PublicTemplateId }) {
 }
 
 export const MeetingTemplatePage = () => <PublicTemplateExample id="meeting-notes" />;
+export const DailyNoteTemplatePage = () => <PublicTemplateExample id="daily-note" />;
 export const WeeklyTemplatePage = () => <PublicTemplateExample id="weekly-review" />;
 export const TodoTemplatePage = () => <PublicTemplateExample id="todo-list" />;
+export const TableTemplatePage = () => <PublicTemplateExample id="table" />;

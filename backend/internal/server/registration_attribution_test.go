@@ -92,6 +92,9 @@ func TestRegistrationAttributionCleaning(t *testing.T) {
 		"/docs/ai-optimization":                              "/docs/ai-optimization",
 		"/docs/ai-optimization/case":                         "/docs/ai-optimization/case",
 		"/docs/ai-assistant/private-document":                "",
+		"/templates/daily-note?lang=zh&utm_source=guide":     "/templates/daily-note",
+		"/templates/table/":                                  "/templates/table",
+		"/templates/okr":                                     "",
 
 		"/share/" + strings.Repeat("a", 32) + "?password=secret": "/share/:token",
 		"/editor/private-document":                               "/editor/:docId", "/repositories/123": "/repositories/:repositoryId",

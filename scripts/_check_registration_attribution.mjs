@@ -56,7 +56,10 @@ for (const [path, expected] of [
   ["/repositories/123", "/repositories/:repositoryId"],
   ["/agent/workspaces/42", "/agent/workspaces/:workspaceId"],
   ["/templates/meeting-notes?content=private", "/templates/meeting-notes"],
+  ["/templates/daily-note?utm_source=guide", "/templates/daily-note"],
+  ["/templates/table", "/templates/table"],
   ["/templates/not-published", undefined],
+  ["/templates/okr", undefined],
   ["/private-file.docx", undefined], ["/editor/a/b", undefined],
   ["https://koinote.app/docs", undefined], ["//evil.test", undefined],
 ]) assert.equal(current.module.attributionLandingPath(path), expected);

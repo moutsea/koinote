@@ -160,8 +160,10 @@ export function publicPageMeta(
       return page(copy.title, null, copy.description);
     }
     case "meetingTemplate":
+    case "dailyNoteTemplate":
     case "weeklyTemplate":
-    case "todoTemplate": {
+    case "todoTemplate":
+    case "tableTemplate": {
       const copy = templateGallery[locale].examples[TEMPLATE_PAGE_IDS[target]];
       return page(copy.heading, null, copy.description);
     }

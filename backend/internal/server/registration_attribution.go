@@ -84,7 +84,8 @@ func attributionLandingPath(value string) string {
 		"/settings", "/repositories", "/agent/workspaces", "/space/settings", "/agent/settings",
 		"/space", "/ai-settings", "/mcp/activity", "/documents", "/trash", "/invitations",
 		"/admin", "/privacy", "/terms", "/cookies",
-		"/repositories/collections", "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list":
+		"/repositories/collections", "/templates", "/templates/meeting-notes", "/templates/daily-note", "/templates/weekly-review",
+		"/templates/todo-list", "/templates/table":
 		return value
 	}
 	for _, route := range []struct{ prefix, template string }{
