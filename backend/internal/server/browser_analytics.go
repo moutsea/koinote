@@ -68,7 +68,8 @@ func validGrowthAction(action, path string) bool {
 	case "home_register":
 		return path == "/"
 	case "template_try":
-		return path == "/templates/meeting-notes" || path == "/templates/weekly-review" || path == "/templates/todo-list"
+		return path == "/templates/meeting-notes" || path == "/templates/daily-note" ||
+			path == "/templates/weekly-review" || path == "/templates/todo-list" || path == "/templates/table"
 	case "template_saved":
 		return path == "/editor"
 	case "pricing_upgrade":

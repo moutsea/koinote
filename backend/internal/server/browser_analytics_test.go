@@ -105,6 +105,22 @@ func TestBrowserPageviewContract(t *testing.T) {
 	}
 }
 
+func TestBrowserGrowthActionTemplatePaths(t *testing.T) {
+	for _, path := range []string{
+		"/templates/meeting-notes", "/templates/daily-note", "/templates/weekly-review",
+		"/templates/todo-list", "/templates/table",
+	} {
+		if !validGrowthAction("template_try", path) {
+			t.Fatalf("template_try rejected %s", path)
+		}
+	}
+	for _, path := range []string{"/templates", "/templates/okr", "/templates/table/", "/templates/daily-note?ref=1"} {
+		if validGrowthAction("template_try", path) {
+			t.Fatalf("template_try accepted %s", path)
+		}
+	}
+}
+
 func TestBrowserSourceAndDailyDigest(t *testing.T) {
 	tests := map[string]string{
 		"": "unknown/unknown", "koinote.app": "internal/internal", "chatgpt.com": "ai/chatgpt", "chat.openai.com": "ai/chatgpt",

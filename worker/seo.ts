@@ -392,8 +392,10 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       ].join("");
     }
     case "meetingTemplate":
+    case "dailyNoteTemplate":
     case "weeklyTemplate":
-    case "todoTemplate": {
+    case "todoTemplate":
+    case "tableTemplate": {
       const gallery = templateGallery[ctx.locale];
       const entry = gallery.examples[TEMPLATE_PAGE_IDS[page]];
       return h1(entry.heading) + p(entry.description) + `<pre>${escapeHTML(entry.example)}</pre>` +

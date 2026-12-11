@@ -18,6 +18,7 @@ const copyBundle = await build({
     export { publicPageMeta } from './spa/src/seoMeta';
     export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
     export { publicQuestions, PUBLIC_QUESTION_IDS, publicQuestionPath } from './spa/src/publicQuestions';
+    export { PUBLIC_TEMPLATE_IDS, templateGallery } from './spa/src/publicTemplates';
   ` },
   bundle: true, format: "esm", write: false,
 });
@@ -244,7 +245,8 @@ try {
     "/docs/ai-assistant/case", "/docs/wechat-official-account", "/docs/wechat-markdown-formatting", "/changelog",
     "/privacy", "/terms", "/cookies", "/repositories", "/repositories/collections",
     "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw",
-    "/templates", "/templates/meeting-notes", "/templates/weekly-review", "/templates/todo-list",
+    "/templates", "/templates/meeting-notes", "/templates/daily-note", "/templates/weekly-review",
+    "/templates/todo-list", "/templates/table",
     "/questions", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id)),
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
@@ -253,18 +255,27 @@ try {
     const index = parseHTML(await gallery.text()).document;
     assert.equal(gallery.status, 200);
     assert.equal(index.documentElement.lang, language);
-    for (const id of ["meeting-notes", "weekly-review", "todo-list"]) {
+    for (const id of copy.PUBLIC_TEMPLATE_IDS) {
       const path = `/templates/${id}?lang=${locale}`;
-      assert.ok(index.querySelector(`main a[href="${path}"]`));
+      const example = copy.templateGallery[locale].examples[id];
+      assert.ok(index.querySelector(`main a[href="${path}"]`), `${locale} 列表页缺少 ${path}`);
       const response = await get(path);
-      assert.equal(response.status, 200);
+      assert.equal(response.status, 200, path);
       const document = parseHTML(await response.text()).document;
-      assert.ok(document.querySelector("main pre").textContent.includes("- [ ]"));
+      assert.equal(document.querySelector("main h1").textContent, example.heading, `${locale} ${path} 标题`);
+      assert.ok(document.querySelector("main").textContent.includes(example.description), `${locale} ${path} 描述`);
+      assert.ok(document.querySelector("main pre").textContent.includes(example.example.trim()), `${locale} ${path} 示例`);
       assert.equal(document.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}`);
       assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+      const head = await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
+      assert.equal(head.status, 200, `${path} HEAD`);
+      assert.equal(await head.text(), "");
     }
   }
-  assert.equal((await get("/templates/not-published")).status, 404);
+  assert.equal(copy.PUBLIC_TEMPLATE_IDS.length, 5);
+  for (const path of ["/templates/not-published", "/templates/okr", "/templates/daily-report"]) {
+    assert.equal((await get(path)).status, 404, path);
+  }
 
   const faqEntitiesIn = (document) =>
     [...document.querySelectorAll('script[type="application/ld+json"]')]
@@ -386,6 +397,12 @@ try {
   assert.equal(xml.documentElement.getAttribute("xmlns"), "http://www.sitemaps.org/schemas/sitemap/0.9");
   assert.equal(xml.documentElement.getAttribute("xmlns:xhtml"), "http://www.w3.org/1999/xhtml");
   assert.deepEqual([...xml.querySelectorAll("loc")].map((node) => node.textContent).sort(), expectedUrls.sort());
+  for (const id of [
+    "daily-report", "weekly-report", "okr", "kpi", "article-outline", "research-paper",
+    "project-readme", "product-requirements", "decision-record", "technical-design",
+  ]) {
+    assert.ok(!sitemapXml.includes(`/templates/${id}`), `sitemap 不应包含会员模板 ${id}`);
+  }
   for (const entry of xml.querySelectorAll("url")) {
     const canonical = new URL(entry.querySelector("loc").textContent);
     const base = canonical.origin + canonical.pathname;
