@@ -12,3 +12,4 @@ export {
 } from "../spa/src/components/editor/wechatThemes";
 
 export { publicPageMeta, SITE_TAGLINE, homeStructuredData } from "../spa/src/seoMeta";
+export { publicQuestions, PUBLIC_QUESTION_IDS } from "../spa/src/publicQuestions";

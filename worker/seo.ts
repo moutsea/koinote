@@ -58,6 +58,12 @@ import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
 import { authEntryHref } from "../spa/src/loginRedirect";
 import { PUBLIC_TEMPLATE_IDS, TEMPLATE_PAGE_IDS, publicTemplatePath, templateGallery } from "../spa/src/publicTemplates";
+import {
+  PUBLIC_QUESTION_IDS,
+  isPublicQuestionId,
+  publicQuestionPath,
+  publicQuestions,
+} from "../spa/src/publicQuestions";
 import { DESKTOP_PACKAGES, DESKTOP_RELEASES_URL, desktopDownloadCopy } from "../spa/src/desktopDownload";
 import { HUB_COLLECTIONS, hubCollections } from "../spa/src/hubCollections";
 import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
@@ -322,6 +328,16 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
   const { t } = ctx;
   const copy = mcpKnowledge[ctx.locale];
   const workflows = publicWorkflows[ctx.locale];
+  if (isPublicQuestionId(page)) {
+    const question = publicQuestions[ctx.locale].items[page];
+    return [
+      h1(question.question),
+      p(question.answer),
+      ...question.body.map(p),
+      `<p>${question.links.map((item) => link(localHref(ctx, item.path), item.label)).join(" · ")}</p>`,
+      `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.questions), publicQuestions[ctx.locale].back)} · ${link(localHref(ctx, PUBLIC_PAGE_PATHS.docs), t.footer.docsCenter)}</p>`,
+    ].join("");
+  }
   switch (page) {
     case "mcpCodex":
     case "mcpClaudeCode":
@@ -363,6 +379,17 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         const entry = gallery.examples[id];
         return section(entry.heading, p(entry.description), `<p>${link(localHref(ctx, publicTemplatePath(id)), entry.heading)}</p>`);
       }).join("");
+    }
+    case "questions": {
+      const questions = publicQuestions[ctx.locale];
+      return [
+        h1(questions.title),
+        p(questions.intro),
+        `<ul>${PUBLIC_QUESTION_IDS.map((id) =>
+          `<li>${link(localHref(ctx, publicQuestionPath(id)), questions.items[id].question)}</li>`,
+        ).join("")}</ul>`,
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.docs), t.footer.docsCenter)}</p>`,
+      ].join("");
     }
     case "meetingTemplate":
     case "weeklyTemplate":
@@ -444,6 +471,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
             [PUBLIC_PAGE_PATHS.versionGuide, d.versionTitle, d.versionDescription],
             [PUBLIC_PAGE_PATHS.wechatMarkdownGuide, workflows.wechat.title, workflows.wechat.description],
             [PUBLIC_PAGE_PATHS.wechatGuide, t.wechatGuide.title, t.wechatGuide.subtitle],
+            [PUBLIC_PAGE_PATHS.questions, publicQuestions[ctx.locale].title, publicQuestions[ctx.locale].description],
           ]
             .map(([path, title, desc]) => `<li>${link(localHref(ctx, path), title)} — ${escapeHTML(desc)}</li>`)
             .join("")}</ul>`,
@@ -831,8 +859,11 @@ function structuredData(page: PublicPage, ctx: RenderContext, meta: { title: str
     return aiAssistantStructuredData(page, ctx.t, ctx.locale, url);
   }
   const crumbs: Array<{ name: string; item: string }> = [{ name: ctx.t.footer.home, item: home }];
-  if (PUBLIC_PAGE_PATHS[page].startsWith("/docs/")) {
+  const path = PUBLIC_PAGE_PATHS[page];
+  if (path.startsWith("/docs/")) {
     crumbs.push({ name: ctx.t.footer.docsCenter, item: `${ctx.origin}${PUBLIC_PAGE_PATHS.docs}` });
+  } else if (path.startsWith("/questions/")) {
+    crumbs.push({ name: publicQuestions[ctx.locale].title, item: `${ctx.origin}${PUBLIC_PAGE_PATHS.questions}` });
   }
   crumbs.push({ name: meta.title.replace(/ — Koinote$/, ""), item: url });
   const breadcrumb = {
@@ -972,10 +1003,14 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     }
   }
   // 定价页的问答已由 pageBody 用 h3 渲染，这里只补 FAQPage，避免正文重复。
-  const faqs = page === "home" || page === "mcpGuide" || page === "aiGuide" || page === "pricing"
-    ? ctx.t[page].faqs
-    : undefined;
-  const faqBody = faqs && page !== "pricing" ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "";
+  // 问答子页的 H1 和答案就是可见问答，FAQPage 复用同一份数据，不再重复渲染。
+  const question = isPublicQuestionId(page) ? publicQuestions[locale].items[page] : undefined;
+  const faqs = question
+    ? [{ question: question.question, answer: question.answer }]
+    : page === "home" || page === "mcpGuide" || page === "aiGuide" || page === "pricing"
+      ? ctx.t[page].faqs
+      : undefined;
+  const faqBody = faqs && page !== "pricing" && !question ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "";
   const body = await pageBody(page, ctx, faqBody);
   let html = renderDocument(await shell.text(), url.origin, {
     locale,

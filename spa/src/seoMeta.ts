@@ -8,11 +8,19 @@ import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
 import { publicWorkflows } from "./publicWorkflows";
 import { PUBLIC_TEMPLATE_PATHS, TEMPLATE_PAGE_IDS, templateGallery } from "./publicTemplates";
+import {
+  PUBLIC_QUESTION_PATHS,
+  isPublicQuestionId,
+  publicQuestions,
+  type PublicQuestionId,
+} from "./publicQuestions";
 
 export type PublicPage =
   | MCPClientPage
   | keyof typeof PUBLIC_TEMPLATE_PATHS
+  | PublicQuestionId
   | "templates"
+  | "questions"
   | "home"
   | "pricing"
   | "download"
@@ -36,6 +44,8 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   download: "/download",
   templates: "/templates",
   ...PUBLIC_TEMPLATE_PATHS,
+  questions: "/questions",
+  ...PUBLIC_QUESTION_PATHS,
   docs: "/docs",
   mcpGuide: "/docs/mcp",
   mcpCodex: "/docs/mcp/codex",
@@ -128,6 +138,14 @@ export function publicPageMeta(
   t: Messages,
   locale: Locale,
 ): { title: string; description: string } {
+  if (target === "questions") {
+    const copy = publicQuestions[locale];
+    return page(copy.title, null, copy.description);
+  }
+  if (isPublicQuestionId(target)) {
+    const copy = publicQuestions[locale].items[target];
+    return page(copy.question, null, copy.answer);
+  }
   switch (target) {
     case "home":
       return { title: defaultSiteTitle(locale), description: clipDescription(t.home.subtitle) };
