@@ -2192,6 +2192,7 @@ export interface Messages {
     docsCenter: string;
     aiGuide: string;
     mcpGuide: string;
+    agentDocs: string;
     versionHistoryGuide: string;
     home: string;
     built: string;

@@ -19,6 +19,8 @@ const copyBundle = await build({
     export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
     export { publicQuestions, PUBLIC_QUESTION_IDS, publicQuestionPath } from './spa/src/publicQuestions';
     export { PUBLIC_TEMPLATE_IDS, templateGallery } from './spa/src/publicTemplates';
+    export { MCP_CLIENTS, MCP_CONNECTIONS, MCP_ENDPOINT, MCP_TOKEN_SETUP } from './spa/src/mcpKnowledge';
+    export { mcpKnowledge } from './spa/src/i18n/mcpKnowledge';
   ` },
   bundle: true, format: "esm", write: false,
 });
@@ -189,6 +191,61 @@ try {
   for (const id of copy.PUBLIC_QUESTION_IDS) {
     assert.ok(llmsText.includes(copy.publicQuestions.en.items[id].question), `llms.txt 缺少 ${id} 英文题目`);
   }
+  const agentDocPaths = ["/agents.md", "/SKILL.md"];
+  for (const path of agentDocPaths) assert.ok(llmsText.includes(`https://koinote.app${path}`), `llms.txt 缺少 ${path}`);
+  const backendBeforeAgentDocs = backendCalls;
+  const agents = await get("/agents.md");
+  assert.equal(agents.status, 200);
+  assert.match(agents.headers.get("content-type"), /^text\/markdown; charset=utf-8$/i);
+  assert.equal(agents.headers.get("cache-control"), "public, max-age=3600");
+  const agentsText = await agents.text();
+  assert.match(agentsText, /^# Koinote for agents\n/);
+  for (const value of [copy.mcpKnowledge.en.positioning, copy.mcpKnowledge.en.membership, copy.MCP_ENDPOINT, copy.MCP_TOKEN_SETUP]) {
+    assert.ok(agentsText.includes(value), `agents.md 缺少共享 MCP 文案：${value.slice(0, 40)}`);
+  }
+  for (const connection of copy.MCP_CONNECTIONS) {
+    assert.ok(agentsText.includes(connection.name), `agents.md 缺少连接名 ${connection.name}`);
+    assert.ok(agentsText.includes(connection.endpoint), `agents.md 缺少端点 ${connection.endpoint}`);
+  }
+  for (const client of copy.MCP_CLIENTS) {
+    assert.ok(agentsText.includes(client.name), `agents.md 缺少客户端 ${client.name}`);
+    assert.ok(agentsText.includes(`https://koinote.app${client.path}`), `agents.md 缺少指南 ${client.path}`);
+    for (const block of client.blocks) {
+      assert.ok(agentsText.includes(block.code), `agents.md 缺少 ${client.id} 配置：${block.label}`);
+    }
+  }
+  for (const boundary of copy.mcpKnowledge.en.boundaries) assert.ok(agentsText.includes(boundary), "agents.md 缺少边界说明");
+  for (const term of ["OAuth", "RAG", "expectedRevision", "180"]) assert.ok(agentsText.includes(term), `agents.md 缺少 ${term}`);
+  assert.doesNotMatch(agentsText, /internal-docs|5f5d5cf0|c29e20c7|knt_mcp_[A-Za-z0-9]{8,}/);
+
+  const skill = await get("/SKILL.md");
+  assert.equal(skill.status, 200);
+  assert.match(skill.headers.get("content-type"), /^text\/markdown; charset=utf-8$/i);
+  assert.equal(skill.headers.get("cache-control"), "public, max-age=3600");
+  const skillText = await skill.text();
+  assert.match(skillText, /^---\nname: koinote\ndescription: [^\n]+\n---\n/);
+  for (const value of [copy.mcpKnowledge.en.positioning, copy.MCP_ENDPOINT, copy.MCP_TOKEN_SETUP]) {
+    assert.ok(skillText.includes(value), `SKILL.md 缺少共享 MCP 文案：${value.slice(0, 40)}`);
+  }
+  for (const term of ["list_documents", "get_document", "update_document", "trash_document", "expectedRevision", "https://koinote.app/agents.md"]) {
+    assert.ok(skillText.includes(term), `SKILL.md 缺少 ${term}`);
+  }
+  assert.doesNotMatch(skillText, /internal-docs|5f5d5cf0|c29e20c7|knt_mcp_[A-Za-z0-9]{8,}/);
+
+  for (const [path, response, body] of [["/agents.md", agents, agentsText], ["/SKILL.md", skill, skillText]]) {
+    const head = await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("content-type"), response.headers.get("content-type"));
+    assert.equal(await head.text(), "");
+    const independent = await worker.fetch(
+      new Request(`https://koinote.app${path}`),
+      env({ ASSETS: { fetch() { throw new Error(`${path} must not need assets`); } } }),
+    );
+    assert.equal(await independent.text(), body, `${path} 不应依赖 SPA 资源`);
+  }
+  const homeHTML = await (await get("/")).text();
+  for (const path of agentDocPaths) assert.ok(homeHTML.includes(`href="${path}"`), `首页缺少 ${path} 入口`);
+  assert.equal(backendCalls, backendBeforeAgentDocs, "公开 Agent 文档不得读取账号数据或依赖后端");
   const questionIndexMeta = copy.publicPageMeta("questions", copy.en, "en");
   assert.match(questionIndexMeta.title, /questions and answers/);
   assert.ok(questionIndexMeta.description.length <= 160);
@@ -203,7 +260,7 @@ try {
   const previewLlms = await worker.fetch(new Request("https://koinote.example.workers.dev/llms.txt"), env());
   assert.equal(previewLlms.headers.get("x-robots-tag"), "noindex");
   assert.equal((await get("/llms-full.txt")).status, 404);
-  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql"]) {
+  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
     const body = await privatePage.text();

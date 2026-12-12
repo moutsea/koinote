@@ -279,6 +279,13 @@ export function HomePage() {
                   {t.home.mcp.cta}
                 </Link>
               </div>
+
+              <p className="mt-4 text-sm" style={{ color: "var(--ink-faint)" }}>
+                {t.footer.agentDocs}:{" "}
+                <a className="kn-ink-link" href="/agents.md">agents.md</a>
+                {" · "}
+                <a className="kn-ink-link" href="/SKILL.md">SKILL.md</a>
+              </p>
             </div>
 
             <PaperCard className="overflow-hidden">

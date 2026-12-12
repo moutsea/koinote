@@ -19,6 +19,7 @@ import { en } from "../spa/src/i18n/en";
 import { mcpKnowledge } from "../spa/src/i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_CONNECTIONS, MCP_TOOL_GROUPS, MCP_TOKEN_SETUP } from "../spa/src/mcpKnowledge";
 import { mcpTokenSetupPath, publicWorkflows, WECHAT_WORKFLOW_IMAGES, type WorkflowCase } from "../spa/src/publicWorkflows";
+import { agentsMarkdown, skillMarkdown } from "./agentDocs";
 import { llmsTxt } from "./llms";
 import { backendHeaders } from "./backend";
 import { fr } from "../spa/src/i18n/fr";
@@ -371,6 +372,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
         `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
+        `<p>${escapeHTML(t.footer.agentDocs)}: ${link("/agents.md", "agents.md")} · ${link("/SKILL.md", "SKILL.md")}</p>`,
         faq,
       ].join("");
     case "templates": {
@@ -1191,6 +1193,8 @@ async function routeSeoRequest(
   const { pathname } = url;
 
   if (pathname === "/llms.txt") return llmsTxt(request);
+  if (pathname === "/agents.md") return agentsMarkdown(request);
+  if (pathname === "/SKILL.md") return skillMarkdown(request);
   if (pathname === "/robots.txt") return robotsTxt(url.origin, previewHost);
   if (pathname === "/sitemap.xml") return sitemapXml(request, env);
 

@@ -2985,6 +2985,7 @@ function hello(name) {
     docsCenter: "Documentation",
     aiGuide: "Guide de l’assistant IA intégré",
     mcpGuide: "Guide MCP",
+    agentDocs: "Fichiers pour agents",
     versionHistoryGuide: "Guide du versionnage",
     home: "Accueil",
     built: "Nous avons aussi créé",
