@@ -197,5 +197,12 @@ atLeast("淡墨银 on 玄墨", "#ece6d6", PAPER_DARK, 4.5);
 atLeast("亮墨 on 玄墨", "#d8d1bf", PAPER_DARK, 4.5);
 atLeast("中墨银 on 玄墨", "#9a9483", PAPER_DARK, 4.5);
 
+// ---------- 首页小字：AAA ----------
+//
+// 免费说明与对比链接用浓墨压在自己的纸底上；这两行是 14px 小字，
+// 按 AAA 的 7:1 要求，不能退回 4.5:1 的中墨
+atLeast("--ink-strong 浅色 on 宣纸", "#34383f", PAPER_LIGHT, 7);
+atLeast("--ink-strong 深色 on 玄墨", "#d8d1bf", PAPER_DARK, 7);
+
 console.log(`\ncontrast: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

@@ -143,7 +143,7 @@ export function HomePage() {
 
           <p
             className="mx-auto mt-4 max-w-3xl text-sm leading-relaxed"
-            style={{ color: "var(--ink-mid)" }}
+            style={{ color: "var(--ink-strong)" }}
           >
             {t.home.access}
           </p>
@@ -155,12 +155,12 @@ export function HomePage() {
               </Link>
             ) : (
               <>
-                <Link to="/templates/meeting-notes" search={keepPublicLocale} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
-                  {templateGallery[locale].trySample}
-                </Link>
-                <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} onClick={() => recordBrowserGrowthAction("home_register")} className="rounded-full border px-6 py-3 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
+                <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} onClick={() => recordBrowserGrowthAction("home_register")} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
                   {t.home.ctaRegister}
                 </a>
+                <Link to="/templates/meeting-notes" search={keepPublicLocale} className="rounded-full border px-6 py-3 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)]" style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}>
+                  {templateGallery[locale].trySample}
+                </Link>
               </>
             )}
             <a
@@ -180,7 +180,7 @@ export function HomePage() {
               to="/compare"
               search={keepPublicLocale}
               className="underline decoration-cinnabar-400 underline-offset-4"
-              style={{ color: "var(--ink-mid)" }}
+              style={{ color: "var(--ink-strong)" }}
             >
               {publicCompare[locale].index.linkLabel}
             </Link>

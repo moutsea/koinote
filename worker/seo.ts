@@ -439,7 +439,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         titled(t.home.features),
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
-        `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
+        `<p>${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
         `<p>${escapeHTML(t.footer.agentDocs)}: ${link("/agents.md", "agents.md")} · ${link("/SKILL.md", "SKILL.md")}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
         faq,
