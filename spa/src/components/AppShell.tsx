@@ -672,11 +672,11 @@ export function AppShell() {
                 onShowKeyboardShortcuts={() => setKeyboardShortcutsOpen(true)}
               />
             ) : (
-              // 主行动按钮走朱砂，全站唯一的高饱和色留给它
+              // 页头登录走描边：朱砂实心只留给首页的免费注册主行动
               <Link
                 to={desktopRuntime ? "/" : "/login"}
-                className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold text-white transition hover:opacity-90 sm:px-4"
-                style={{ background: "var(--cinnabar)" }}
+                className="whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold transition hover:bg-[var(--ink-wash-strong)] sm:px-4"
+                style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
               >
                 {desktopRuntime && localMode
                   ? t.desktopLocalMode.badge
