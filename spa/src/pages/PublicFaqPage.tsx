@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { InkClouds, PaperCard } from "../components/Ink";
+import { InkClouds } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
-import { useFaqStructuredData } from "../components/PublicFaq";
+import { PublicFaq, useFaqStructuredData } from "../components/PublicFaq";
 import { useI18n } from "../i18n";
 import type { FaqEntry } from "../i18n/types";
 import { publicFaq, publicFaqEntries } from "../publicFaq";
@@ -26,18 +26,9 @@ function FaqGroup({
       <h2 className="kn-heading-cn text-2xl font-bold" style={{ color: "var(--ink-black)" }}>
         {title}
       </h2>
-      <PaperCard className="mt-5 divide-y">
-        {entries.map(({ question, answer }) => (
-          <article key={question} className="px-5 py-5 sm:px-6">
-            <h3 className="text-lg font-semibold" style={{ color: "var(--ink-black)" }}>
-              {question}
-            </h3>
-            <p className="mt-2 leading-7" style={{ color: "var(--ink-mid)" }}>
-              {answer}
-            </p>
-          </article>
-        ))}
-      </PaperCard>
+      <div className="mt-5">
+        <PublicFaq entries={entries} headingLevel={3} label={null} />
+      </div>
       <p className="mt-4 text-sm">
         <Link to={backTo} search={keepPublicLocale} className={LINK_CLASS} style={{ color: "var(--ink-mid)" }}>
           {backLabel} →

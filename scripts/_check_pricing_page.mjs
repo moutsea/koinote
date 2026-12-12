@@ -124,7 +124,7 @@ try {
   pendingRead = undefined;
   await waitFor(() => content().includes("$7.49"), "price loaded");
   assert.equal(document.querySelectorAll("select").length, 1, "only one currency selector");
-  const benefitDetails = [...document.querySelectorAll("details")];
+  const benefitDetails = [...document.querySelectorAll("article details")];
   assert.equal(benefitDetails.length, 2);
   assert.ok(benefitDetails.every(details => details.hasAttribute("open")), "both benefit lists are expanded");
   assert.deepEqual(lifetimeBadges(en), [en.pricing.recommendedBadge]);

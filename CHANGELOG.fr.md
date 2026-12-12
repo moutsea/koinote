@@ -21,6 +21,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Changed
 
+- Les questions fréquentes s’affichent désormais sous forme de listes repliables identiques sur l’accueil, le guide MCP, le guide de l’assistant IA, la page des tarifs et /faq. La première réponse reste ouverte et les autres se déplient au clic ou au clavier. (2026-12-12)
 - Le pied de page est réorganisé en quatre colonnes équilibrées : la documentation et les fichiers pour agents ont leur propre colonne, et les titres de rubrique sont harmonisés. (2026-12-12)
 - La page des tarifs affiche désormais les offres gratuite et à vie sous forme de cartes de même hauteur, avec les listes d’avantages déployées, l’offre à vie marquée comme recommandée tant qu’elle n’est pas active, les boutons principaux en cinabre de l’accueil et un seul sélecteur de devise. (2026-12-12)
 - La page d’accueil met désormais l’inscription gratuite en avant comme seul bouton principal ; la connexion, l’essai d’écriture et le téléchargement passent en style secondaire, et les petits textes explicatifs sont plus lisibles. (2026-12-12)

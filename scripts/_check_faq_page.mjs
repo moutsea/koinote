@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { parseHTML } from "linkedom";
+import { assertFaqPage } from "./_assert_public_faq.mjs";
 
 // PublicFaqPage 的真实 DOM 行为：接管 Worker 首屏的 FAQPage、切语言重写、离页移除。
 const require = createRequire(import.meta.url);
@@ -46,7 +47,7 @@ const bundle = await build({
     setup(builder) {
       builder.onResolve({ filter: /.*/ }, ({ path }) => Object.hasOwn(adapters, path) ? { path, namespace: "faq-adapter" } : undefined);
       builder.onLoad({ filter: /.*/, namespace: "faq-adapter" }, ({ path }) => ({ contents: adapters[path] }));
-      builder.onResolve({ filter: /^react(?:-dom)?(?:\/|$)/ }, ({ path }) => ({ path: pathToFileURL(require.resolve(path)).href, external: true }));
+      builder.onResolve({ filter: /^(?:react(?:-dom)?(?:\/|$)|lucide-react$)/ }, ({ path }) => ({ path: pathToFileURL(require.resolve(path)).href, external: true }));
     },
   }],
 });
@@ -57,10 +58,6 @@ const {
 const messages = { en, zh, fr, ja };
 const entriesFor = (locale) => publicFaqEntries(messages[locale]);
 const faqScripts = () => document.querySelectorAll(`#${FAQ_STRUCTURED_DATA_ID}`);
-const visibleFaq = () => [...document.querySelectorAll("#root h3")].map((heading) => ({
-  question: heading.textContent,
-  answer: heading.nextElementSibling?.textContent,
-}));
 let setLocale;
 function LocaleControl() {
   setLocale = useI18n().setLocale;
@@ -85,7 +82,7 @@ try {
     [...document.querySelectorAll("#root h2")].map((node) => node.textContent),
     [publicFaq.en.productGroup, publicFaq.en.billingGroup],
   );
-  assert.deepEqual(visibleFaq(), entriesFor("en"));
+  assertFaqPage(document, entriesFor("en"));
   assert.ok(document.querySelector('#root a[href="/?lang=en"]'));
   assert.ok(document.querySelector('#root a[href="/pricing?lang=en"]'));
 
@@ -98,7 +95,7 @@ try {
     [...document.querySelectorAll("#root h2")].map((node) => node.textContent),
     [publicFaq.fr.productGroup, publicFaq.fr.billingGroup],
   );
-  assert.deepEqual(visibleFaq(), entriesFor("fr"));
+  assertFaqPage(document, entriesFor("fr"));
   assert.ok(document.querySelector('#root a[href="/?lang=fr"]'));
   assert.ok(document.querySelector('#root a[href="/pricing?lang=fr"]'));
 

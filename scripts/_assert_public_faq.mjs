@@ -21,36 +21,50 @@ function assertFaqData(document, entries, min = 5, max = 10) {
   }));
 }
 
+function faqGroups(document) {
+  return [...document.querySelectorAll("[data-public-faq]")];
+}
+
+/** FAQ 区块内的折叠条目：summary 里的标题是问题，details 内的段落是答案。 */
+function faqItems(document) {
+  return faqGroups(document).flatMap((group) =>
+    [...group.querySelectorAll("details")].map((item) => ({
+      question: item.querySelector("summary h2, summary h3")?.textContent,
+      answer: item.querySelector("p")?.textContent,
+      open: item.hasAttribute("open"),
+    })),
+  );
+}
+
+function assertVisibleFaq(document, entries) {
+  assert.deepEqual(
+    faqItems(document).map(({ question, answer }) => ({ question, answer })),
+    entries,
+  );
+  for (const group of faqGroups(document)) {
+    const open = [...group.querySelectorAll("details")].map((item) => item.hasAttribute("open"));
+    assert.deepEqual(open, open.map((_, index) => index === 0), "每个问答列表只默认展开第一条");
+  }
+}
+
 /** 核对实际页面的可见问答、当前语言词条与所有 JSON-LD 中的 FAQPage。 */
 export function assertPublicFaq(document, entries) {
   if (!entries) {
     assert.equal(faqEntities(document).length, 0, "非目标页不应继承 FAQPage");
     return;
   }
-  const items = [...document.querySelectorAll("details[open]")].filter((item) => item.querySelector("summary h2"));
-  assert.deepEqual(items.map((item) => ({
-    question: item.querySelector("summary h2").textContent,
-    answer: item.querySelector("p")?.textContent,
-  })), entries);
+  assertVisibleFaq(document, entries);
   assertFaqData(document, entries);
 }
 
-/** 定价页沿用 h3 + 段落的可见问答，不改成其他页面的折叠结构。 */
+/** 定价页与其他页共用折叠列表，问题标题沿用 H3。 */
 export function assertPricingFaq(document, entries) {
-  const items = [...document.querySelectorAll("h3")].map((heading) => ({
-    question: heading.textContent,
-    answer: heading.nextElementSibling?.textContent,
-  }));
-  assert.deepEqual(items, entries);
+  assertVisibleFaq(document, entries);
   assertFaqData(document, entries);
 }
 
-/** /faq 把首页与定价页的问答合并成 h3 + 段落，FAQPage 与可见文本逐字一致。 */
+/** /faq 把首页与定价页的问答分成两组折叠列表，FAQPage 与可见文本逐字一致。 */
 export function assertFaqPage(document, entries) {
-  const items = [...document.querySelectorAll("main h3")].map((heading) => ({
-    question: heading.textContent,
-    answer: heading.nextElementSibling?.textContent,
-  }));
-  assert.deepEqual(items, entries);
+  assertVisibleFaq(document, entries);
   assertFaqData(document, entries, entries.length, entries.length);
 }

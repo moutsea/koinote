@@ -238,11 +238,13 @@ function codeBlock(label: string, code: string): string {
 function section(title: string, ...content: string[]): string {
   return `<section><h2>${escapeHTML(title)}</h2>${content.join("")}</section>`;
 }
-function renderFaq(label: string, entries: FaqEntry[]): string {
-  const items = entries.map(({ question, answer }) =>
-    `<details open><summary><h2 style="display:inline">${escapeHTML(question)}</h2></summary>${p(answer)}</details>`,
+function renderFaq(label: string, entries: FaqEntry[], headingLevel: 2 | 3 = 2, labelHeading?: 2 | 3): string {
+  const heading = `h${headingLevel}`;
+  const labelMarkup = labelHeading ? `<h${labelHeading}>${escapeHTML(label)}</h${labelHeading}>` : p(label);
+  const items = entries.map(({ question, answer }, index) =>
+    `<details${index === 0 ? " open" : ""}><summary><${heading} style="display:inline">${escapeHTML(question)}</${heading}></summary>${p(answer)}</details>`,
   );
-  return `<section aria-label="${escapeHTML(label)}">${p(label)}${items.join("")}</section>`;
+  return `<section aria-label="${escapeHTML(label)}" data-public-faq>${labelMarkup}${items.join("")}</section>`;
 }
 function link(href: string, text: string): string {
   return `<a href="${escapeHTML(href)}">${escapeHTML(text)}</a>`;
@@ -473,11 +475,9 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       return [
         h1(copy.title),
         p(copy.intro),
-        ...groups.map(([title, entries, backPath, backLabel]) => section(
-          title,
-          ...entries.map(({ question, answer }) => `<h3>${escapeHTML(question)}</h3>${p(answer)}`),
-          `<p>${link(localHref(ctx, backPath), `${backLabel} →`)}</p>`,
-        )),
+        ...groups.map(([title, entries, backPath, backLabel]) =>
+          `${renderFaq(title, entries, 3, 2)}<p>${link(localHref(ctx, backPath), `${backLabel} →`)}</p>`,
+        ),
       ].join("");
     }
     case "templates": {
@@ -545,10 +545,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
           ul(t.pricing.lifetimeFeatures.map((item) => fill(item, lifetime))),
         ),
         section(t.pricing.creditsTitle, p(t.pricing.creditsDescription), p(t.pricing.creditsNote)),
-        section(
-          t.pricing.faqTitle,
-          ...t.pricing.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`),
-        ),
+        renderFaq(t.pricing.faqTitle, t.pricing.faqs, 3, 2),
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.faq), publicFaq[ctx.locale].viewAll)}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
       ].join("");

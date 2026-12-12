@@ -16,7 +16,7 @@ import {
 import { useCurrentUser } from "../auth";
 import { LOCALES, useI18n } from "../i18n";
 import { PageContainer } from "../components/PageContainer";
-import { PublicFaq } from "../components/PublicFaq";
+import { PublicFaq, useFaqStructuredData } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
 import { desktopDownloadHref } from "../desktopDownload";
 import { authEntryHref } from "../loginRedirect";
@@ -76,6 +76,7 @@ export function HomePage() {
       controller.abort();
     };
   }, [stats]);
+  useFaqStructuredData(t.home.faqs);
 
   // 首页进入和切换语言时同步 Worker 首屏的社交信息与实体，离开时归还原来的 head。
   useEffect(() => {
