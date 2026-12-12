@@ -192,6 +192,7 @@ export interface Messages {
     usageSummary: string;
     manageMembership: string;
     active: string;
+    recommendedBadge: string;
     loading: string;
     loadFailed: string;
     unavailable: string;

@@ -241,6 +241,7 @@ export const fr: Messages = {
     usageSummary: "1 000 crédits inclus. L’assistant IA intégré et certaines actions de publication consomment des crédits.",
     manageMembership: "Gérer l’IA et MCP",
     active: "Votre accès à vie est actif",
+    recommendedBadge: "Recommandé",
     loading: "Chargement des tarifs actuels…",
     loadFailed: "Impossible de charger les tarifs. Réessayez.",
     unavailable: "Le paiement en ligne n'est pas configuré sur ce déploiement.",

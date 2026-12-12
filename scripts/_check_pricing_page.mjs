@@ -99,6 +99,10 @@ async function waitFor(predicate, message) {
 }
 const button = text => [...document.querySelectorAll("button")].find(element => element.textContent === text);
 const content = () => document.getElementById("root").textContent;
+const lifetimeBadges = messages => {
+  const card = [...document.querySelectorAll("article")].find(element => element.textContent.includes(messages.pricing.lifetimeName));
+  return [...(card?.querySelectorAll("span.rounded-full") ?? [])].map(span => span.textContent.trim());
+};
 async function selectCurrency(currency) {
   const select = document.querySelector("select");
   assert.ok(select);
@@ -119,6 +123,11 @@ try {
   await act(async () => resolveRead({ pricing }));
   pendingRead = undefined;
   await waitFor(() => content().includes("$7.49"), "price loaded");
+  assert.equal(document.querySelectorAll("select").length, 1, "only one currency selector");
+  const benefitDetails = [...document.querySelectorAll("details")];
+  assert.equal(benefitDetails.length, 2);
+  assert.ok(benefitDetails.every(details => details.hasAttribute("open")), "both benefit lists are expanded");
+  assert.deepEqual(lifetimeBadges(en), [en.pricing.recommendedBadge]);
   const upgrade = () => new URL(document.querySelector('a[href^="/login?"]').getAttribute("href"), "https://koinote.app");
   assert.equal(upgrade().searchParams.get("redirectTo"), "/pricing?lang=en&currency=usd");
   for (const [locale, currency] of [["zh", "cny"], ["fr", "eur"], ["ja", "jpy"], ["en", "usd"]]) {
@@ -133,6 +142,8 @@ try {
   await selectCurrency("jpy");
   assert.equal(upgrade().searchParams.get("lang"), "fr");
   assert.equal(upgrade().searchParams.get("redirectTo"), "/pricing?lang=fr&currency=jpy");
+  assert.ok(content().includes(formatBillingPrice(1234, "jpy", "fr")), "lifetime price follows the single selector");
+  assert.ok(content().includes(formatBillingPrice(900, "jpy", "fr")), "credit pack price follows the single selector");
   await unmount();
   assert.equal(document.getElementById("koinote-faq-structured-data"), null, "离开定价页移除 FAQPage");
 
@@ -174,8 +185,11 @@ try {
   user = { membershipTier: "lifetime" };
   await mount();
   await waitFor(() => document.querySelector('a[href="/settings"]') && document.querySelector("select"), "member management and prices loaded");
+  assert.deepEqual(lifetimeBadges(en), [en.membership.activeBadge]);
   assert.equal(button(en.membership.purchase), undefined);
   await selectCurrency("jpy");
+  assert.ok(content().includes(formatBillingPrice(1234, "jpy", "en")), "lifetime price follows the single selector");
+  assert.ok(content().includes(formatBillingPrice(900, "jpy", "en")), "credit pack price follows the single selector");
   await act(async () => button(en.pricing.buyCredits).click());
   await waitFor(() => checkouts.length === 2, "credits checkout");
   assert.deepEqual(checkouts[1], ["credits", "pack", "jpy"]);
