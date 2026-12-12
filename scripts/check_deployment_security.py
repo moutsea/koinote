@@ -103,6 +103,26 @@ raise SystemExit('unexpected mocked tool')
 
 
 class DeploymentGateTests(unittest.TestCase):
+    def test_indexnow_is_best_effort_and_never_gates_publication(self):
+        workflow = DEPLOY.read_text()
+        snapshot = workflow.index('      - name: 快照线上 sitemap（IndexNow）')
+        publish = workflow.index('uses: cloudflare/wrangler-action@')
+        verify = workflow.index('      - name: 验活（站点）')
+        submit = workflow.index('      - name: 提交变更 URL 到 IndexNow')
+        cleanup = workflow.index('      - name: 清理密钥')
+        self.assertLess(snapshot, publish)
+        self.assertGreater(submit, verify)
+        self.assertLess(submit, cleanup)
+        snapshot_block = workflow[snapshot:workflow.index('\n      - ', snapshot + 1)]
+        submit_block = workflow[submit:cleanup]
+        for block in (snapshot_block, submit_block):
+            self.assertIn('continue-on-error: true', block)
+            self.assertNotIn('secrets.', block)
+        self.assertIn('id: sitemap_snapshot', snapshot_block)
+        self.assertIn("steps.sitemap_snapshot.outcome == 'success'", submit_block)
+        self.assertIn('timeout-minutes: 2', submit_block)
+        self.assertIn('--changed-since "$RUNNER_TEMP/sitemap-before.xml"', submit_block)
+
     def test_pageview_privacy_rules_precede_worker_publication(self):
         workflow = DEPLOY.read_text()
         publish = workflow.index('uses: cloudflare/wrangler-action@')

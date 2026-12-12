@@ -666,6 +666,16 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           REMOTE
 
+      # IndexNow 需要部署前后的 sitemap 差异。快照只读且失败只跳过本次提交，
+      # 不阻断发布；提交步骤用步骤 outcome 判断快照是否成功。
+      - name: 快照线上 sitemap（IndexNow）
+        id: sitemap_snapshot
+        continue-on-error: true
+        run: |
+          curl -fsS -m 30 --connect-timeout 10 \
+            -o "$RUNNER_TEMP/sitemap-before.xml" \
+            https://koinote.app/sitemap.xml
+
       # 部署 Worker（同时上传 SPA 静态资源，assets 绑定在 wrangler.jsonc 里）。
       # 放在后端健康检查之后，避免新注册页先请求尚不存在的验证码路由。
       - name: 部署 Worker
@@ -750,6 +760,14 @@ jobs:
           done
           echo "站点 /api/images/config 没有返回 200"
           exit 1
+
+      # IndexNow 提交失败只记日志，不改变发布结论；仅当部署与快照都成功时执行。
+      - name: 提交变更 URL 到 IndexNow
+        if: success() && steps.sitemap_snapshot.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          node scripts/indexnow-submit.mjs --changed-since "$RUNNER_TEMP/sitemap-before.xml"
 
       - name: 清理密钥
         if: always()
