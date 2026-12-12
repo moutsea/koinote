@@ -182,6 +182,7 @@ export const fr: Messages = {
         desc: "Après connexion et autorisation des comptes, enregistrez dans les brouillons WeChat Official Account ou publiez sur Zhihu via OpenAPI ou copie assistée (sans images en publication directe). X Articles nécessite les droits du compte/API et consomme des credits. L’adhésion à vie permet une synchronisation à sens unique vers Feishu.",
       },
     ],
+    counts: { verifiedUsers: "Comptes vérifiés", documents: "Documents hors corbeille" },
     mcp: {
       eyebrow: "Accès MCP ouvert",
       title: "Intégrez les agents à votre écriture",

@@ -166,6 +166,7 @@ export interface Messages {
     ctaDownload: string;
     ctaRegister: string;
     features: Array<{ title: string; desc: string }>;
+    counts: { verifiedUsers: string; documents: string };
     mcp: {
       eyebrow: string;
       title: string;

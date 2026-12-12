@@ -182,6 +182,7 @@ export const en: Messages = {
         desc: "After connecting and authorizing accounts, save to WeChat Official Account drafts or publish to Zhihu via OpenAPI or copy assistance (direct publishing currently excludes images). X Articles require account/API permissions and use credits. Lifetime members can sync documents one way to Feishu.",
       },
     ],
+    counts: { verifiedUsers: "Verified accounts", documents: "Documents outside the trash" },
     mcp: {
       eyebrow: "Open MCP access",
       title: "Bring agents into your writing workflow",

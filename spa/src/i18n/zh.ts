@@ -182,6 +182,7 @@ export const zh: Messages = {
         desc: "绑定并授权后可保存到微信公众号草稿箱，或通过知乎 OpenAPI 直发、复制辅助发布（直发暂不支持图片）。X 文章发布需要相应账号/API 权限并消耗 credits。终身会员可将文档单向同步到飞书。",
       },
     ],
+    counts: { verifiedUsers: "已验证账号", documents: "未进回收站的文档" },
     mcp: {
       eyebrow: "开放的 MCP 接口",
       title: "让 Agent 进入你的写作工作流",

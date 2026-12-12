@@ -71,6 +71,19 @@ function CaptureLocale() {
 }
 const shell = readFileSync(new URL("../spa/index.html", import.meta.url), "utf8");
 const env = { BACKEND_URL: "https://backend.example", ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html" } }) } };
+const originalFetch = globalThis.fetch;
+const embeddedStats = { verifiedUsers: 12345, documents: 0 };
+let browserRequests = 0;
+let browserReply = () => Response.json({ verifiedUsers: null, documents: 9 });
+globalThis.fetch = async (input, options) => {
+  if (input instanceof URL && input.href === "https://backend.example/api/public/home-stats") {
+    return Response.json(embeddedStats);
+  }
+  assert.equal(input, "/api/public/home-stats");
+  assert.equal(options.credentials, "omit");
+  browserRequests++;
+  return browserReply();
+};
 const initialHTML = await (await worker.fetch(new Request("https://koinote.app/?lang=en"), env)).text();
 let cases = 0;
 
@@ -78,11 +91,18 @@ try {
   // 包含不同语言的 Worker 首屏、纯 SPA 外壳，以及从其他公开页面进入首页的已有 metadata。
   for (const seed of [initialHTML, shell, shell.replace("</head>", '<meta property="og:title" content="Pricing"><script type="application/ld+json" id="koinote-page-structured-data">{"@type":"BreadcrumbList"}</script></head>')]) {
     for (const initialLocale of Object.keys(messages)) {
+      const firstLoad = seed === initialHTML;
+      const unavailable = seed !== initialHTML && seed !== shell;
+      browserReply = unavailable
+        ? () => Response.json({ documents: 9 }, { status: 503 })
+        : () => Response.json({ verifiedUsers: null, documents: 9 });
+      const requestsBeforeMount = browserRequests;
       const { document: seeded } = parseHTML(seed);
       document.head.innerHTML = seeded.head.innerHTML;
-      document.body.innerHTML = '<div id="root"></div>';
+      document.body.innerHTML = seeded.body.innerHTML;
       const expectedHead = seeded.head.cloneNode(true);
       expectedHead.querySelector("#koinote-faq-structured-data")?.remove();
+      expectedHead.querySelector("#koinote-home-stats")?.remove();
       window.location = new URL(`https://koinote.app/?lang=${initialLocale}`);
       globalThis.__homeRoute.searchStr = window.location.search;
       storage.set("koinote-locale", "ja");
@@ -90,10 +110,23 @@ try {
       await act(async () => root.render(createElement(StrictMode, null,
         createElement(I18nProvider, null, createElement(CaptureLocale), createElement(HomePage), createElement(AppFooter)))));
       assert.equal(localeControl.locale, initialLocale, "显式语言优先于已保存偏好");
+      if (firstLoad) assert.equal(browserRequests, requestsBeforeMount, "Worker 已提供同一份数字，无需重复请求");
+      else assert.ok(browserRequests > requestsBeforeMount, "纯 SPA 进入首页时请求统计接口");
       for (const locale of [initialLocale, ...Object.keys(messages)]) {
         await act(async () => localeControl.setLocale(locale));
         const t = messages[locale];
         const meta = publicPageMeta("home", t, locale);
+        const trust = document.querySelector("section #home-trust");
+        assert.deepEqual([...trust.querySelectorAll("[data-home-agent]")].map((item) => item.textContent),
+          ["Codex", "Claude Code", "OpenCode", "OpenClaw", "WorkBuddy"]);
+        assert.equal(document.querySelectorAll("[data-home-agent]").length, 5);
+        assert.equal(trust.querySelector("p").textContent, t.home.mcp.agents);
+        const expectedStats = firstLoad ? embeddedStats : unavailable ? {} : { documents: 9 };
+        assert.deepEqual([...trust.querySelectorAll("[data-home-count]")].map((item) => item.getAttribute("data-home-count")), Object.keys(expectedStats));
+        for (const [key, count] of Object.entries(expectedStats)) {
+          assert.equal(trust.querySelector(`[data-home-count="${key}"]`).textContent,
+            `${new Intl.NumberFormat(locale).format(count)} ${t.home.counts[key]}`);
+        }
         assert.equal(document.querySelector("h1").textContent, t.home.title);
         assert.equal(document.querySelector("footer p").textContent, t.home.subtitle, "页脚必须复用同一产品定位摘要");
         for (const path of ["/llms.txt", "/llms-full.txt"]) {
@@ -126,6 +159,7 @@ try {
   }
   console.log(`HomePage DOM checks passed (${cases} locale renders, 12 mount/unmount scenarios)`);
 } finally {
+  globalThis.fetch = originalFetch;
   stop();
   rmSync(temporary, { recursive: true, force: true });
 }
