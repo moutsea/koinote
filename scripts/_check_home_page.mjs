@@ -96,6 +96,9 @@ try {
         const meta = publicPageMeta("home", t, locale);
         assert.equal(document.querySelector("h1").textContent, t.home.title);
         assert.equal(document.querySelector("footer p").textContent, t.home.subtitle, "页脚必须复用同一产品定位摘要");
+        for (const path of ["/llms.txt", "/llms-full.txt"]) {
+          assert.ok(document.querySelector(`footer a[href="${path}"]`), `页脚缺少 ${path} 入口`);
+        }
         for (const field of ["subtitle", "access", "desktop"]) assert.ok(document.body.textContent.includes(t.home[field]));
         for (const feature of t.home.features) assert.ok(document.body.textContent.includes(feature.desc));
         for (const [selector, expected] of [
