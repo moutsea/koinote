@@ -6,7 +6,7 @@ export const ja: Messages = {
   nav: {
     editor: "エディタ",
     download: "ダウンロード",
-    pricing: "アップグレード",
+    pricing: "料金",
     docs: "ドキュメント",
     docsHome: "ドキュメント一覧",
     aiGuide: "内蔵 AI アシスタント",

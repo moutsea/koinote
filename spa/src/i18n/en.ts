@@ -6,7 +6,7 @@ export const en: Messages = {
   nav: {
     editor: "Editor",
     download: "Download",
-    pricing: "Upgrade",
+    pricing: "Pricing",
     docs: "Docs",
     docsHome: "Documentation home",
     aiGuide: "Built-in AI assistant",

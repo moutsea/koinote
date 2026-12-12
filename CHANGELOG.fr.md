@@ -19,6 +19,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Changed
 
+- Accédez directement à la page des tarifs depuis la navigation sur ordinateur et sur mobile. (2026-12-12)
 - Les auteurs peuvent désormais autoriser ou interdire la copie d’un document partagé dans le Koinote du lecteur. Les lecteurs connectés ayant accès au texte intégral ne peuvent copier que si l’auteur l’autorise, et les partages protégés par mot de passe conservent celui-ci. (2026-12-10)
 - La recherche apparaît désormais en premier sur le Hub mobile, qui ajoute aussi des collections de Skills par tâche : révision, notes de recherche et décisions produit. (2026-12-10)
 - Les pages publiques ne chargent que le dictionnaire de la langue sélectionnée et mettent en cache les scripts et styles versionnés, ce qui réduit le code téléchargé à la première visite. (2026-12-10)

@@ -240,6 +240,10 @@ export function AppShell() {
   // 页头导航按实际宽度收起：放不下的入口进「更多」菜单（规则见 headerNavCore.ts）。
   // 宽度取自一组看不见的同款文字，而不是导航本身：被收起的入口已经不在版面上，
   // 量不到；语言切换后文字变长变短，这组文字的尺寸跟着变，ResizeObserver 会通知。
+  const showPricingNav = !desktopRuntime || !localMode;
+  // 404 页不点亮任何导航项：/editor/xxx 这类地址仍落在路由前缀里，isUnder 会误判。
+  const navActive = (prefix: string) => !notFound && isUnder(pathname, prefix);
+  const pricingActive = navActive("/pricing");
   const navKeys: HeaderNavKey[] =
     desktopRuntime && localMode
       ? ["editor", "space", "hub"]
@@ -275,8 +279,10 @@ export function AppShell() {
       // 字样被藏起来时，logo 的当前宽度不含它，要加回来才是完整宽度（gap-2 = 8px）
       const brandWidth =
         brand.getBoundingClientRect().width + (compactBrandRef.current ? width("brand") + 8 : 0);
-      // sm 以上导航至少还要留出「更多」的位置（ml-4 + 两侧间距）
-      const navMinimum = navShown ? 16 + gap + width("more") : 0;
+      // 宽屏给「更多」留空间，小屏给独立的价格入口留空间。
+      const navMinimum = navShown
+        ? 16 + gap + width("more")
+        : showPricingNav ? gap + width("pricing") : 0;
       const required = padding + brandWidth + gap + actions.getBoundingClientRect().width + navMinimum;
       const compact = required > row.clientWidth + 0.5;
       if (compact !== compactBrandRef.current) {
@@ -297,7 +303,7 @@ export function AppShell() {
     const observer = new ResizeObserver(fit);
     for (const element of [row, nav, measure, actions, brand]) observer.observe(element);
     return () => observer.disconnect();
-  }, [navSignature]);
+  }, [navSignature, showPricingNav]);
   const navHidden = (key: HeaderNavKey) => hiddenNav.has(key);
   const docsLabels = {
     label: t.nav.docs,
@@ -552,25 +558,22 @@ export function AppShell() {
             className="ml-4 hidden min-w-0 flex-1 items-center gap-5 whitespace-nowrap text-sm sm:flex"
             style={{ color: "var(--ink-mid)" }}
           >
-            <HeaderLink to="/editor" active={isUnder(pathname, "/editor")} hidden={navHidden("editor")}>
+            <HeaderLink to="/editor" active={navActive("/editor")} hidden={navHidden("editor")}>
               {t.nav.editor}
             </HeaderLink>
-            <HeaderLink to="/space" active={isUnder(pathname, "/space")} hidden={navHidden("space")}>
+            <HeaderLink to="/space" active={navActive("/space")} hidden={navHidden("space")}>
               {t.nav.space}
             </HeaderLink>
-            <HeaderLink to="/repositories" active={isUnder(pathname, "/repositories")} hidden={navHidden("hub")}>
+            <HeaderLink to="/repositories" active={navActive("/repositories")} hidden={navHidden("hub")}>
               {t.agentWorkspace.publicRepositories}
             </HeaderLink>
             {desktopRuntime && localMode ? null : desktopRuntime ? (
               <>
                 <HeaderDocsMenu
-                  active={isUnder(pathname, "/docs")}
+                  active={navActive("/docs")}
                   hidden={navHidden("docs")}
                   {...docsLabels}
                 />
-                <HeaderLink to="/pricing" active={isUnder(pathname, "/pricing")} hidden={navHidden("pricing")}>
-                  {t.nav.pricing}
-                </HeaderLink>
               </>
             ) : (
               <>
@@ -581,20 +584,23 @@ export function AppShell() {
                   {t.nav.download}
                 </a>
                 <HeaderDocsMenu
-                  active={isUnder(pathname, "/docs")}
+                  active={navActive("/docs")}
                   hidden={navHidden("docs")}
                   {...docsLabels}
                 />
-                <HeaderLink to="/pricing" active={isUnder(pathname, "/pricing")} hidden={navHidden("pricing")}>
-                  {t.nav.pricing}
-                </HeaderLink>
               </>
+            )}
+            {showPricingNav && (
+              <HeaderLink to="/pricing" active={pricingActive} hidden={navHidden("pricing")}>
+                {t.nav.pricing}
+              </HeaderLink>
             )}
             {hiddenNav.size > 0 && (
               <HeaderMoreMenu
                 label={t.nav.more}
                 keys={navKeys.filter((key) => hiddenNav.has(key))}
                 pathname={pathname}
+                notFound={notFound}
                 labels={{
                   editor: t.nav.editor,
                   space: t.nav.space,
@@ -606,6 +612,14 @@ export function AppShell() {
               />
             )}
           </nav>
+
+          {showPricingNav && (
+            <nav className="flex shrink-0 whitespace-nowrap text-sm sm:hidden">
+              <HeaderLink to="/pricing" active={pricingActive}>
+                {t.nav.pricing}
+              </HeaderLink>
+            </nav>
+          )}
 
           <div ref={headerActionsRef} className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {user && desktopRuntime && !localMode && pathname !== "/" && (
@@ -1378,6 +1392,10 @@ function HeaderLink({
   return (
     <Link
       to={to}
+      // 默认的模糊匹配会把 /pricing/xxx 这类 404 也算成当前页并自动加 aria-current；
+      // 前缀含子页的激活态由调用方的 active 统一决定。
+      activeOptions={{ exact: true }}
+      aria-current={active ? "page" : undefined}
       // 当前项用朱砂 + 下方短横，等同于书页上的朱笔圈点
       className={`kn-ink-link relative transition ${active ? "font-medium" : ""} ${hidden ? "hidden" : ""}`}
       style={{ color: active ? "var(--cinnabar)" : "var(--ink-mid)" }}
@@ -1514,12 +1532,14 @@ function HeaderMoreMenu({
   label,
   keys,
   pathname,
+  notFound,
   labels,
   docsLabels,
 }: {
   label: string;
   keys: HeaderNavKey[];
   pathname: string;
+  notFound: boolean;
   labels: Record<Exclude<HeaderNavKey, "docs">, string>;
   docsLabels: {
     label: string;
@@ -1553,9 +1573,10 @@ function HeaderMoreMenu({
     hub: "/repositories",
     pricing: "/pricing",
   };
-  const active = keys.some((key) =>
-    key === "docs" ? isUnder(pathname, "/docs") : key !== "download" && isUnder(pathname, routes[key]),
-  );
+  const isActive = (key: HeaderNavKey) =>
+    !notFound &&
+    (key === "docs" ? isUnder(pathname, "/docs") : key !== "download" && isUnder(pathname, routes[key]));
+  const active = keys.some(isActive);
   const itemClass =
     "flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition hover:bg-[var(--ink-wash-strong)]";
   const close = () => setOpen(false);
@@ -1622,9 +1643,11 @@ function HeaderMoreMenu({
                 key={key}
                 to={routes[key]}
                 role="menuitem"
+                activeOptions={{ exact: true }}
+                aria-current={isActive(key) ? "page" : undefined}
                 onClick={close}
                 className={itemClass}
-                style={{ color: isUnder(pathname, routes[key]) ? "var(--cinnabar)" : "var(--ink-strong)" }}
+                style={{ color: isActive(key) ? "var(--cinnabar)" : "var(--ink-strong)" }}
               >
                 {labels[key]}
               </Link>

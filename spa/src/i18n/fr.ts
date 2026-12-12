@@ -6,7 +6,7 @@ export const fr: Messages = {
   nav: {
     editor: "Éditeur",
     download: "Télécharger",
-    pricing: "Mettre à niveau",
+    pricing: "Tarifs",
     docs: "Documentation",
     docsHome: "Centre de documentation",
     aiGuide: "Assistant IA intégré",
