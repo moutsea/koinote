@@ -67,6 +67,12 @@
 
 - 四份 `CHANGELOG*.md` 与 `AGENTS.md`。评估时 `origin` 上 14 个未合并分支均未改这些文件。若其他卡先合并并改了 `[Unreleased]`，以合并后的 `main` 为基线 rebase，保留对方条目。
 
+## 协作规则（写入仓库根 `AGENTS.md`）
+
+- 合并任何用户可见改动的 PR 时，在同一 PR 内为四份 `CHANGELOG*.md` 的 `## [Unreleased]` 补条目，按 Added / Changed / Fixed 归类并面向用户；四语条目数与分类一致。纯内部改动（埋点、管理端统计、测试、内部文档、构建与部署脚本）不写。
+- 发版时把 `[Unreleased]` 条目移到 `## [x.y.z] - YYYY-MM-DD` 下，四语版本号与日期一致，并同步版本号与 `backend/release-announcement.json`；`npm run test:changelog` 与 `npm run test:announcements` 必须通过。
+- 条目不写 PR 号、卡号或内部路径，不承诺未上线能力；单个版本条目不超过 30 条。
+
 ## 剩余限制
 
 - `[Unreleased]` 标题本身无日期，12 月归属靠条目内日期体现；正式发版时需把条目移入带日期的版本并可去掉条目内日期。
