@@ -7,6 +7,7 @@ import { hubCollections } from "./hubCollections";
 import { mcpKnowledge } from "./i18n/mcpKnowledge";
 import { MCP_CLIENTS, type MCPClientPage } from "./mcpKnowledge";
 import { publicWorkflows } from "./publicWorkflows";
+import { publicFaq } from "./publicFaq";
 import { PUBLIC_TEMPLATE_PATHS, TEMPLATE_PAGE_IDS, templateGallery } from "./publicTemplates";
 import {
   PUBLIC_QUESTION_PATHS,
@@ -29,6 +30,7 @@ export type PublicPage =
   | "compare"
   | "templates"
   | "questions"
+  | "faq"
   | "home"
   | "pricing"
   | "download"
@@ -54,6 +56,7 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   ...PUBLIC_TEMPLATE_PATHS,
   questions: "/questions",
   ...PUBLIC_QUESTION_PATHS,
+  faq: "/faq",
   compare: "/compare",
   ...PUBLIC_COMPARE_PATHS,
   docs: "/docs",
@@ -95,6 +98,7 @@ export const PUBLIC_PAGE_LASTMOD: Record<PublicPage, string> = {
   todoTemplate: "2026-12-10",
   tableTemplate: "2026-12-11",
   questions: "2026-12-11",
+  faq: "2026-12-12",
   "connect-mcp-agent": "2026-12-11",
   "mcp-supported-clients": "2026-12-11",
   "mcp-token-permissions": "2026-12-11",
@@ -214,6 +218,10 @@ export function publicPageMeta(
   if (isPublicQuestionId(target)) {
     const copy = publicQuestions[locale].items[target];
     return page(copy.question, null, copy.answer);
+  }
+  if (target === "faq") {
+    const copy = publicFaq[locale];
+    return page(copy.title, null, copy.description);
   }
   if (target === "compare") {
     const copy = publicCompare[locale].index;

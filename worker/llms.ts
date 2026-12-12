@@ -32,6 +32,7 @@ const shared = [
   "- [Installable Koinote skill (SKILL.md)](https://koinote.app/SKILL.md)",
   "- [Free Markdown templates](https://koinote.app/templates)",
   "- [Koinote questions and answers](https://koinote.app/questions)",
+  "- [Frequently asked questions](https://koinote.app/faq)",
   ...PUBLIC_QUESTION_IDS.map((id) => `- [${publicQuestions.en.items[id].question}](https://koinote.app${publicQuestionPath(id)})`),
   "- [MCP knowledge base](https://koinote.app/docs/mcp)",
   ...MCP_CLIENTS.map((client) => `- [${client.name} setup](https://koinote.app${client.path})`),

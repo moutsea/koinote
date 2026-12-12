@@ -30,6 +30,7 @@ import { openMembershipCheckout } from "../externalNavigation";
 import { authEntryHref } from "../loginRedirect";
 import { isDesktopRuntime } from "../desktop/runtime";
 import { publicCompare } from "../publicCompare";
+import { publicFaq } from "../publicFaq";
 import { keepPublicLocale } from "../seoMeta";
 
 export function PricingPage() {
@@ -321,6 +322,16 @@ export function PricingPage() {
                   </PaperCard>
                 ))}
               </div>
+              <p className="mt-6 text-center text-sm">
+                <Link
+                  to="/faq"
+                  search={keepPublicLocale}
+                  className="underline decoration-cinnabar-400 underline-offset-4"
+                  style={{ color: "var(--ink-mid)" }}
+                >
+                  {publicFaq[locale].viewAll}
+                </Link>
+              </p>
             </section>
 
             <p className="mt-12 text-center text-sm">

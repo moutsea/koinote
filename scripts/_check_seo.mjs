@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { assertPricingFaq, assertPublicFaq } from "./_assert_public_faq.mjs";
+import { assertPricingFaq, assertPublicFaq, assertFaqPage } from "./_assert_public_faq.mjs";
 import { parseHTML } from "linkedom";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -22,6 +22,7 @@ const copyBundle = await build({
     export { MCP_CLIENTS, MCP_CONNECTIONS, MCP_ENDPOINT, MCP_TOKEN_SETUP } from './spa/src/mcpKnowledge';
     export { mcpKnowledge } from './spa/src/i18n/mcpKnowledge';
     export { publicCompare, PUBLIC_COMPARE_IDS, COMPARE_DIMENSIONS, COMPARE_CHECKED_AT, publicComparePath } from './spa/src/publicCompare';
+    export { publicFaq, publicFaqEntries } from './spa/src/publicFaq';
   ` },
   bundle: true, format: "esm", write: false,
 });
@@ -186,7 +187,7 @@ try {
   for (const locale of ["en", "zh", "fr", "ja"]) assert.ok(llmsText.includes(`## ${locale}\n`));
   for (const path of clientPaths) assert.ok(llmsText.includes(`https://koinote.app${path}`));
   for (const term of ["OAuth", "RAG", "180", "koinote-config-sync", "30 minutes"]) assert.ok(llmsText.includes(term));
-  for (const path of ["/questions", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id))]) {
+  for (const path of ["/questions", "/faq", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id))]) {
     assert.ok(llmsText.includes(`https://koinote.app${path}`), `llms.txt 缺少 ${path}`);
   }
   for (const id of copy.PUBLIC_QUESTION_IDS) {
@@ -250,7 +251,7 @@ try {
   const questionIndexMeta = copy.publicPageMeta("questions", copy.en, "en");
   assert.match(questionIndexMeta.title, /questions and answers/);
   assert.ok(questionIndexMeta.description.length <= 160);
-  assert.doesNotMatch(llmsText, /<html|c29e20c7|internal-docs|koinote-hub-directory-indexing|b1028d18/);
+  assert.doesNotMatch(llmsText, /<html|c29e20c7|internal-docs|koinote-hub-directory-indexing|b1028d18|koinote-faq-page|3ff8173b/);
   const llmsHead = await worker.fetch(new Request("https://koinote.app/llms.txt", { method: "HEAD" }), env());
   assert.equal(llmsHead.status, 200);
   assert.equal(llmsHead.headers.get("content-type"), llms.headers.get("content-type"));
@@ -291,11 +292,12 @@ try {
     assert.ok(fullText.includes(`https://koinote.app/templates/${id}`), `llms-full.txt 缺少模板 ${id}`);
   }
   assert.ok(fullText.includes("https://koinote.app/pricing"), "llms-full.txt 缺少 /pricing");
+  assert.ok(fullText.includes("https://koinote.app/faq"), "llms-full.txt 缺少 /faq");
   for (const term of ["list_documents", "create_document", "push_wechat_draft", "1,000 credits", "500 MB", "10 GB"]) {
     assert.ok(fullText.includes(term), `llms-full.txt 缺少 ${term}`);
   }
   assert.doesNotMatch(fullText, privateFaqDocument);
-  assert.doesNotMatch(fullText, /<html|internal-docs|3a310bff|c29e20c7|5f2448cd|b1028d18|koinote-hub-directory-indexing/);
+  assert.doesNotMatch(fullText, /<html|internal-docs|3a310bff|c29e20c7|5f2448cd|b1028d18|koinote-hub-directory-indexing|koinote-faq-page|3ff8173b/);
   assert.doesNotMatch(fullText, /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, "llms-full.txt 不得包含邮箱");
   assert.doesNotMatch(fullText, /[$¥€]\s?\d/, "llms-full.txt 不得出现价格金额");
   const fullHead = await worker.fetch(new Request("https://koinote.app/llms-full.txt", { method: "HEAD" }), env());
@@ -308,12 +310,12 @@ try {
   );
   assert.equal(await independentFull.text(), fullText);
   assert.equal(backendCalls, backendBeforeFull, "llms-full.txt 不得读取账号数据或依赖后端");
-  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md", "/internal-docs/koinote-compare-pages.md"]) {
+  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md", "/internal-docs/koinote-compare-pages.md", "/internal-docs/koinote-faq-page.md"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
     const body = await privatePage.text();
     assert.doesNotMatch(body, privateFaqDocument);
-    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96/);
+    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96|koinote-faq-page|3ff8173b-fac4-4a95-bfd3-6ea722a671f4/);
   }
   const publicBackendMock = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -322,7 +324,7 @@ try {
   };
   const docsAPI = await get("/api/docs");
   assert.equal(docsAPI.status, 404);
-  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide|5f2448cd|browser-traffic-report|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96/);
+  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide|5f2448cd|browser-traffic-report|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96|koinote-faq-page|3ff8173b-fac4-4a95-bfd3-6ea722a671f4/);
   globalThis.fetch = publicBackendMock;
   // robots.txt / sitemap.xml 不能再落到 SPA 外壳
   const robots = await get("/robots.txt");
@@ -353,6 +355,7 @@ try {
     "/templates", "/templates/meeting-notes", "/templates/daily-note", "/templates/weekly-review",
     "/templates/todo-list", "/templates/table",
     "/questions", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id)),
+    "/faq",
     "/compare", ...copy.PUBLIC_COMPARE_IDS.map((id) => copy.publicComparePath(id)),
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
@@ -914,6 +917,74 @@ try {
     }
   }
   console.log("FAQPage initial HTML checks passed (20 route/locale responses)");
+
+  // /faq 把首页与定价页的问答合成一页：一个 FAQPage、13 条，可见 H3 与 JSON-LD 逐字一致。
+  for (const locale of [null, ...Object.keys(languages)]) {
+    const language = locale ?? "en";
+    const messages = copy[language];
+    const pageCopy = copy.publicFaq[language];
+    const entries = copy.publicFaqEntries(messages);
+    assert.equal(entries.length, 13, `${language} /faq 应汇总 13 条问答`);
+    assert.deepEqual(entries, [...messages.home.faqs, ...messages.pricing.faqs]);
+    const path = locale ? `/faq?lang=${locale}` : "/faq";
+    const response = await get(path, { "accept-language": "en" });
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.doesNotMatch(html, privateFaqDocument);
+    assert.doesNotMatch(html, /internal-docs|koinote-faq-page|3ff8173b/);
+    const { document } = parseHTML(html);
+    assert.equal(document.documentElement.lang, languages[language]);
+    assert.equal(document.querySelector("h1").textContent, pageCopy.title);
+    assert.ok(document.querySelector("main").textContent.includes(pageCopy.intro));
+    assert.deepEqual(
+      [...document.querySelectorAll("main h2")].map((node) => node.textContent),
+      [pageCopy.productGroup, pageCopy.billingGroup],
+    );
+    assertFaqPage(document, entries);
+    const breadcrumb = [...document.querySelectorAll('script[type="application/ld+json"]')]
+      .map((script) => JSON.parse(script.textContent))
+      .find((data) => data["@type"] === "BreadcrumbList");
+    assert.ok(breadcrumb, `${language} /faq 缺少 BreadcrumbList`);
+    assert.deepEqual(breadcrumb.itemListElement.map((item) => item.name), [messages.footer.home, pageCopy.title]);
+    const suffix = locale ? `?lang=${locale}` : "";
+    assert.ok(document.querySelector(`main a[href="/${suffix}"]`), `${language} /faq 缺少首页回链`);
+    assert.ok(document.querySelector(`main a[href="/pricing${suffix}"]`), `${language} /faq 缺少定价页回链`);
+    for (const [otherLocale, otherMessages] of Object.entries({ en: copy.en, zh: copy.zh, fr: copy.fr, ja: copy.ja })) {
+      if (otherLocale === language) continue;
+      for (const item of [...otherMessages.home.faqs, ...otherMessages.pricing.faqs]) {
+        assert.ok(!document.body.textContent.includes(item.question), `/faq ${language} 混入了 ${otherLocale} 题目`);
+      }
+    }
+    const head = await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), "");
+  }
+  for (const path of ["/faq/unknown", "/faq/unknown/extra", "/Faq/Unknown"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await worker.fetch(new Request(`https://koinote.app${path}`, { method }), env());
+      assert.equal(response.status, 404, path);
+      const html = await response.text();
+      if (method === "HEAD") assert.equal(html, "");
+      else {
+        assert.doesNotMatch(html, /rel="canonical"/);
+        assert.match(html, /data-page-not-found/);
+      }
+    }
+  }
+  // 首页与定价页的问答区末尾必须能进入 /faq，显式语言一路保留。
+  for (const locale of Object.keys(languages)) {
+    for (const [pagePath, label] of [["/", "首页"], ["/pricing", "定价页"]]) {
+      const document = parseHTML(await (await get(`${pagePath}?lang=${locale}`)).text()).document;
+      assert.ok(
+        document.querySelector(`main a[href="/faq?lang=${locale}"]`),
+        `${locale} ${label}缺少 /faq 入口`,
+      );
+    }
+  }
+  for (const pagePath of ["/", "/pricing"]) {
+    const document = parseHTML(await (await get(pagePath, { "accept-language": "en" })).text()).document;
+    assert.ok(document.querySelector('main a[href="/faq"]'), `${pagePath} 默认入口缺少 /faq`);
+  }
   const internalDocument = await get("/internal-docs/koinote-home-positioning.md");
   assert.equal(internalDocument.status, 404);
   assert.doesNotMatch(await internalDocument.text(), /需求评审|BASE_SHA|PR 负责人/);
@@ -1438,3 +1509,4 @@ assert.equal(classifyPath("/definitely-not-a-route"), null);
 console.log("SEO checks passed");
 
 await import("./_check_pricing.mjs");
+await import("./_check_faq_page.mjs");

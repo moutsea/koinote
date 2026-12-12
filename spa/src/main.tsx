@@ -135,6 +135,11 @@ const publicQuestionsRoute = createRoute({
   path: "/questions",
   component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "PublicQuestionsPage"),
 });
+const publicFaqRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/faq",
+  component: lazyRouteComponent(() => import("./pages/PublicFaqPage"), "PublicFaqPage"),
+});
 const questionConnectMcpAgentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/questions/connect-mcp-agent",
@@ -591,6 +596,7 @@ const routeTree = rootRoute.addChildren([
   todoTemplateRoute,
   tableTemplateRoute,
   publicQuestionsRoute,
+  publicFaqRoute,
   questionConnectMcpAgentRoute,
   questionMcpSupportedClientsRoute,
   questionMcpTokenPermissionsRoute,

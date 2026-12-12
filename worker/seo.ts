@@ -79,6 +79,7 @@ import {
   type CompareDetailCopy,
 } from "../spa/src/publicCompare";
 import { DESKTOP_PACKAGES, DESKTOP_RELEASES_URL, desktopDownloadCopy } from "../spa/src/desktopDownload";
+import { publicFaq, publicFaqEntries } from "../spa/src/publicFaq";
 import { HUB_COLLECTIONS, hubCollections } from "../spa/src/hubCollections";
 import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
 import { repositoryDetailRobots, repositoryIndexingDescription } from "../spa/src/agentRepositoryIndexing";
@@ -442,7 +443,24 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         `<p>${escapeHTML(t.footer.agentDocs)}: ${link("/agents.md", "agents.md")} · ${link("/SKILL.md", "SKILL.md")}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
         faq,
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.faq), publicFaq[ctx.locale].viewAll)}</p>`,
       ].join("");
+    case "faq": {
+      const copy = publicFaq[ctx.locale];
+      const groups = [
+        [copy.productGroup, t.home.faqs, PUBLIC_PAGE_PATHS.home, t.footer.home],
+        [copy.billingGroup, t.pricing.faqs, PUBLIC_PAGE_PATHS.pricing, t.footer.pricing],
+      ] as const;
+      return [
+        h1(copy.title),
+        p(copy.intro),
+        ...groups.map(([title, entries, backPath, backLabel]) => section(
+          title,
+          ...entries.map(({ question, answer }) => `<h3>${escapeHTML(question)}</h3>${p(answer)}`),
+          `<p>${link(localHref(ctx, backPath), `${backLabel} →`)}</p>`,
+        )),
+      ].join("");
+    }
     case "templates": {
       const gallery = templateGallery[ctx.locale];
       return h1(gallery.title) + p(gallery.description) + PUBLIC_TEMPLATE_IDS.map((id) => {
@@ -512,6 +530,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
           t.pricing.faqTitle,
           ...t.pricing.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`),
         ),
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.faq), publicFaq[ctx.locale].viewAll)}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
       ].join("");
     }
@@ -1083,10 +1102,12 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
   const question = isPublicQuestionId(page) ? publicQuestions[locale].items[page] : undefined;
   const faqs = question
     ? [{ question: question.question, answer: question.answer }]
-    : page === "home" || page === "mcpGuide" || page === "aiGuide" || page === "pricing"
-      ? ctx.t[page].faqs
-      : undefined;
-  const faqBody = faqs && page !== "pricing" && !question ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "";
+    : page === "faq"
+      ? publicFaqEntries(ctx.t)
+      : page === "home" || page === "mcpGuide" || page === "aiGuide" || page === "pricing"
+        ? ctx.t[page].faqs
+        : undefined;
+  const faqBody = faqs && page !== "pricing" && page !== "faq" && !question ? renderFaq(ctx.t.aiGuide.faqTitle, faqs) : "";
   const body = await pageBody(page, ctx, faqBody);
   let html = renderDocument(await shell.text(), url.origin, {
     locale,
