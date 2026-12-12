@@ -91,16 +91,20 @@ const repositories = [
   { workspaceId: "9", name: "String id" },
 ];
 let backendCalls = 0;
+let homeStatsCalls = 0;
+let homeStatsReply = () => Response.json({ verifiedUsers: 12345, documents: 0 });
 let indexingDetail = {};
 let indexingFeed = repositories;
 globalThis.fetch = async (input, init) => {
-  backendCalls++;
   const url = new URL(input.url ?? input);
+  if (url.pathname === "/api/public/home-stats") homeStatsCalls++;
+  else backendCalls++;
   const headers = new Headers(init?.headers);
   assert.equal(headers.get("x-koinote-internal-token"), "internal");
   assert.equal(init?.redirect, "manual", "带内部令牌的请求不能跟随跳转");
   assert.equal(headers.get("cookie"), null, "SEO 只读取公开仓库数据");
   assert.equal(headers.get("authorization"), null);
+  if (url.pathname === "/api/public/home-stats") return homeStatsReply();
   if (url.pathname === "/api/agent/repositories/400") {
     return Response.json({ error: "bad_request" }, { status: 400 });
   }
@@ -1234,12 +1238,44 @@ try {
   assert.equal(destination.status, 200);
   assert.equal(destination.headers.get("x-robots-tag"), "noindex");
 
+  for (const [locale, language] of Object.entries(languages)) {
+    const { document } = parseHTML(await (await get(`/?lang=${locale}`)).text());
+    const trust = document.getElementById("home-trust");
+    assert.deepEqual([...trust.querySelectorAll("[data-home-agent]")].map((item) => item.textContent),
+      ["Codex", "Claude Code", "OpenCode", "OpenClaw", "WorkBuddy"]);
+    assert.equal(trust.querySelector("p").textContent, copy[locale].home.mcp.agents);
+    for (const [key, count] of Object.entries({ verifiedUsers: 12345, documents: 0 })) {
+      assert.equal(trust.querySelector(`[data-home-count="${key}"]`).textContent,
+        `${new Intl.NumberFormat(language).format(count)} ${copy[locale].home.counts[key]}`);
+    }
+    assert.deepEqual(JSON.parse(document.getElementById("koinote-home-stats").textContent), { verifiedUsers: 12345, documents: 0 });
+    assert.ok(document.querySelector(".seo-static").textContent.indexOf(trust.textContent) <
+      document.querySelector(".seo-static").textContent.indexOf(copy[locale].home.features[0].title));
+  }
+  for (const [response, expected] of [
+    [() => Response.json({ verifiedUsers: "12345", documents: 7, private: "hidden" }), { documents: 7 }],
+    [() => Response.json({ verifiedUsers: -1, documents: 1.5 }), {}],
+    [() => Response.json({ verifiedUsers: 100 }, { status: 503 }), {}],
+    [() => new Response("broken JSON"), {}],
+    [() => { throw new Error("backend unavailable"); }, {}],
+  ]) {
+    homeStatsReply = response;
+    const result = await get("/");
+    assert.equal(result.status, 200);
+    const { document } = parseHTML(await result.text());
+    assert.deepEqual(JSON.parse(document.getElementById("koinote-home-stats").textContent), expected);
+    assert.deepEqual([...document.querySelectorAll("[data-home-count]")].map((item) => item.getAttribute("data-home-count")), Object.keys(expected));
+    assert.equal(document.querySelectorAll("#home-trust [data-home-agent]").length, 5);
+  }
+
   // 静态页 HEAD 跳过正文回源，sitemap 仍核对当前资格。
   backendCalls = 0;
-  for (const path of ["/pricing", "/repositories", "/sitemap.xml"]) {
+  homeStatsCalls = 0;
+  for (const path of ["/", "/pricing", "/repositories", "/sitemap.xml"]) {
     await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
   }
   assert.equal(backendCalls, 1, "仅 sitemap HEAD 需要读取最新资格");
+  assert.equal(homeStatsCalls, 0, "首页 HEAD 跳过统计回源");
   // 价格在 isolate 内缓存：同一后端的第二次渲染不再请求
   await get("/pricing?lang=en");
   backendCalls = 0;

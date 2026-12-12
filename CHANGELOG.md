@@ -8,6 +8,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Added
 
+- See verified account and non-trashed document totals when available, plus compatible MCP clients, near the top of the home page. (2026-12-12)
 - Browse every common question in one place on the new /faq page, which gathers the home page and pricing page answers and is linked from both. (2026-12-12)
 - The Agent files row in the footer now also links to /llms.txt and /llms-full.txt, so the public documentation is one click away in plain text. (2026-12-12)
 - Compare Koinote with Notion, Obsidian and Logseq on pricing, MCP and agent access, local versus cloud use, and export formats. The comparison pages are linked from the home page and pricing page. (2026-12-12)

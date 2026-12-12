@@ -182,6 +182,7 @@ export const ja: Messages = {
         desc: "アカウント連携と承認後、WeChat 公式アカウントの下書き保存、知乎 OpenAPI での直接公開やコピー補助を利用できます（直接公開は現在画像非対応）。X Articles にはアカウント/API 権限が必要で、credits を消費します。終身会員は飛書へ一方向に同期できます。",
       },
     ],
+    counts: { verifiedUsers: "認証済みアカウント", documents: "ごみ箱にないドキュメント" },
     mcp: {
       eyebrow: "オープンな MCP アクセス",
       title: "Agent を執筆ワークフローへ",

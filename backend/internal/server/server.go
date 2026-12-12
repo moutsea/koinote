@@ -41,6 +41,7 @@ type App struct {
 	paymentNotifier         paymentNotifier
 	siteAnalytics           siteAnalyticsClient
 	adminOverview           adminOverviewCache
+	homeStats               homeStatsCache
 	productActivity         activityTracker
 	clientActivity          clientActivityTracker
 	announcementTranslator  announcementTranslator
@@ -124,6 +125,7 @@ func (a *App) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", a.health)
+	mux.HandleFunc("GET /api/public/home-stats", a.publicHomeStats)
 	mux.HandleFunc("/api/metrics/", a.metrics)
 	mux.HandleFunc("GET /api/auth/turnstile", a.authTurnstileConfig)
 	mux.HandleFunc("POST /api/auth/register", a.authRegister)
