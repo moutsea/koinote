@@ -229,7 +229,7 @@ const ZH_PAGES: Record<PublicCompareId, CompareDetailCopy> = {
         source: { label: "Logseq Sync 文档", url: LOGSEQ_SYNC },
       },
       mcp: {
-        text: "官方提供可选的本地 MCP 服务，可在桌面端或 CLI 对当前图谱开启，通过本机 HTTP 端点 127.0.0.1:12315/mcp 和 Bearer 令牌连接，不是托管云端点。",
+        text: "官方 DB 版文档提供可选的本地 MCP 服务，可在桌面端或 CLI 对当前图谱开启，通过本机 HTTP 端点 127.0.0.1:12315/mcp 和 Bearer 令牌连接，不是托管云端点。",
         source: { label: "Logseq MCP 文档", url: LOGSEQ_MCP },
       },
       localCloud: {
@@ -357,7 +357,7 @@ const EN_PAGES: Record<PublicCompareId, CompareDetailCopy> = {
         source: { label: "Logseq Sync docs", url: LOGSEQ_SYNC },
       },
       mcp: {
-        text: "An optional official local MCP server can be enabled in the desktop app or CLI for the current graph; clients connect to the local HTTP endpoint 127.0.0.1:12315/mcp with a Bearer token. It is not a hosted cloud endpoint.",
+        text: "The official docs for the DB version offer an optional local MCP server, enabled in the desktop app or CLI for the current graph; clients connect to the local HTTP endpoint 127.0.0.1:12315/mcp with a Bearer token. It is not a hosted cloud endpoint.",
         source: { label: "Logseq MCP docs", url: LOGSEQ_MCP },
       },
       localCloud: {
@@ -485,7 +485,7 @@ const FR_PAGES: Record<PublicCompareId, CompareDetailCopy> = {
         source: { label: "Documentation Logseq Sync", url: LOGSEQ_SYNC },
       },
       mcp: {
-        text: "Un serveur MCP local officiel est proposé en option, activable dans l’application de bureau ou la CLI pour le graphe courant ; les clients se connectent au point d’accès HTTP local 127.0.0.1:12315/mcp avec un jeton Bearer. Ce n’est pas un point d’accès cloud hébergé.",
+        text: "La documentation officielle de la version DB propose un serveur MCP local en option, activable dans l’application de bureau ou la CLI pour le graphe courant ; les clients se connectent au point d’accès HTTP local 127.0.0.1:12315/mcp avec un jeton Bearer. Ce n’est pas un point d’accès cloud hébergé.",
         source: { label: "Documentation MCP Logseq", url: LOGSEQ_MCP },
       },
       localCloud: {
@@ -613,7 +613,7 @@ const JA_PAGES: Record<PublicCompareId, CompareDetailCopy> = {
         source: { label: "Logseq Sync ドキュメント", url: LOGSEQ_SYNC },
       },
       mcp: {
-        text: "公式のローカル MCP サーバーを任意で有効にできます。デスクトップ版または CLI で現在のグラフに対して起動し、ローカルの HTTP エンドポイント 127.0.0.1:12315/mcp と Bearer トークンで接続します。ホスト型のクラウドエンドポイントではありません。",
+        text: "公式の DB 版ドキュメントでは、任意でローカル MCP サーバーを有効にできます。デスクトップ版または CLI で現在のグラフに対して起動し、ローカルの HTTP エンドポイント 127.0.0.1:12315/mcp と Bearer トークンで接続します。ホスト型のクラウドエンドポイントではありません。",
         source: { label: "Logseq MCP ドキュメント", url: LOGSEQ_MCP },
       },
       localCloud: {
