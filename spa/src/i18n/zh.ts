@@ -2787,6 +2787,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "产品",
+    docs: "文档与接入",
     editor: "编辑器",
     download: "下载客户端",
     pricing: "价格",
