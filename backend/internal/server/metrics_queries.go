@@ -75,7 +75,7 @@ func loadMetricsRevenue(ctx context.Context, tx pgx.Tx, window metricsWindow) (m
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	out.Sources, err = loadMetricsSources(ctx, tx, window.From, []string{"membership_payments", "credit_payments"})
+	out.Sources, err = loadMetricsSources(ctx, tx, window, []string{"membership_payments", "credit_payments"})
 	return out, err
 }
 
@@ -97,7 +97,7 @@ func loadMetricsFunnel(ctx context.Context, tx pgx.Tx, window metricsWindow) (me
 	if err != nil {
 		return out, err
 	}
-	out.Sources, err = loadMetricsSources(ctx, tx, window.From, []string{"milestones", "action_milestones"})
+	out.Sources, err = loadMetricsSources(ctx, tx, window, []string{"milestones", "action_milestones"})
 	return out, err
 }
 
@@ -166,7 +166,7 @@ func loadMetricsAgentUsage(ctx context.Context, tx pgx.Tx, window metricsWindow)
 	for event, count := range first {
 		out.Counts[event+"_users"] = count
 	}
-	out.Sources, err = loadMetricsSources(ctx, tx, window.From, []string{
+	out.Sources, err = loadMetricsSources(ctx, tx, window, []string{
 		"mcp_activity", "assistant_tasks", "mcp_activation", "assistant_activation", "hub_activation", "feature_gates",
 	})
 	return out, err
