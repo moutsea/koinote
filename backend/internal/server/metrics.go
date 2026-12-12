@@ -67,7 +67,8 @@ func (a *App) metricsAt(w http.ResponseWriter, r *http.Request, now time.Time) {
 	}
 	path := r.URL.Path
 	switch path {
-	case "/api/metrics/health", "/api/metrics/revenue", "/api/metrics/funnel", "/api/metrics/agent-usage":
+	case "/api/metrics/health", "/api/metrics/revenue", "/api/metrics/funnel", "/api/metrics/agent-usage",
+		"/api/metrics/traffic", "/api/metrics/conversions":
 	default:
 		httpx.ErrorCode(w, http.StatusNotFound, "not_found", "Not found")
 		return
@@ -100,7 +101,7 @@ func (a *App) metricsAt(w http.ResponseWriter, r *http.Request, now time.Time) {
 	switch path {
 	case "/api/metrics/health":
 		var sources []metricsSource
-		sources, err = loadMetricsSources(ctx, tx, time.Time{}, nil)
+		sources, err = loadMetricsSources(ctx, tx, metricsWindow{}, nil)
 		payload = metricsHealthResponse{Status: "ok", GeneratedAt: now.UTC(), Sources: sources}
 	case "/api/metrics/revenue":
 		payload, err = loadMetricsRevenue(ctx, tx, window)
@@ -108,6 +109,10 @@ func (a *App) metricsAt(w http.ResponseWriter, r *http.Request, now time.Time) {
 		payload, err = loadMetricsFunnel(ctx, tx, window)
 	case "/api/metrics/agent-usage":
 		payload, err = loadMetricsAgentUsage(ctx, tx, window)
+	case "/api/metrics/traffic":
+		payload, err = loadMetricsTraffic(ctx, tx, window)
+	case "/api/metrics/conversions":
+		payload, err = loadMetricsConversions(ctx, tx, window)
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -143,9 +148,10 @@ func parseMetricsWindow(rawQuery string, now time.Time) (metricsWindow, bool) {
 	return out, true
 }
 
-// Collection starts come only from explicit metadata. MIN(created_at) is an
-// observation, never a claim of historical completeness.
-func loadMetricsSources(ctx context.Context, tx pgx.Tx, from time.Time, names []string) ([]metricsSource, error) {
+// Collection starts come from explicit metadata when a migration provides one.
+// browser_pageviews has no start column, so its lower bound is the earliest
+// retained observation; that is disclosed as observation, not launch history.
+func loadMetricsSources(ctx context.Context, tx pgx.Tx, window metricsWindow, names []string) ([]metricsSource, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT * FROM (
 		SELECT 'membership_payments'::text AS source, NULL::timestamptz, MIN(created_at), MAX(created_at), NULL::integer
@@ -159,6 +165,12 @@ func loadMetricsSources(ctx context.Context, tx pgx.Tx, from time.Time, names []
 		UNION ALL
 		SELECT 'assistant_tasks', NULL::timestamptz, MIN(created_at), MAX(created_at), NULL::integer
 		FROM writing_agent_tasks
+		UNION ALL
+		SELECT 'browser_pageviews', NULL::timestamptz, MIN(received_at), MAX(received_at), 30
+		FROM browser_pageviews
+		UNION ALL
+		SELECT 'browser_growth_actions', (SELECT browser_action_tracking_started_at FROM product_analytics_meta WHERE singleton),
+		       MIN(received_at), MAX(received_at), 30 FROM browser_growth_actions
 		UNION ALL
 		SELECT 'daily_activity', (SELECT tracking_started_at FROM product_analytics_meta WHERE singleton),
 		       MIN(first_seen_at), MAX(first_seen_at), NULL::integer FROM user_daily_activity
@@ -190,7 +202,7 @@ func loadMetricsSources(ctx context.Context, tx pgx.Tx, from time.Time, names []
 		return nil, err
 	}
 	defer rows.Close()
-	sources := make([]metricsSource, 0, 11)
+	sources := make([]metricsSource, 0, 13)
 	for rows.Next() {
 		var source metricsSource
 		if err := rows.Scan(&source.Source, &source.TrackingStartedAt, &source.FirstObservedAt, &source.LastObservedAt, &source.RetentionDays); err != nil {
@@ -204,9 +216,19 @@ func loadMetricsSources(ctx context.Context, tx pgx.Tx, from time.Time, names []
 		source.Coverage = "unknown"
 		if source.TrackingStartedAt != nil {
 			source.Coverage = "available"
-			if !from.IsZero() && source.TrackingStartedAt.After(from) {
+			if !window.From.IsZero() && source.TrackingStartedAt.After(window.From) {
 				source.Coverage = "partial"
 			}
+		}
+		if source.Source == "browser_pageviews" && source.FirstObservedAt != nil {
+			source.Coverage = "available"
+			if !window.From.IsZero() && source.FirstObservedAt.After(window.From) {
+				source.Coverage = "partial"
+			}
+		}
+		// Retention shorter than the requested window cannot be complete.
+		if source.RetentionDays != nil && window.Days > *source.RetentionDays {
+			source.Coverage = "partial"
 		}
 		sources = append(sources, source)
 	}

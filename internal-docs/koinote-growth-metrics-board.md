@@ -76,3 +76,34 @@
 - 分支 `feature/koinote-qyj`，base `main`（`75072cd`）。与在途 PR #40 无共同文件；若 #40 先合并，开发前 rebase 即可。
 - PR 负责人为本卡开发执行 agent，负责实现、自审、验证记录与返工；独立评审由「待评审」步骤负责。不合并、不部署。
 - 重活（全量 Go 测试、npm 测试）串行执行，开工前查看 load 与 MemAvailable。
+
+## 开发交付记录（2026-12-12）
+
+- 分支：`feature/koinote-qyj`，base `main` `75072cdb8d07f0740315ba21206a212d5436f943`；需求提交 `7ec4793`。PR 头提交即本记录所在提交，实际 HEAD_SHA 以 PR 为准。
+- 提交信息包含任务编号 `0a504c2d-88a7-468d-af09-f400445ee3fe`。一个 PR，保持 OPEN，不合并、不部署。
+- 实际改动：
+  - `backend/internal/server/metrics_growth.go`：新增 traffic 与 conversions 的 DTO、固定 SQL 和聚合。
+  - `backend/internal/server/metrics.go`：注册两条路由，扩展数据源覆盖到 `browser_pageviews` 与 `browser_growth_actions`，按保留期标记 partial。
+  - `backend/internal/server/metrics_queries.go`：覆盖查询改为接收完整窗口，用于保留期判断。
+  - `backend/internal/server/metrics_test.go`：真实 PostgreSQL 用例覆盖窗口边界、补零与 null、来源、落地页前 20、CTA 起点与固定枚举、cohort、付费订单、鉴权、错误与数据库失败。
+  - `scripts/_check_backend_origin.mjs`：Worker 代理回归加入 traffic 与 conversions。
+  - `internal-docs/koinote-metrics-api.md`：接口表、字段口径、覆盖与限制。
+- 响应口径：
+  - traffic：`overview / daily / sources / landing_pages / cta / coverage`。`sources` 是 `source_group + source_name` 的来源明细；采集覆盖在 `coverage`。
+  - conversions：`stages / cta / cohort / paid_orders / definitions / coverage`。
+  - CTA 固定七个动作；conversions 只输出 `pricing_upgrade` 与 `home_register`。CTA 是浏览器动作次数，账号阶段是人数，`definitions` 明确不可直接相除。
+  - `daily` 在首个保留 PV 之前为 `null`，之后补零；该截断只是最早保留观测，不代表采集上线时间。`browser_pageviews` 与 `browser_growth_actions` 保留期均为 30 天，`window=90` 覆盖为 `partial`。
+  - 访客数为每个 UTC 日的 `visitor_digest` 去重后求和，跨日不去重；摘要按 Asia/Shanghai 日轮换，和 UTC 分日存在边界差，已在文档说明。
+- 实际验证（本机 PostgreSQL 16，`TEST_DATABASE_URL` 指向独立测试库，session timezone 为 Asia/Singapore）：
+  - `go test -race ./internal/server -run 'TestMetrics' -count=1`：PASS，45.5 秒。
+  - `go vet ./...`：退出 0。
+  - `go build ./...`：退出 0。
+  - `go test -count=1 -timeout 20m ./...`：退出 1；metrics 用例全部通过，失败项为与本卡无关的既有测试 `TestSystemRepositorySyncUpdatesAtomicallyAndIsIdempotent`、`TestAgentAutomaticSkillsCatalogAndLazyLoad`、`TestKoiHubReadFailureCancelsSiblingReads`、`TestKoiHubSourceReadsPublishedPackageOnly`。四项单独重跑仍失败，失败点在文件顺序、嵌套 skill 发现和 Hub 读超时，未触及 metrics 代码，保留为既有问题。
+  - `npm run test:backend-origin`：27 通过，0 失败。
+  - `npm run test:docs-center`：16 通过，0 失败。
+  - `git diff --check`：退出 0。
+- 未验证与授权缺口：
+  - GSC：`koinote.app` 不在看板采集服务账号当前可见的 8 个站点内。需要用户在 Search Console 把该服务账号加为属性用户；本仓库不接 GSC API。
+  - 部署与 `METRICS_READ_TOKEN` 交付需用户授权；生产数字只能在部署后由持有令牌的取数方拉取，开发阶段不估算。
+  - 看板 `pull.mjs` 增加 koinote 的 traffic、conversions 读取属于看板侧任务，本仓库只交付接口。
+  - 真实生产流量、支付对账和看板展示未验证；本文只记录本地真实 PostgreSQL 与 Worker 模拟上游结果。
