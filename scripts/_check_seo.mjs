@@ -310,12 +310,12 @@ try {
   );
   assert.equal(await independentFull.text(), fullText);
   assert.equal(backendCalls, backendBeforeFull, "llms-full.txt 不得读取账号数据或依赖后端");
-  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md", "/internal-docs/koinote-compare-pages.md", "/internal-docs/koinote-faq-page.md"]) {
+  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md", "/internal-docs/koinote-compare-pages.md", "/internal-docs/koinote-faq-page.md", "/internal-docs/koinote-pricing-header-nav.md"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
     const body = await privatePage.text();
     assert.doesNotMatch(body, privateFaqDocument);
-    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96|koinote-faq-page|3ff8173b-fac4-4a95-bfd3-6ea722a671f4/);
+    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96|koinote-faq-page|3ff8173b-fac4-4a95-bfd3-6ea722a671f4|koinote-pricing-header-nav|3fd16497-048f-4f2b-8e2a-4775f798f9de/);
   }
   const publicBackendMock = globalThis.fetch;
   globalThis.fetch = async (input) => {

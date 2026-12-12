@@ -6,7 +6,7 @@ export const zh: Messages = {
   nav: {
     editor: "编辑器",
     download: "下载客户端",
-    pricing: "升级/credits",
+    pricing: "价格",
     docs: "文档",
     docsHome: "文档中心",
     aiGuide: "站内 AI 助手",

@@ -21,6 +21,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Changed
 
+- Open the Pricing page directly from the desktop or mobile navigation. (2026-12-12)
 - Authors can now allow or stop readers from copying a shared document into their own Koinote. Signed-in readers with full access can copy only while the author allows it, and password-protected shares keep their password. (2026-12-10)
 - Search now appears first on the mobile Hub, which also adds task-based Skill collections for revision, research notes and product decisions. (2026-12-10)
 - Public pages load only the selected language dictionary and cache fingerprinted scripts and styles, so first visits download less code. (2026-12-10)
