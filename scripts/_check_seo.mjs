@@ -623,10 +623,14 @@ try {
   assert.equal(normalizedCompare.status, 301);
   assert.equal(normalizedCompare.headers.get("location"), "https://koinote.app/compare/notion?lang=fr");
 
-  const expectedUrls = publicPaths.flatMap((path) => [
-    `https://koinote.app${path}`,
-    ...Object.keys(languages).map((locale) => `https://koinote.app${path}?lang=${locale}`),
-  ]);
+  const plainTextPaths = ["/llms.txt", "/llms-full.txt"];
+  const expectedUrls = [
+    ...publicPaths.flatMap((path) => [
+      `https://koinote.app${path}`,
+      ...Object.keys(languages).map((locale) => `https://koinote.app${path}?lang=${locale}`),
+    ]),
+    ...plainTextPaths.map((path) => `https://koinote.app${path}`),
+  ];
   const xml = new DOMParser().parseFromString(sitemapXml, "text/xml");
   assert.equal(xml.documentElement.tagName, "urlset");
   assert.equal(xml.documentElement.getAttribute("xmlns"), "http://www.sitemaps.org/schemas/sitemap/0.9");
@@ -640,6 +644,7 @@ try {
   }
   for (const entry of xml.querySelectorAll("url")) {
     const canonical = new URL(entry.querySelector("loc").textContent);
+    if (plainTextPaths.includes(canonical.pathname)) continue;
     const base = canonical.origin + canonical.pathname;
     const alternates = [...entry.getElementsByTagName("xhtml:link")];
     assert.equal(alternates.length, 5);
@@ -653,6 +658,35 @@ try {
     assert.deepEqual(alternateUrls, expectedAlternates);
     for (const alternate of alternates) assert.equal(alternate.getAttribute("rel"), "alternate");
   }
+  // 每个固定公开页与 llms 文本都有且仅有一个日期形式的 lastmod；仓库条目的 updatedAt 单独验证。
+  const today = new Date().toISOString().slice(0, 10);
+  const lastmodsByPage = new Map();
+  for (const entry of xml.querySelectorAll("url")) {
+    const loc = new URL(entry.querySelector("loc").textContent);
+    if (/^\/repositories\/\d+$/.test(loc.pathname)) continue;
+    const nodes = entry.querySelectorAll("lastmod");
+    assert.equal(nodes.length, 1, `${loc.pathname} 必须有且仅有一个 lastmod`);
+    const value = nodes[0].textContent;
+    assert.match(value, /^\d{4}-\d{2}-\d{2}$/, `${loc.pathname} lastmod 格式`);
+    assert.ok(value <= today, `${loc.pathname} lastmod 不能晚于今天`);
+    if (plainTextPaths.includes(loc.pathname)) {
+      assert.equal(entry.getElementsByTagName("xhtml:link").length, 0, `${loc.pathname} 不输出 hreflang`);
+    }
+    const key = `${loc.origin}${loc.pathname}`;
+    if (!lastmodsByPage.has(key)) lastmodsByPage.set(key, new Set());
+    lastmodsByPage.get(key).add(value);
+  }
+  for (const [key, values] of lastmodsByPage) {
+    assert.equal(values.size, 1, `${key} 的语言 URL lastmod 必须相同`);
+  }
+  const changelogLoc = [...xml.querySelectorAll("url")].find(
+    (entry) => new URL(entry.querySelector("loc").textContent).pathname === "/changelog",
+  );
+  const latestChangelogDate = [...readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8").matchAll(/\d{4}-\d{2}-\d{2}/g)]
+    .map((match) => match[0])
+    .sort()
+    .at(-1);
+  assert.equal(changelogLoc.querySelector("lastmod").textContent, latestChangelogDate, "/changelog lastmod 取渲染内容最新日期");
   assert.doesNotMatch(sitemapXml, /\/repositories\/\d/, "loc 和 hreflang 都不含仓库详情地址");
   assert.doesNotMatch(sitemapXml, /\/editor|\/settings|\/share\//);
   const sitemapHead = await worker.fetch(new Request("https://koinote.app/sitemap.xml", { method: "HEAD" }), env());
@@ -666,7 +700,7 @@ try {
   const originalDescription = "Purpose <script>bad()</script> & usage $&\n" + "Review a draft, retain facts, verify suggestions. This does not execute local tools. ".repeat(5).trim();
   indexingDetail = { indexable: true, originalDescription };
   indexingFeed = [
-    { workspaceId: 7, indexable: true }, { workspaceId: 7, indexable: true },
+    { workspaceId: 7, indexable: true, updatedAt: "2026-10-01T00:00:00Z" }, { workspaceId: 7, indexable: true },
     { workspaceId: 8 }, { workspaceId: 9, indexable: false },
     { workspaceId: 10, indexable: "true" }, { workspaceId: "11", indexable: true }, null,
   ];
@@ -700,6 +734,10 @@ try {
   }
   const approvedXml = new DOMParser().parseFromString(await (await get("/sitemap.xml")).text(), "text/xml");
   assert.deepEqual([...approvedXml.querySelectorAll("loc")].map(node => node.textContent).sort(), [...expectedUrls, "https://koinote.app/repositories/7"].sort());
+  const approvedRepositoryEntry = [...approvedXml.querySelectorAll("url")].find(
+    (entry) => new URL(entry.querySelector("loc").textContent).pathname === "/repositories/7",
+  );
+  assert.equal(approvedRepositoryEntry.querySelector("lastmod").textContent, "2026-10-01", "仓库详情 lastmod 取 feed 的 updatedAt UTC 日期");
   for (const invalid of [{}, { indexable: false, originalDescription }, { indexable: "true", originalDescription }, { indexable: true }, { indexable: true, originalDescription: 123 }]) {
     indexingDetail = invalid;
     const response = await get("/repositories/7");
@@ -707,9 +745,32 @@ try {
     assert.equal(new DOMParser().parseFromString(await response.text(), "text/html").querySelector('meta[data-repository-robots]').content, "noindex");
   }
   indexingDetail = {};
+  // 缺失或非法 updatedAt 只省略 lastmod，仓库条目本身仍要输出。
+  indexingFeed = [
+    { workspaceId: 7, indexable: true, updatedAt: "2026-02-30T00:00:00Z" },
+    { workspaceId: 12, indexable: true, updatedAt: 20261001 },
+    { workspaceId: 13, indexable: true },
+    { workspaceId: 14, indexable: true, updatedAt: "0001-01-01T00:00:00Z" },
+  ];
+  const invalidDateXml = new DOMParser().parseFromString(await (await get("/sitemap.xml")).text(), "text/xml");
+  for (const id of [7, 12, 13, 14]) {
+    const entry = [...invalidDateXml.querySelectorAll("url")].find(
+      (item) => new URL(item.querySelector("loc").textContent).pathname === `/repositories/${id}`,
+    );
+    assert.ok(entry, `非法 updatedAt 不能丢掉仓库条目 ${id}`);
+    assert.equal(entry.querySelectorAll("lastmod").length, 0, `非法 updatedAt 不输出仓库 ${id} 的 lastmod`);
+  }
   indexingFeed = [];
   assert.equal(await (await get("/sitemap.xml")).text(), sitemapXml, "switch closure takes effect on the next response without cache");
   indexingFeed = repositories;
+
+  // SSR 首页页脚（无 JS 爬虫可见）也要能发现两个纯文本文件。
+  for (const locale of Object.keys(languages)) {
+    const home = parseHTML(await (await get(`/?lang=${locale}`)).text()).document;
+    for (const path of plainTextPaths) {
+      assert.ok(home.querySelector(`nav a[href="${path}"]`), `${locale} SSR 首页缺少 ${path}`);
+    }
+  }
 
   for (const locale of Object.keys(languages)) {
     const guide = await get(`/docs/wechat-markdown-formatting?lang=${locale}`);
