@@ -6,7 +6,7 @@ export const en: Messages = {
   nav: {
     editor: "Editor",
     download: "Download",
-    pricing: "Upgrade",
+    pricing: "Pricing",
     docs: "Docs",
     docsHome: "Documentation home",
     aiGuide: "Built-in AI assistant",
@@ -241,6 +241,7 @@ export const en: Messages = {
     usageSummary: "Includes 1,000 credits. In-app AI usage and some publishing actions consume credits.",
     manageMembership: "Manage AI and MCP",
     active: "Your lifetime membership is active",
+    recommendedBadge: "Recommended",
     loading: "Loading current prices…",
     loadFailed: "Could not load pricing. Please try again.",
     unavailable: "Online checkout is not configured for this deployment.",
@@ -2943,6 +2944,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "Product",
+    docs: "Docs & integrations",
     editor: "Editor",
     download: "Download app",
     pricing: "Pricing",

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Github, Mail, Twitter, ExternalLink, History } from "lucide-react";
+import { Github, Mail, Twitter, History } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { InkSeal } from "./Ink";
@@ -57,7 +57,7 @@ export function AppFooter() {
       >
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-12">
           {/* 品牌 */}
-          <div className="space-y-5 md:col-span-5">
+          <div className="space-y-5 md:col-span-12 lg:col-span-4">
             <div className="flex items-center gap-2.5">
               {/* 页脚恒定是深色面板（.kn-app-footer 把墨色 token 整套反过来），
                   所以这里固定用反白那张，不跟随主题 */}
@@ -106,9 +106,9 @@ export function AppFooter() {
             </Link>
           </div>
 
-          {/* 链接三栏 */}
-          <div className="md:col-span-7">
-            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+          {/* 链接四栏 */}
+          <div className="md:col-span-12 lg:col-span-8">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
               <FooterColumn title={t.footer.product}>
                 <FooterRoute to="/">{t.footer.home}</FooterRoute>
                 <FooterRoute to="/editor">{t.footer.editor}</FooterRoute>
@@ -116,26 +116,28 @@ export function AppFooter() {
                   {t.footer.download}
                 </FooterExternal>
                 <FooterRoute to="/pricing">{t.footer.pricing}</FooterRoute>
-                <FooterRoute to="/docs">{t.footer.docsCenter}</FooterRoute>
                 <FooterRoute to="/templates">{templateGallery[locale].title}</FooterRoute>
+                <FooterRoute to="/settings">{t.nav.settings}</FooterRoute>
+              </FooterColumn>
+
+              <FooterColumn title={t.footer.docs}>
+                <FooterRoute to="/docs">{t.footer.docsCenter}</FooterRoute>
                 <FooterRoute to="/docs/ai-assistant">
                   {t.footer.aiGuide}
                 </FooterRoute>
                 <FooterRoute to="/docs/mcp">{t.footer.mcpGuide}</FooterRoute>
-                <li className="text-sm" style={{ color: "var(--ink-mid)" }}>
-                  {t.footer.agentDocs}:{" "}
-                  <a className="kn-ink-link" href="/agents.md">agents.md</a>
-                  {" · "}
-                  <a className="kn-ink-link" href="/SKILL.md">SKILL.md</a>
-                  {" · "}
-                  <a className="kn-ink-link" href="/llms.txt">llms.txt</a>
-                  {" · "}
-                  <a className="kn-ink-link" href="/llms-full.txt">llms-full.txt</a>
-                </li>
                 <FooterRoute to="/docs/version-history">
                   {t.footer.versionHistoryGuide}
                 </FooterRoute>
-                <FooterRoute to="/settings">{t.nav.settings}</FooterRoute>
+                <li className="text-sm" style={{ color: "var(--ink-mid)" }}>
+                  <span className="leading-6">{t.footer.agentDocs}:</span>
+                  <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    <a className="kn-ink-link" href="/agents.md">agents.md</a>
+                    <a className="kn-ink-link" href="/SKILL.md">SKILL.md</a>
+                    <a className="kn-ink-link" href="/llms.txt">llms.txt</a>
+                    <a className="kn-ink-link" href="/llms-full.txt">llms-full.txt</a>
+                  </span>
+                </li>
               </FooterColumn>
 
               <FooterColumn title={t.footer.legal}>
@@ -144,15 +146,7 @@ export function AppFooter() {
                 <FooterRoute to="/cookies">{t.footer.cookies}</FooterRoute>
               </FooterColumn>
 
-              <FooterColumn
-                title={t.footer.built}
-                icon={
-                  <ExternalLink
-                    className="h-3.5 w-3.5"
-                    style={{ color: "var(--cinnabar)" }}
-                  />
-                }
-              >
+              <FooterColumn title={t.footer.built}>
                 {SIBLING_SITES.map((site) => (
                   <FooterExternal key={site.href} href={site.href}>
                     {site.label}
@@ -216,20 +210,17 @@ function SocialLink({
 
 function FooterColumn({
   title,
-  icon,
   children,
 }: {
   title: string;
-  icon?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div>
       <h2
-        className="mb-4 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider"
+        className="mb-4 text-xs font-semibold uppercase tracking-wider"
         style={{ color: "var(--ink-black)" }}
       >
-        {icon}
         {title}
       </h2>
       <ul className="space-y-2.5">{children}</ul>

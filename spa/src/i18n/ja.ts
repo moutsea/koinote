@@ -6,7 +6,7 @@ export const ja: Messages = {
   nav: {
     editor: "エディタ",
     download: "ダウンロード",
-    pricing: "アップグレード",
+    pricing: "料金",
     docs: "ドキュメント",
     docsHome: "ドキュメント一覧",
     aiGuide: "内蔵 AI アシスタント",
@@ -241,6 +241,7 @@ export const ja: Messages = {
     usageSummary: "1,000 クレジット付き。内蔵 AI と一部の公開操作にはクレジットを消費します。",
     manageMembership: "AI と MCP を管理",
     active: "終身会員が有効です",
+    recommendedBadge: "おすすめ",
     loading: "最新料金を読み込み中…",
     loadFailed: "料金を読み込めませんでした。もう一度お試しください。",
     unavailable: "この環境ではオンライン決済が設定されていません。",
@@ -2919,6 +2920,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "プロダクト",
+    docs: "ドキュメントと連携",
     editor: "エディタ",
     download: "デスクトップ版",
     pricing: "料金",

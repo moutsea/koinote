@@ -20,6 +20,9 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Changed
 
+- Le pied de page est réorganisé en quatre colonnes équilibrées : la documentation et les fichiers pour agents ont leur propre colonne, et les titres de rubrique sont harmonisés. (2026-12-12)
+- La page des tarifs affiche désormais les offres gratuite et à vie sous forme de cartes de même hauteur, avec les listes d’avantages déployées, l’offre à vie marquée comme recommandée tant qu’elle n’est pas active, les boutons principaux en cinabre de l’accueil et un seul sélecteur de devise. (2026-12-12)
+- Accédez directement à la page des tarifs depuis la navigation sur ordinateur et sur mobile. (2026-12-12)
 - Les auteurs peuvent désormais autoriser ou interdire la copie d’un document partagé dans le Koinote du lecteur. Les lecteurs connectés ayant accès au texte intégral ne peuvent copier que si l’auteur l’autorise, et les partages protégés par mot de passe conservent celui-ci. (2026-12-10)
 - La recherche apparaît désormais en premier sur le Hub mobile, qui ajoute aussi des collections de Skills par tâche : révision, notes de recherche et décisions produit. (2026-12-10)
 - Les pages publiques ne chargent que le dictionnaire de la langue sélectionnée et mettent en cache les scripts et styles versionnés, ce qui réduit le code téléchargé à la première visite. (2026-12-10)
@@ -32,6 +35,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Fixed
 
+- L’ouverture d’une nouvelle page interne depuis le pied de page ou l’en-tête repart désormais du haut au lieu de conserver la position de la page précédente ; les liens internes mènent toujours à leur section et le changement de langue ne remonte plus en haut. (2026-12-12)
 - La page des tarifs ne saute plus pendant le chargement des prix sur une connexion lente : l’espace est réservé avant l’arrivée de la réponse. (2026-12-10)
 - Les liens avec langue, comme /?lang=en, pointent désormais les moteurs de recherche et les liens partagés vers la page localisée correspondante au lieu de la page par défaut. (2026-12-01)
 

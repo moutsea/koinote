@@ -193,6 +193,7 @@ export interface Messages {
     usageSummary: string;
     manageMembership: string;
     active: string;
+    recommendedBadge: string;
     loading: string;
     loadFailed: string;
     unavailable: string;
@@ -2187,6 +2188,7 @@ export interface Messages {
   footer: {
     brandCn: string;
     product: string;
+    docs: string;
     editor: string;
     download: string;
     pricing: string;

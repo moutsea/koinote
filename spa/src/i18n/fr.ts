@@ -6,7 +6,7 @@ export const fr: Messages = {
   nav: {
     editor: "Éditeur",
     download: "Télécharger",
-    pricing: "Mettre à niveau",
+    pricing: "Tarifs",
     docs: "Documentation",
     docsHome: "Centre de documentation",
     aiGuide: "Assistant IA intégré",
@@ -242,6 +242,7 @@ export const fr: Messages = {
     usageSummary: "1 000 crédits inclus. L’assistant IA intégré et certaines actions de publication consomment des crédits.",
     manageMembership: "Gérer l’IA et MCP",
     active: "Votre accès à vie est actif",
+    recommendedBadge: "Recommandé",
     loading: "Chargement des tarifs actuels…",
     loadFailed: "Impossible de charger les tarifs. Réessayez.",
     unavailable: "Le paiement en ligne n'est pas configuré sur ce déploiement.",
@@ -2980,6 +2981,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "Produit",
+    docs: "Docs et intégrations",
     editor: "Éditeur",
     download: "Télécharger l’application",
     pricing: "Tarifs",

@@ -22,6 +22,9 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Changed
 
+- The footer is now split into four balanced columns, with documentation and agent entry files in their own column and consistent section headings. (2026-12-12)
+- The pricing page now shows the free and lifetime plans as equal-height cards with both benefit lists expanded, labels the lifetime plan as recommended until it is active, uses the same cinnabar primary buttons as the home page, and keeps a single currency selector. (2026-12-12)
+- Open the Pricing page directly from the desktop or mobile navigation. (2026-12-12)
 - Authors can now allow or stop readers from copying a shared document into their own Koinote. Signed-in readers with full access can copy only while the author allows it, and password-protected shares keep their password. (2026-12-10)
 - Search now appears first on the mobile Hub, which also adds task-based Skill collections for revision, research notes and product decisions. (2026-12-10)
 - Public pages load only the selected language dictionary and cache fingerprinted scripts and styles, so first visits download less code. (2026-12-10)
@@ -34,6 +37,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Fixed
 
+- Opening an internal page from the footer or header now starts at the top instead of keeping the previous page's scroll position; in-page links still jump to their section, and switching language no longer scrolls back to the top. (2026-12-12)
 - The pricing page no longer shifts while prices load on slow connections; space is reserved before the response arrives. (2026-12-10)
 - Language-specific links such as /?lang=en now point search engines and shared links to the matching localized page instead of the default page. (2026-12-01)
 
