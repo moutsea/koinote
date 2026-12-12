@@ -17,6 +17,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 - Choisissez l’installateur macOS (Apple Silicon ou Intel) ou Windows x64 adapté, vérifiez sa somme SHA-256, ou continuez dans le navigateur depuis la nouvelle page /download. (2026-12-10)
 - Suivez le nouveau guide de mise en forme pour WeChat, avec des captures de l’éditeur et un flux HTML prêt à copier pour publier sur WeChat. (2026-12-10)
 - Explorez le centre de connaissances MCP enrichi, avec des guides de configuration pour Codex, Claude Code, OpenCode et OpenClaw, le détail des outils et des permissions, et un index public /llms.txt. (2026-11-29)
+- La page d’accueil présente désormais les cinq modèles Markdown gratuits avec un court résumé et un accès direct à chaque modèle, ainsi qu’un lien vers tous les modèles. (2026-12-12)
 
 ### Changed
 

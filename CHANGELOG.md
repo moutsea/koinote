@@ -19,6 +19,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 - Choose the right macOS (Apple Silicon or Intel) or Windows x64 installer, verify its SHA-256 checksum, or continue in the browser from the new /download page. (2026-12-10)
 - Follow the new WeChat formatting guide, with editor screenshots and a copy-ready HTML workflow for publishing to WeChat. (2026-12-10)
 - Explore the expanded MCP knowledge center with setup guides for Codex, Claude Code, OpenCode and OpenClaw, tool and permission details, and a public /llms.txt index. (2026-11-29)
+- The home page now shows all five free Markdown templates with a one-line summary and a direct link to each template, plus a link to browse every template. (2026-12-12)
 
 ### Changed
 

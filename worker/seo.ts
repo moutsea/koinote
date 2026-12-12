@@ -438,6 +438,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         `<li data-home-count="${key}"><strong>${escapeHTML(value)}</strong> ${escapeHTML(label)}</li>`,
       ).join("")}</ul>` : "";
       const agentList = `<ul>${HOME_MCP_AGENTS.map((agent) => `<li data-home-agent>${escapeHTML(agent)}</li>`).join("")}</ul>`;
+      const gallery = templateGallery[ctx.locale];
       return [
         p(t.home.badge),
         h1(t.home.title),
@@ -446,8 +447,17 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         `<div id="home-trust">${countList}${p(t.home.mcp.agents)}${agentList}</div>`,
         titled(t.home.features),
         p(t.home.desktop),
+        section(
+          gallery.title,
+          p(gallery.description),
+          ...PUBLIC_TEMPLATE_IDS.map((id) => {
+            const entry = gallery.examples[id];
+            return `<h3>${link(localHref(ctx, publicTemplatePath(id)), entry.heading)}</h3>${p(entry.description)}`;
+          }),
+          `<p>${link(localHref(ctx, "/templates"), gallery.browse)}</p>`,
+        ),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
-        `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
+        `<p>${link(localHref(ctx, "/templates/meeting-notes"), gallery.trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
         `<p>${escapeHTML(t.footer.agentDocs)}: ${link("/agents.md", "agents.md")} · ${link("/SKILL.md", "SKILL.md")}</p>`,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
         faq,

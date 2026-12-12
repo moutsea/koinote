@@ -20,7 +20,7 @@ import { PublicFaq } from "../components/PublicFaq";
 import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
 import { desktopDownloadHref } from "../desktopDownload";
 import { authEntryHref } from "../loginRedirect";
-import { templateGallery } from "../publicTemplates";
+import { PUBLIC_TEMPLATE_IDS, publicTemplatePath, templateGallery } from "../publicTemplates";
 import { publicCompare } from "../publicCompare";
 import { publicFaq } from "../publicFaq";
 import { HOME_MCP_AGENTS, HOME_STATS_DATA_ID, HOME_STATS_PATH, homeCountItems, parseHomeStats, type HomeStats } from "../homeTrust";
@@ -50,6 +50,7 @@ function initialHomeStats(): HomeStats | undefined {
 export function HomePage() {
   const user = useCurrentUser();
   const { t, locale } = useI18n();
+  const gallery = templateGallery[locale];
   const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const [stats, setStats] = useState(initialHomeStats);
   const counts = homeCountItems(stats ?? {}, t.home.counts, locale);
@@ -191,7 +192,7 @@ export function HomePage() {
             ) : (
               <>
                 <Link to="/templates/meeting-notes" search={keepPublicLocale} className="rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style={{ background: "var(--cinnabar)" }}>
-                  {templateGallery[locale].trySample}
+                  {gallery.trySample}
                 </Link>
                 <a href={authEntryHref("register", locale, `/editor?lang=${locale}`)} onClick={() => recordBrowserGrowthAction("home_register")} className="rounded-full border px-6 py-3 text-sm font-semibold hover:underline" style={{ borderColor: "var(--ink-line)" }}>
                   {t.home.ctaRegister}
@@ -275,6 +276,55 @@ export function HomePage() {
           </div>
           <p className="mt-8 text-sm leading-relaxed" style={{ color: "var(--ink-mid)" }}>
             {t.home.desktop}
+          </p>
+        </PageContainer>
+      </section>
+
+      {/* Templates：文案与顺序直接取 publicTemplates，Worker 静态正文用同一份数据 */}
+      <section aria-labelledby="home-templates-title">
+        <PageContainer className="pb-24">
+          <h2
+            id="home-templates-title"
+            className="kn-heading-cn text-3xl font-bold tracking-tight sm:text-4xl"
+            style={{ color: "var(--ink-black)" }}
+          >
+            {gallery.title}
+          </h2>
+          <p className="mt-4 max-w-3xl text-base leading-7" style={{ color: "var(--ink-mid)" }}>
+            {gallery.description}
+          </p>
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {PUBLIC_TEMPLATE_IDS.map((id) => {
+              const entry = gallery.examples[id];
+              return (
+                <PaperCard key={id} hover className="flex flex-col p-6">
+                  <h3 className="kn-heading-cn font-semibold" style={{ color: "var(--ink-black)" }}>
+                    {entry.heading}
+                  </h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed" style={{ color: "var(--ink-mid)" }}>
+                    {entry.description}
+                  </p>
+                  <Link
+                    to={publicTemplatePath(id)}
+                    search={keepPublicLocale}
+                    className="mt-4 inline-flex text-sm font-semibold underline decoration-cinnabar-400 underline-offset-4"
+                    style={{ color: "var(--cinnabar)" }}
+                  >
+                    {gallery.trySample}
+                  </Link>
+                </PaperCard>
+              );
+            })}
+          </div>
+          <p className="mt-8 text-sm">
+            <Link
+              to="/templates"
+              search={keepPublicLocale}
+              className="font-semibold underline decoration-cinnabar-400 underline-offset-4"
+              style={{ color: "var(--ink-mid)" }}
+            >
+              {gallery.browse}
+            </Link>
           </p>
         </PageContainer>
       </section>
