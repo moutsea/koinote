@@ -2919,6 +2919,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "プロダクト",
+    docs: "ドキュメントと連携",
     editor: "エディタ",
     download: "デスクトップ版",
     pricing: "料金",

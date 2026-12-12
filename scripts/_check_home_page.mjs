@@ -99,6 +99,45 @@ try {
         for (const path of ["/llms.txt", "/llms-full.txt"]) {
           assert.ok(document.querySelector(`footer a[href="${path}"]`), `页脚缺少 ${path} 入口`);
         }
+        // 页脚改版前后链接集合必须完全一致；新增或遗漏入口都会在这里失败。
+        const expectedFooterHrefs = [
+          "/",
+          "/editor",
+          "/pricing",
+          "/docs",
+          "/templates",
+          "/docs/ai-assistant",
+          "/docs/mcp",
+          "/docs/version-history",
+          "/settings",
+          "/privacy",
+          "/terms",
+          "/cookies",
+          "/changelog",
+          "/agents.md",
+          "/SKILL.md",
+          "/llms.txt",
+          "/llms-full.txt",
+          `https://koinote.app/download?lang=${locale}`,
+          "https://github.com/moutsea",
+          "https://x.com/LiangMout95522",
+          "mailto:cfjwlchangji@gmail.com",
+          "https://fomalhautlabs.com",
+          "https://www.keepask.com",
+          "https://www.codeilab.com/",
+          "https://www.cs61bbeyond.com/",
+          "https://www.claudeide.net",
+          "https://codebyai.net",
+          "https://kimiseek.app",
+        ];
+        const actualFooterHrefs = [
+          ...document.querySelectorAll("footer a"),
+        ].map((anchor) => anchor.getAttribute("href"));
+        assert.deepEqual(
+          actualFooterHrefs.sort(),
+          expectedFooterHrefs.sort(),
+          "页脚链接清单变化，需逐条核对入口",
+        );
         for (const field of ["subtitle", "access", "desktop"]) assert.ok(document.body.textContent.includes(t.home[field]));
         for (const feature of t.home.features) assert.ok(document.body.textContent.includes(feature.desc));
         for (const [selector, expected] of [

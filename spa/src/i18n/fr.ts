@@ -2980,6 +2980,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "Produit",
+    docs: "Docs et intégrations",
     editor: "Éditeur",
     download: "Télécharger l’application",
     pricing: "Tarifs",

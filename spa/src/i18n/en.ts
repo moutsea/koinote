@@ -2943,6 +2943,7 @@ function hello(name) {
   footer: {
     brandCn: "锦鲤笔记",
     product: "Product",
+    docs: "Docs & integrations",
     editor: "Editor",
     download: "Download app",
     pricing: "Pricing",

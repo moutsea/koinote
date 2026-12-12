@@ -2187,6 +2187,7 @@ export interface Messages {
   footer: {
     brandCn: string;
     product: string;
+    docs: string;
     editor: string;
     download: string;
     pricing: string;
