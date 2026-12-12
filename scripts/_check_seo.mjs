@@ -21,6 +21,7 @@ const copyBundle = await build({
     export { PUBLIC_TEMPLATE_IDS, templateGallery } from './spa/src/publicTemplates';
     export { MCP_CLIENTS, MCP_CONNECTIONS, MCP_ENDPOINT, MCP_TOKEN_SETUP } from './spa/src/mcpKnowledge';
     export { mcpKnowledge } from './spa/src/i18n/mcpKnowledge';
+    export { publicCompare, PUBLIC_COMPARE_IDS, COMPARE_DIMENSIONS, COMPARE_CHECKED_AT, publicComparePath } from './spa/src/publicCompare';
   ` },
   bundle: true, format: "esm", write: false,
 });
@@ -307,12 +308,12 @@ try {
   );
   assert.equal(await independentFull.text(), fullText);
   assert.equal(backendCalls, backendBeforeFull, "llms-full.txt 不得读取账号数据或依赖后端");
-  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md"]) {
+  for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md", "/internal-docs/koinote-compare-pages.md"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
     const body = await privatePage.text();
     assert.doesNotMatch(body, privateFaqDocument);
-    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求/);
+    assert.doesNotMatch(body, /b1028d18|koinote-hub-directory-indexing|c29e20c7|A1–A9|MCP 知识库中心与 llms.txt 需求评审|5f2448cd|browser-traffic-report|Cloudflare Web Analytics 与 AI 来源渠道需求|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96/);
   }
   const publicBackendMock = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -321,7 +322,7 @@ try {
   };
   const docsAPI = await get("/api/docs");
   assert.equal(docsAPI.status, 404);
-  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide|5f2448cd|browser-traffic-report/);
+  assert.doesNotMatch(await docsAPI.text(), /c29e20c7|internal-docs|bb994c21|ai-assistant-public-naming-and-guide|5f2448cd|browser-traffic-report|koinote-compare-pages|4b78132c-af9a-4ad7-9479-c25f30e85e96/);
   globalThis.fetch = publicBackendMock;
   // robots.txt / sitemap.xml 不能再落到 SPA 外壳
   const robots = await get("/robots.txt");
@@ -352,6 +353,7 @@ try {
     "/templates", "/templates/meeting-notes", "/templates/daily-note", "/templates/weekly-review",
     "/templates/todo-list", "/templates/table",
     "/questions", ...copy.PUBLIC_QUESTION_IDS.map((id) => copy.publicQuestionPath(id)),
+    "/compare", ...copy.PUBLIC_COMPARE_IDS.map((id) => copy.publicComparePath(id)),
   ];
   const languages = { zh: "zh-CN", en: "en", fr: "fr", ja: "ja" };
   for (const [locale, language] of Object.entries(languages)) {
@@ -491,6 +493,135 @@ try {
       `${locale} 文档中心缺少 /questions 入口`,
     );
   }
+
+  // /compare：索引与三个子页。竞品的每个价格单元格都要有可见的官网来源和核查日期，
+  // Koinote 一侧只给站内链接，不写死售价。
+  assert.equal(copy.PUBLIC_COMPARE_IDS.length, 3);
+  assert.equal(copy.COMPARE_DIMENSIONS.length, 4);
+  for (const [locale, language] of Object.entries(languages)) {
+    const compare = copy.publicCompare[locale];
+    const indexResponse = await get(`/compare?lang=${locale}`);
+    assert.equal(indexResponse.status, 200);
+    const indexHtml = await indexResponse.text();
+    assert.doesNotMatch(indexHtml, /internal-docs|koinote-compare-pages/);
+    const index = parseHTML(indexHtml).document;
+    assert.equal(index.documentElement.lang, language);
+    assert.equal(index.querySelector("h1").textContent, compare.index.title);
+    assert.equal(index.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app/compare?lang=${locale}`);
+    assert.equal(index.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+    assert.equal(faqEntitiesIn(index).length, 0, "对比索引不放 FAQPage");
+    assert.ok(index.body.textContent.includes(compare.index.footer));
+    assert.ok(index.body.textContent.includes(copy.COMPARE_CHECKED_AT));
+    for (const id of copy.PUBLIC_COMPARE_IDS) {
+      const path = `${copy.publicComparePath(id)}?lang=${locale}`;
+      assert.ok(index.querySelector(`main a[href="${path}"]`), `${locale} 对比索引缺少 ${path}`);
+      assert.ok(index.body.textContent.includes(compare.index.items[id].summary), `${locale} 索引缺少 ${id} 摘要`);
+    }
+
+    for (const id of copy.PUBLIC_COMPARE_IDS) {
+      const page = compare.pages[id];
+      const path = `${copy.publicComparePath(id)}?lang=${locale}`;
+      const response = await get(path);
+      assert.equal(response.status, 200, path);
+      const html = await response.text();
+      assert.doesNotMatch(html, /internal-docs|koinote-compare-pages/);
+      const document = parseHTML(html).document;
+      assert.equal(document.documentElement.lang, language);
+      assert.equal(document.querySelector("h1").textContent, page.title);
+      assert.ok(document.querySelector("main").textContent.includes(page.intro));
+      assert.ok(document.querySelector("main").textContent.includes(page.note));
+      assert.equal(document.querySelector('link[rel="canonical"]').getAttribute("href"), `https://koinote.app${path}`);
+      assert.equal(document.querySelectorAll('link[rel="alternate"][hreflang]').length, 5);
+      assert.equal(faqEntitiesIn(document).length, 0, `${path} 不放 FAQPage`);
+      assert.doesNotMatch(html, /"@type":"(?:Product|Offer|Review)"/, `${path} 不放商品、报价或评分数据`);
+      for (const item of compare.index.koinoteLinks) {
+        assert.ok(document.querySelector(`main a[href="${item.path}?lang=${locale}"]`), `${path} 缺少站内链接 ${item.path}`);
+      }
+      assert.ok(document.querySelector(`main a[href="/compare?lang=${locale}"]`), `${path} 缺少返回索引链接`);
+
+      const table = document.querySelector("main table");
+      assert.ok(table, `${path} 需要对比表`);
+      assert.equal(table.querySelector("caption").textContent, page.tableCaption);
+      assert.equal(table.querySelectorAll("thead th").length, 3);
+      const rows = [...table.querySelectorAll("tbody tr")];
+      assert.equal(rows.length, 4, `${path} 需要四个维度`);
+      copy.COMPARE_DIMENSIONS.forEach((dimension, rowIndex) => {
+        const row = page.rows[dimension];
+        const rowElement = rows[rowIndex];
+        assert.equal(rowElement.querySelector('th[scope="row"]').textContent, row.label);
+        const [koinoteCell, competitorCell] = rowElement.querySelectorAll("td");
+        assert.ok(koinoteCell.textContent.includes(row.koinote.text), `${path} ${dimension} Koinote 正文`);
+        const koinoteLink = koinoteCell.querySelector("a");
+        assert.equal(koinoteLink?.getAttribute("href"), `${row.koinote.link.path}?lang=${locale}`, `${path} ${dimension} Koinote 链接`);
+        assert.equal(koinoteLink?.textContent, row.koinote.link.label);
+
+        assert.ok(competitorCell.textContent.includes(row.competitor.text), `${path} ${dimension} 竞品正文`);
+        const source = competitorCell.querySelector("a");
+        assert.equal(source?.getAttribute("href"), row.competitor.source.url, `${path} ${dimension} 官网来源`);
+        assert.equal(source?.textContent, row.competitor.source.label);
+        const rel = (source?.getAttribute("rel") ?? "").split(/\s+/);
+        assert.ok(rel.includes("nofollow") && rel.includes("noopener"), `${path} ${dimension} 来源链接 rel`);
+        assert.ok(
+          competitorCell.textContent.includes(`${page.checkedLabel} ${copy.COMPARE_CHECKED_AT}`),
+          `${path} ${dimension} 缺少核查日期`,
+        );
+        if (dimension === "pricing") {
+          assert.match(competitorCell.textContent, /(?:\$\s?\d|\d\s*\$)/, `${path} 竞品定价需要具体价格`);
+          assert.doesNotMatch(koinoteCell.textContent, /(?:\$\s?\d|\d\s*\$)/, `${path} Koinote 一侧不写死售价`);
+        }
+      });
+
+      for (const [otherLocale, otherCompare] of Object.entries(copy.publicCompare)) {
+        if (otherLocale === locale) continue;
+        assert.ok(
+          !document.body.textContent.includes(otherCompare.pages[id].title),
+          `${path} 混入了 ${otherLocale} 标题`,
+        );
+      }
+      const head = await worker.fetch(new Request(`https://koinote.app${path}`, { method: "HEAD" }), env());
+      assert.equal(head.status, 200);
+      assert.equal(await head.text(), "");
+    }
+  }
+
+  const defaultCompare = await get("/compare/notion");
+  assert.equal(defaultCompare.status, 200);
+  const defaultCompareDocument = parseHTML(await defaultCompare.text()).document;
+  assert.equal(defaultCompareDocument.querySelector("h1").textContent, copy.publicCompare.en.pages.notion.title);
+  assert.ok(defaultCompareDocument.querySelector("main table"));
+  assert.equal(defaultCompareDocument.querySelector('link[rel="canonical"]').getAttribute("href"), "https://koinote.app/compare/notion");
+
+  // 首页与 /pricing 都必须能进 /compare，显式语言下保留 ?lang=。
+  const compareLinkCases = [["/", "首页"], ["/pricing", "定价页"]];
+  for (const [locale] of Object.entries(languages)) {
+    for (const [pagePath, label] of compareLinkCases) {
+      const document = parseHTML(await (await get(`${pagePath}?lang=${locale}`)).text()).document;
+      assert.ok(
+        document.querySelector(`main a[href="/compare?lang=${locale}"]`),
+        `${label}缺少 /compare?lang=${locale}`,
+      );
+    }
+  }
+  for (const [pagePath, label] of compareLinkCases) {
+    const document = parseHTML(await (await get(pagePath)).text()).document;
+    assert.ok(document.querySelector('main a[href="/compare"]'), `${label}缺少 /compare`);
+  }
+
+  for (const path of ["/compare/evernote", "/compare/notion/extra", "/Compare/Not-Evernote"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await worker.fetch(new Request(`https://koinote.app${path}`, { method }), env());
+      assert.equal(response.status, 404, path);
+      const html = await response.text();
+      if (method === "HEAD") assert.equal(html, "");
+      else {
+        assert.doesNotMatch(html, /rel="canonical"/);
+        assert.match(html, /data-page-not-found/);
+      }
+    }
+  }
+  const normalizedCompare = await get("/Compare/Notion/?lang=fr");
+  assert.equal(normalizedCompare.status, 301);
+  assert.equal(normalizedCompare.headers.get("location"), "https://koinote.app/compare/notion?lang=fr");
 
   const expectedUrls = publicPaths.flatMap((path) => [
     `https://koinote.app${path}`,

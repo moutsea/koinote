@@ -21,6 +21,7 @@ import { InkSeal, InkClouds, ScrollRod, PaperCard } from "../components/Ink";
 import { desktopDownloadHref } from "../desktopDownload";
 import { authEntryHref } from "../loginRedirect";
 import { templateGallery } from "../publicTemplates";
+import { publicCompare } from "../publicCompare";
 import {
   HTML_LANG,
   PAGE_STRUCTURED_DATA_ID,
@@ -173,6 +174,16 @@ export function HomePage() {
               {t.home.ctaDownload}
             </a>
           </div>
+          <p className="mt-6 text-sm">
+            <Link
+              to="/compare"
+              search={keepPublicLocale}
+              className="underline decoration-cinnabar-400 underline-offset-4"
+              style={{ color: "var(--ink-mid)" }}
+            >
+              {publicCompare[locale].index.linkLabel}
+            </Link>
+          </p>
         </PageContainer>
       </section>
 

@@ -11,5 +11,11 @@ export {
   WECHAT_THEME_GROUPS,
 } from "../spa/src/components/editor/wechatThemes";
 
-export { publicPageMeta, SITE_TAGLINE, homeStructuredData } from "../spa/src/seoMeta";
+export { publicPageMeta, SITE_TAGLINE, homeStructuredData, PUBLIC_PAGE_PATHS } from "../spa/src/seoMeta";
 export { publicQuestions, PUBLIC_QUESTION_IDS } from "../spa/src/publicQuestions";
+export {
+  publicCompare,
+  PUBLIC_COMPARE_IDS,
+  COMPARE_DIMENSIONS,
+  COMPARE_CHECKED_AT,
+} from "../spa/src/publicCompare";
