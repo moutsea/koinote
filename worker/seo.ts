@@ -20,7 +20,7 @@ import { mcpKnowledge } from "../spa/src/i18n/mcpKnowledge";
 import { MCP_CLIENTS, MCP_CONNECTIONS, MCP_TOOL_GROUPS, MCP_TOKEN_SETUP } from "../spa/src/mcpKnowledge";
 import { mcpTokenSetupPath, publicWorkflows, WECHAT_WORKFLOW_IMAGES, type WorkflowCase } from "../spa/src/publicWorkflows";
 import { agentsMarkdown, skillMarkdown } from "./agentDocs";
-import { llmsTxt } from "./llms";
+import { llmsFullTxt, llmsTxt } from "./llms";
 import { backendHeaders } from "./backend";
 import { fr } from "../spa/src/i18n/fr";
 import { ja } from "../spa/src/i18n/ja";
@@ -1193,6 +1193,7 @@ async function routeSeoRequest(
   const { pathname } = url;
 
   if (pathname === "/llms.txt") return llmsTxt(request);
+  if (pathname === "/llms-full.txt") return llmsFullTxt(request);
   if (pathname === "/agents.md") return agentsMarkdown(request);
   if (pathname === "/SKILL.md") return skillMarkdown(request);
   if (pathname === "/robots.txt") return robotsTxt(url.origin, previewHost);

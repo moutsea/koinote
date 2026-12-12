@@ -259,7 +259,54 @@ try {
   assert.equal(backendCalls, backendBeforeMCP, "公开 MCP 文档不得读取账号数据或依赖后端");
   const previewLlms = await worker.fetch(new Request("https://koinote.example.workers.dev/llms.txt"), env());
   assert.equal(previewLlms.headers.get("x-robots-tag"), "noindex");
-  assert.equal((await get("/llms-full.txt")).status, 404);
+  const previewFull = await worker.fetch(new Request("https://koinote.example.workers.dev/llms-full.txt"), env());
+  assert.equal(previewFull.headers.get("x-robots-tag"), "noindex");
+
+  const backendBeforeFull = backendCalls;
+  const full = await get("/llms-full.txt");
+  assert.equal(full.status, 200);
+  assert.match(full.headers.get("content-type"), /^text\/plain; charset=utf-8$/i);
+  assert.equal(full.headers.get("cache-control"), "public, max-age=3600");
+  assert.ok(full.headers.get("x-content-type-options"));
+  const fullText = await full.text();
+  assert.match(fullText, /^# Koinote\n/);
+  assert.ok(llmsText.includes("https://koinote.app/llms-full.txt"), "llms.txt 缺少 llms-full.txt 链接");
+  const sharedOpening = llmsText.slice(0, llmsText.indexOf("## en"));
+  assert.ok(sharedOpening.length > 0, "llms.txt 缺少四语摘要");
+  assert.ok(fullText.startsWith(sharedOpening), "llms-full.txt 开头必须与 llms.txt 共用段落逐字相同");
+  assert.ok(
+    fullText.split("\n").length >= llmsText.split("\n").length * 3,
+    `llms-full.txt 行数不足 llms.txt 的 3 倍：${fullText.split("\n").length} < ${llmsText.split("\n").length * 3}`,
+  );
+  const docsPaths = ["/docs", "/docs/mcp", "/docs/mcp/codex", "/docs/mcp/claude-code", "/docs/mcp/opencode", "/docs/mcp/openclaw", "/docs/version-history", "/docs/ai-assistant", "/docs/ai-assistant/case", "/docs/wechat-markdown-formatting", "/docs/wechat-official-account"];
+  for (const path of docsPaths) {
+    assert.ok(fullText.includes(`https://koinote.app${path}`), `llms-full.txt 缺少 ${path}`);
+    const page = await get(`${path}?lang=en`);
+    assert.equal(page.status, 200, path);
+    const h1 = new DOMParser().parseFromString(await page.text(), "text/html").querySelector("h1").textContent.trim();
+    assert.ok(fullText.includes(h1), `llms-full.txt 缺少 ${path} 的英文 h1：${h1}`);
+  }
+  for (const id of copy.PUBLIC_TEMPLATE_IDS) {
+    assert.ok(fullText.includes(`https://koinote.app/templates/${id}`), `llms-full.txt 缺少模板 ${id}`);
+  }
+  assert.ok(fullText.includes("https://koinote.app/pricing"), "llms-full.txt 缺少 /pricing");
+  for (const term of ["list_documents", "create_document", "push_wechat_draft", "1,000 credits", "500 MB", "10 GB"]) {
+    assert.ok(fullText.includes(term), `llms-full.txt 缺少 ${term}`);
+  }
+  assert.doesNotMatch(fullText, privateFaqDocument);
+  assert.doesNotMatch(fullText, /<html|internal-docs|3a310bff|c29e20c7|5f2448cd|b1028d18|koinote-hub-directory-indexing/);
+  assert.doesNotMatch(fullText, /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, "llms-full.txt 不得包含邮箱");
+  assert.doesNotMatch(fullText, /[$¥€]\s?\d/, "llms-full.txt 不得出现价格金额");
+  const fullHead = await worker.fetch(new Request("https://koinote.app/llms-full.txt", { method: "HEAD" }), env());
+  assert.equal(fullHead.status, 200);
+  assert.equal(fullHead.headers.get("content-type"), full.headers.get("content-type"));
+  assert.equal(await fullHead.text(), "");
+  const independentFull = await worker.fetch(
+    new Request("https://koinote.app/llms-full.txt"),
+    env({ ASSETS: { fetch() { throw new Error("llms-full must not need assets"); } } }),
+  );
+  assert.equal(await independentFull.text(), fullText);
+  assert.equal(backendCalls, backendBeforeFull, "llms-full.txt 不得读取账号数据或依赖后端");
   for (const path of ["/internal-docs/koinote-public-faqpage.md", "/internal-docs/koinote-hub-directory-indexing.md", "/internal-docs/mcp-knowledge-center-llms.md", "/docs/mcp-knowledge-center-llms", "/internal-docs/cloudflare-web-analytics-ai-sources.md", "/internal-docs/browser-traffic-report.sql", "/internal-docs/koinote-agents-md-skill.md"]) {
     const privatePage = await get(path);
     assert.equal(privatePage.status, 404);
