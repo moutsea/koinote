@@ -138,6 +138,15 @@ export const LLMS_FILE_LASTMOD: Record<"/llms.txt" | "/llms-full.txt", string> =
   "/llms-full.txt": "2026-12-12",
 };
 
+/**
+ * Agent 入口文档的 sitemap lastmod。独立于 LLMS_FILE_LASTMOD：后者还驱动页脚导航，
+ * 复用会让页脚重复链接这两份文档。日期取内容最近的实际变更日，不用构建时间。
+ */
+export const AGENT_DOC_LASTMOD: Record<"/agents.md" | "/SKILL.md", string> = {
+  "/agents.md": "2026-12-12",
+  "/SKILL.md": "2026-12-12",
+};
+
 const PAGE_BY_PATH = new Map<string, PublicPage>([
   ...Object.entries(PUBLIC_PAGE_PATHS).map(([page, path]) => [path, page as PublicPage] as const),
   ["/docs/ai-optimization", "aiGuide"],

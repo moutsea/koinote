@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { assertPricingFaq, assertPublicFaq, assertFaqPage } from "./_assert_public_faq.mjs";
 import { parseHTML } from "linkedom";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DOMParser } from "linkedom";
 import { build, stop } from "esbuild";
 import worker from "./_seo_bundle.mjs";
@@ -15,7 +15,7 @@ const copyBundle = await build({
     export { fr } from './spa/src/i18n/fr';
     export { ja } from './spa/src/i18n/ja';
     export { syncAIAssistantStructuredData } from './spa/src/aiAssistantMeta';
-    export { publicPageMeta } from './spa/src/seoMeta';
+    export { publicPageMeta, AGENT_DOC_LASTMOD } from './spa/src/seoMeta';
     export { REPOSITORY_CATEGORIES } from './spa/src/agentRepositoryDirectory';
     export { publicQuestions, PUBLIC_QUESTION_IDS, publicQuestionPath } from './spa/src/publicQuestions';
     export { PUBLIC_TEMPLATE_IDS, templateGallery } from './spa/src/publicTemplates';
@@ -54,6 +54,9 @@ function checkDirectoryCopy(html, locale) {
 const shell = readFileSync(new URL("../spa/index.html", import.meta.url), "utf8");
 const originalFetch = globalThis.fetch;
 const assetRequests = [];
+const indexNowProofFile = readdirSync(new URL("../public", import.meta.url)).find((name) => /^[0-9a-f]{32}\.txt$/.test(name));
+assert.ok(indexNowProofFile, "public/ 缺少 IndexNow 证明文件");
+const indexNowProofKey = indexNowProofFile.slice(0, -4);
 
 function env(overrides = {}) {
   return {
@@ -67,6 +70,9 @@ function env(overrides = {}) {
         // 与真实 ASSETS 一样：ETag 命中就回 304，没有正文
         if (request.headers.get("if-none-match") === '"shell"') {
           return new Response(null, { status: 304, headers: { etag: '"shell"' } });
+        }
+        if (url.pathname === `/${indexNowProofFile}`) {
+          return new Response(indexNowProofKey, { headers: { "content-type": "text/plain; charset=utf-8" } });
         }
         if (url.pathname === "/assets/style-M4n2K6p_.css") {
           return new Response("body{}", { headers: { "content-type": "text/css" } });
@@ -331,6 +337,25 @@ try {
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get("content-type"), /text\/plain/);
   const robotsText = await robots.text();
+  // 正式域三组：搜索/答案引擎放行，训练爬虫整站禁止，其余沿用站点现有规则。
+  const robotsGroups = robotsText
+    .split(/\n\s*\n/)
+    .map((block) => block.trim().split("\n").map((line) => line.trim()).filter(Boolean))
+    .filter((lines) => lines.some((line) => /^user-agent:/i.test(line)));
+  const robotRulesFor = (agent) => {
+    const group = robotsGroups.find((lines) =>
+      lines.some((line) => line.toLowerCase() === `user-agent: ${agent.toLowerCase()}`),
+    );
+    assert.ok(group, `robots.txt 缺少 ${agent} 分组`);
+    return group.filter((line) => !/^user-agent:/i.test(line));
+  };
+  for (const agent of ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Bingbot", "Googlebot"]) {
+    assert.deepEqual(robotRulesFor(agent), ["Disallow: /mcp$"], `${agent} 组只保留 /mcp 规则`);
+  }
+  for (const agent of ["GPTBot", "ClaudeBot", "Google-Extended", "CCBot", "Applebot-Extended", "Bytespider", "Amazonbot", "Meta-ExternalAgent", "cohere-ai", "Diffbot"]) {
+    assert.deepEqual(robotRulesFor(agent), ["Disallow: /"], `${agent} 组禁止训练抓取`);
+  }
+  assert.deepEqual(robotRulesFor("*"), ["Disallow: /mcp$"], "* 组不能整站禁止");
   assert.match(robotsText, /Sitemap: https:\/\/koinote\.app\/sitemap\.xml/);
   // Google 渲染页面时遵守 robots.txt：挡了 /api/ 仓库页和价格页的数据就加载不出来
   assert.doesNotMatch(robotsText, /Disallow: \/api/);
@@ -340,6 +365,15 @@ try {
   const previewPage = await worker.fetch(new Request("https://koinote.example.workers.dev/pricing"), env());
   assert.equal(previewPage.headers.get("x-robots-tag"), "noindex");
   assert.doesNotMatch(robotsText, /Disallow: \/editor/, "应用页靠 noindex，不能被 Disallow 挡住");
+
+  // IndexNow 证明文件必须原样转发给 ASSETS，不能被 SPA 外壳接管。
+  const proof = await get(`/${indexNowProofFile}`);
+  assert.equal(proof.status, 200);
+  assert.equal(await proof.text(), indexNowProofKey);
+  assert.ok(
+    assetRequests.some((request) => request.path === `/${indexNowProofFile}`),
+    "证明文件路径必须交给 ASSETS",
+  );
 
   const beforeSitemap = backendCalls;
   const sitemap = await get("/sitemap.xml");
@@ -626,7 +660,7 @@ try {
   assert.equal(normalizedCompare.status, 301);
   assert.equal(normalizedCompare.headers.get("location"), "https://koinote.app/compare/notion?lang=fr");
 
-  const plainTextPaths = ["/llms.txt", "/llms-full.txt"];
+  const plainTextPaths = ["/llms.txt", "/llms-full.txt", "/agents.md", "/SKILL.md"];
   const expectedUrls = [
     ...publicPaths.flatMap((path) => [
       `https://koinote.app${path}`,
@@ -672,6 +706,10 @@ try {
     const value = nodes[0].textContent;
     assert.match(value, /^\d{4}-\d{2}-\d{2}$/, `${loc.pathname} lastmod 格式`);
     assert.ok(value <= today, `${loc.pathname} lastmod 不能晚于今天`);
+    const expectedAgentDocLastmod = copy.AGENT_DOC_LASTMOD[loc.pathname];
+    if (expectedAgentDocLastmod) {
+      assert.equal(value, expectedAgentDocLastmod, `${loc.pathname} lastmod 取文档实际变更日期`);
+    }
     if (plainTextPaths.includes(loc.pathname)) {
       assert.equal(entry.getElementsByTagName("xhtml:link").length, 0, `${loc.pathname} 不输出 hreflang`);
     }
@@ -768,10 +806,15 @@ try {
   indexingFeed = repositories;
 
   // SSR 首页页脚（无 JS 爬虫可见）也要能发现两个纯文本文件。
+  // Agent 文档由正文链接，不能并入页脚导航导致重复。
   for (const locale of Object.keys(languages)) {
     const home = parseHTML(await (await get(`/?lang=${locale}`)).text()).document;
-    for (const path of plainTextPaths) {
+    for (const path of ["/llms.txt", "/llms-full.txt"]) {
       assert.ok(home.querySelector(`nav a[href="${path}"]`), `${locale} SSR 首页缺少 ${path}`);
+    }
+    for (const path of ["/agents.md", "/SKILL.md"]) {
+      assert.ok(home.querySelector(`a[href="${path}"]`), `${locale} SSR 首页缺少 ${path}`);
+      assert.equal(home.querySelectorAll(`nav a[href="${path}"]`).length, 0, `${locale} 页脚不应重复 ${path}`);
     }
   }
 

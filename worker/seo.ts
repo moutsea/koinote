@@ -31,6 +31,7 @@ import {
   PUBLIC_PAGE_PATHS,
   PUBLIC_PAGE_LASTMOD,
   LLMS_FILE_LASTMOD,
+  AGENT_DOC_LASTMOD,
   publicPageForPath,
   notFoundTitle,
   publicPageMeta,
@@ -1199,17 +1200,40 @@ async function renderRepositoryPage(id: string, request: Request, env: SeoEnv): 
   });
 }
 
+// 搜索与答案引擎爬虫放行；训练爬虫整站禁止。搜索组和 * 组都只保留站点现有规则：
+// 只挡 /mcp 本身，不挡 /api/（Google 渲染页面要读数据），也不挡应用页（靠 noindex）。
+const SEARCH_CRAWLERS = ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Bingbot", "Googlebot"];
+const TRAINING_CRAWLERS = [
+  "GPTBot",
+  "ClaudeBot",
+  "Google-Extended",
+  "CCBot",
+  "Applebot-Extended",
+  "Bytespider",
+  "Amazonbot",
+  "Meta-ExternalAgent",
+  "cohere-ai",
+  "Diffbot",
+];
+
+function robotsGroup(agents: string[], rules: string[]): string {
+  return [...agents.map((agent) => `User-agent: ${agent}`), ...rules].join("\n");
+}
+
 function robotsTxt(origin: string, previewHost: boolean): Response {
   const body = previewHost
     ? // workers.dev 预览地址整站不收录，免得和正式域名抢 canonical
       "User-agent: *\nDisallow: /\n"
     : [
-        "User-agent: *",
+        robotsGroup(SEARCH_CRAWLERS, ["Disallow: /mcp$"]),
+        "",
+        robotsGroup(TRAINING_CRAWLERS, ["Disallow: /"]),
+        "",
         // 不挡 /api/：Google 渲染页面时同样遵守 robots.txt，挡了之后仓库页、价格页
         // 的数据请求全部失败，渲染结果是报错态。应用页也不在这里挡：被 Disallow 的
         // 页面爬虫看不到 noindex。不收录由响应头负责。
         // 只挡 MCP 端点本身。不加 $ 是前缀匹配，会连 /mcp/activity 一起挡住
-        "Disallow: /mcp$",
+        robotsGroup(["*"], ["Disallow: /mcp$"]),
         "",
         `Sitemap: ${origin}/sitemap.xml`,
         "",
@@ -1270,7 +1294,10 @@ async function sitemapXml(request: Request, env: SeoEnv): Promise<Response> {
   }
 
   // 纯文本资源没有语言版本，不输出 hreflang，也不加 ?lang=。
-  for (const [path, lastmod] of Object.entries(LLMS_FILE_LASTMOD)) {
+  for (const [path, lastmod] of [
+    ...Object.entries(LLMS_FILE_LASTMOD),
+    ...Object.entries(AGENT_DOC_LASTMOD),
+  ]) {
     entries.push(`<url><loc>${escapeHTML(`${origin}${path}`)}</loc><lastmod>${lastmod}</lastmod></url>`);
   }
 
