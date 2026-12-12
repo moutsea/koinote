@@ -74,6 +74,14 @@ const env = { BACKEND_URL: "https://backend.example", ASSETS: { fetch: async () 
 const initialHTML = await (await worker.fetch(new Request("https://koinote.app/?lang=en"), env)).text();
 let cases = 0;
 
+// 页头不在本 DOM 测试的渲染树里，静态核对登录按钮与首页共用「唯一朱砂实心」的层级
+const appShell = readFileSync(new URL("../spa/src/components/AppShell.tsx", import.meta.url), "utf8");
+const headerLogin = appShell.match(/<Link\s+to=\{desktopRuntime \? "\/" : "\/login"\}[\s\S]*?<\/Link>/)?.[0];
+assert.ok(headerLogin, "页头登录按钮应为 Link");
+assert.match(headerLogin, /borderColor: "var\(--ink-line\)"/);
+assert.match(headerLogin, /color: "var\(--ink-strong\)"/);
+assert.doesNotMatch(headerLogin, /background: "var\(--cinnabar\)"/, "页头登录不得使用朱砂实心");
+
 try {
   // 包含不同语言的 Worker 首屏、纯 SPA 外壳，以及从其他公开页面进入首页的已有 metadata。
   for (const seed of [initialHTML, shell, shell.replace("</head>", '<meta property="og:title" content="Pricing"><script type="application/ld+json" id="koinote-page-structured-data">{"@type":"BreadcrumbList"}</script></head>')]) {
@@ -118,6 +126,21 @@ try {
         assert.equal(guestLink.searchParams.get("lang"), locale);
         assert.equal(guestLink.searchParams.get("redirectTo"), `/editor?lang=${locale}`);
         assert.equal(document.querySelector('section a[href="/editor"]'), null, "guest hero should open registration directly");
+        const solidGuestLinks = [...document.querySelectorAll("section a")].filter(
+          (link) => (link.getAttribute("style") ?? "").includes("background:var(--cinnabar)"),
+        );
+        assert.equal(solidGuestLinks.length, 1, "guest hero should have exactly one cinnabar solid CTA");
+        assert.equal(solidGuestLinks[0], document.querySelector('section a[href^="/register?"]'), "the only solid CTA should be the registration link");
+        const sampleLink = document.querySelector('section a[href^="/templates/meeting-notes"]');
+        assert.ok(sampleLink, "guest hero should keep the sample link");
+        assert.match(sampleLink.getAttribute("style") ?? "", /border-color:\s*var\(--ink-line\)/);
+        assert.match(sampleLink.getAttribute("style") ?? "", /color:\s*var\(--ink-strong\)/);
+        const accessParagraph = [...document.querySelectorAll("section p")].find((paragraph) => paragraph.textContent === t.home.access);
+        assert.ok(accessParagraph, "guest hero should show the free-access line");
+        assert.match(accessParagraph.getAttribute("style") ?? "", /color:\s*var\(--ink-strong\)/);
+        const compareLink = document.querySelector('section a[href^="/compare"]');
+        assert.ok(compareLink, "guest hero should keep the comparison link");
+        assert.match(compareLink.getAttribute("style") ?? "", /color:\s*var\(--ink-strong\)/);
         cases++;
       }
       await act(async () => root.unmount());
