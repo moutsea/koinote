@@ -660,6 +660,10 @@ const router = createRouter({
   // 默认的 fuzzy 会把 /editor/a/b 这种地址挂到 /editor 上，而编辑器页没有
   // <Outlet>，结果是服务端回 404、页面却照常打开编辑器
   notFoundMode: "root",
+  // 跨页导航统一由路由回到顶部，并把浏览器原生滚动恢复切到 manual：原生
+  // scrollRestoration=auto 会按 URL 记住旧位置，和 SPA 路由的滚动逻辑竞争。
+  // 带 #hash 的导航仍滚到锚点，resetScroll: false 的同页导航仍保持原位。
+  scrollRestoration: true,
 });
 
 router.subscribe("onResolved", ({ toLocation }) => {
