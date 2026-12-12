@@ -239,6 +239,7 @@ export const zh: Messages = {
     usageSummary: "含 1,000 credits。站内 AI 用量与部分发布功能另计 credits。",
     manageMembership: "管理 AI 与 MCP",
     active: "你的终生会员已生效",
+    recommendedBadge: "推荐",
     loading: "正在读取最新价格…",
     loadFailed: "价格读取失败，请稍后重试。",
     unavailable: "当前部署尚未配置在线支付。",

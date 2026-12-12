@@ -19,6 +19,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Changed
 
+- La page des tarifs affiche désormais les offres gratuite et à vie sous forme de cartes de même hauteur, avec les listes d’avantages déployées, l’offre à vie marquée comme recommandée tant qu’elle n’est pas active, les boutons principaux en cinabre de l’accueil et un seul sélecteur de devise. (2026-12-12)
 - Accédez directement à la page des tarifs depuis la navigation sur ordinateur et sur mobile. (2026-12-12)
 - Les auteurs peuvent désormais autoriser ou interdire la copie d’un document partagé dans le Koinote du lecteur. Les lecteurs connectés ayant accès au texte intégral ne peuvent copier que si l’auteur l’autorise, et les partages protégés par mot de passe conservent celui-ci. (2026-12-10)
 - La recherche apparaît désormais en premier sur le Hub mobile, qui ajoute aussi des collections de Skills par tâche : révision, notes de recherche et décisions produit. (2026-12-10)

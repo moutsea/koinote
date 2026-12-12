@@ -126,7 +126,7 @@ export function PricingPage() {
           </p>
         )}
           <>
-            <div className="mx-auto mt-6 grid max-w-5xl grid-cols-2 items-start gap-2 sm:mt-10 sm:gap-5">
+            <div className="mx-auto mt-6 grid max-w-5xl grid-cols-2 gap-2 sm:mt-10 sm:gap-5">
               <PricingCard
                 name={t.pricing.freeName}
                 description={t.pricing.freeDescription}
@@ -165,7 +165,7 @@ export function PricingPage() {
                       <select
                         value={selectedPrice?.currency.toLowerCase() ?? selectedCurrency}
                         onChange={(event) => setSelectedCurrency(event.target.value)}
-                        disabled={checkout.isPending || checkoutInProgress}
+                        disabled={checkout.isPending || checkoutInProgress || creditCheckout.isPending}
                         className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none disabled:opacity-60"
                         style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
                       >
@@ -179,7 +179,10 @@ export function PricingPage() {
                   ) : undefined
                 }
                 included={t.pricing.included}
-                badge={active ? t.membership.activeBadge : undefined}
+                badge={{
+                  label: active ? t.membership.activeBadge : t.pricing.recommendedBadge,
+                  tone: active ? "active" : "recommended",
+                }}
                 features={t.pricing.lifetimeFeatures.map((feature) =>
                   interpolate(feature, { storage: lifetimeStorage }),
                 )}
@@ -188,8 +191,8 @@ export function PricingPage() {
                     <Link
                       to="/settings"
                       search={{ section: "ai" }}
-                      className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
-                      style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
+                      className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85"
+                      style={{ background: "var(--cinnabar)" }}
                     >
                       {t.pricing.manageMembership}
                     </Link>
@@ -207,8 +210,8 @@ export function PricingPage() {
                         checkout.isPending ||
                         checkoutInProgress
                       }
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-60"
-                      style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-60"
+                      style={{ background: "var(--cinnabar)" }}
                     >
                       {checkout.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
                       {checkout.isPending ? t.membership.redirecting : t.membership.purchase}
@@ -217,8 +220,8 @@ export function PricingPage() {
                     <a
                       href={upgradeHref}
                       onClick={() => recordBrowserGrowthAction("pricing_upgrade")}
-                      className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition hover:opacity-85"
-                      style={{ background: "var(--ink-strong)", color: "var(--ink-paper)" }}
+                      className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85"
+                      style={{ background: "var(--cinnabar)" }}
                     >
                       {t.pricing.loginToUpgrade}
                     </a>
@@ -249,24 +252,6 @@ export function PricingPage() {
                 <p className="mt-3 text-sm leading-6" style={{ color: "var(--ink-mid)" }}>
                   {t.pricing.creditsDescription}
                 </p>
-                {prices.length > 1 && (
-                  <label className="mx-auto mt-5 block max-w-56 text-left text-xs" style={{ color: "var(--ink-mid)" }}>
-                    <span className="mb-1.5 block">{t.membership.currencyLabel}</span>
-                    <select
-                      value={selectedPrice?.currency.toLowerCase() ?? selectedCurrency}
-                      onChange={(event) => setSelectedCurrency(event.target.value)}
-                      disabled={creditCheckout.isPending}
-                      className="w-full rounded-lg border bg-transparent px-3 py-2 text-sm outline-none disabled:opacity-60"
-                      style={{ borderColor: "var(--ink-line)", color: "var(--ink-strong)" }}
-                    >
-                      {prices.map((price) => (
-                        <option key={price.currency} value={price.currency.toLowerCase()}>
-                          {price.currency.toUpperCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
               </div>
               <div className="mt-7 grid gap-4 sm:grid-cols-3">
                 {creditPacks.map((pack) => (
@@ -398,19 +383,21 @@ function PricingCard({
   included: string;
   features: string[];
   action: React.ReactNode;
-  badge?: string;
+  badge?: { label: string; tone: "active" | "recommended" };
   note?: string;
   featured?: boolean;
 }) {
   return (
-    <article className={`min-w-0 rounded-2xl border p-3 sm:p-8 ${featured ? "shadow-lg" : ""}`} style={{ borderColor: "var(--ink-line)", background: "var(--ink-paper-soft)" }}>
+    <article className={`flex min-w-0 flex-col rounded-2xl border p-3 sm:p-8 ${featured ? "shadow-lg" : ""}`} style={{ borderColor: "var(--ink-line)", background: "var(--ink-paper-soft)" }}>
       {badge && (
         <span
           className="mb-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold"
-          style={{ borderColor: "var(--ink-line)", background: "var(--ink-wash)", color: "var(--ink-strong)" }}
+          style={badge.tone === "recommended"
+            ? { borderColor: "var(--cinnabar)", background: "var(--cinnabar-soft)", color: "var(--cinnabar)" }
+            : { borderColor: "var(--ink-line)", background: "var(--ink-wash)", color: "var(--ink-strong)" }}
         >
           {featured && <Crown className="h-3.5 w-3.5" />}
-          {badge}
+          {badge.label}
         </span>
       )}
       <h2 className="kn-heading-cn break-words text-lg font-bold sm:text-xl" style={{ color: "var(--ink-black)" }}>
@@ -434,7 +421,7 @@ function PricingCard({
           </p>
         )}
       </div>
-      <details className="mt-4 border-t pt-3" style={{ borderColor: "var(--ink-line)" }}>
+      <details open className="mt-4 border-t pt-3" style={{ borderColor: "var(--ink-line)" }}>
         <summary className="cursor-pointer text-sm font-semibold" style={{ color: "var(--ink-strong)" }}>{included}</summary>
         <p className="mt-2 text-sm leading-6" style={{ color: "var(--ink-mid)" }}>{description}</p>
         <ul className="mt-3 space-y-2">

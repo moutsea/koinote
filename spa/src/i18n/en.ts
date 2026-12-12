@@ -240,6 +240,7 @@ export const en: Messages = {
     usageSummary: "Includes 1,000 credits. In-app AI usage and some publishing actions consume credits.",
     manageMembership: "Manage AI and MCP",
     active: "Your lifetime membership is active",
+    recommendedBadge: "Recommended",
     loading: "Loading current prices…",
     loadFailed: "Could not load pricing. Please try again.",
     unavailable: "Online checkout is not configured for this deployment.",
