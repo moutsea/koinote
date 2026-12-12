@@ -122,6 +122,12 @@ export function AppFooter() {
                   {t.footer.aiGuide}
                 </FooterRoute>
                 <FooterRoute to="/docs/mcp">{t.footer.mcpGuide}</FooterRoute>
+                <li className="text-sm" style={{ color: "var(--ink-mid)" }}>
+                  {t.footer.agentDocs}:{" "}
+                  <a className="kn-ink-link" href="/agents.md">agents.md</a>
+                  {" · "}
+                  <a className="kn-ink-link" href="/SKILL.md">SKILL.md</a>
+                </li>
                 <FooterRoute to="/docs/version-history">
                   {t.footer.versionHistoryGuide}
                 </FooterRoute>

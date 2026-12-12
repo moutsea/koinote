@@ -14,6 +14,8 @@ const body = [
   "- [Koinote](https://koinote.app/)",
   "- [Desktop downloads](https://koinote.app/download)",
   "- [Documentation](https://koinote.app/docs)",
+  "- [Agent setup (agents.md)](https://koinote.app/agents.md)",
+  "- [Installable Koinote skill (SKILL.md)](https://koinote.app/SKILL.md)",
   "- [Free Markdown templates](https://koinote.app/templates)",
   "- [Koinote questions and answers](https://koinote.app/questions)",
   ...PUBLIC_QUESTION_IDS.map((id) => `- [${publicQuestions.en.items[id].question}](https://koinote.app${publicQuestionPath(id)})`),

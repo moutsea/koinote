@@ -96,6 +96,14 @@ const historyDialog = readFileSync(
   new URL("../spa/src/components/editor/VersionHistoryDialog.tsx", import.meta.url),
   "utf8",
 );
+const homePage = readFileSync(
+  new URL("../spa/src/pages/HomePage.tsx", import.meta.url),
+  "utf8",
+);
+const footer = readFileSync(
+  new URL("../spa/src/components/AppFooter.tsx", import.meta.url),
+  "utf8",
+);
 
 ok(
   "Worker 只精确代理 MCP 根端点",
@@ -336,6 +344,15 @@ ok(
   "公开文档不应只藏在首页或页脚",
 );
 
+ok(
+  "首页与页脚提供 agents.md 和 SKILL.md 入口",
+  [homePage, footer].every(
+    (source) =>
+      /href=["']\/agents\.md["']/.test(source) &&
+      /href=["']\/SKILL\.md["']/.test(source),
+  ),
+  "面向 Agent 的公开说明必须能从站内到达",
+);
 console.log(`MCP 接线：${pass} 通过，${fail} 失败`);
 if (fail === 0) await import("./_check_mcp_knowledge.mjs");
 process.exit(fail === 0 ? 0 : 1);

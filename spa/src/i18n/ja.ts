@@ -2924,6 +2924,7 @@ function hello(name) {
     docsCenter: "ドキュメント一覧",
     aiGuide: "内蔵 AI アシスタントガイド",
     mcpGuide: "MCP 接続ガイド",
+    agentDocs: "エージェント向けファイル",
     versionHistoryGuide: "バージョン管理ガイド",
     home: "ホーム",
     built: "他に作ったもの",

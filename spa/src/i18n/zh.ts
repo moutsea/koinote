@@ -2792,6 +2792,7 @@ function hello(name) {
     docsCenter: "文档中心",
     aiGuide: "站内 AI 助手指南",
     mcpGuide: "MCP 接入指南",
+    agentDocs: "Agent 接入文件",
     versionHistoryGuide: "版本控制指南",
     home: "首页",
     built: "我们还做了",
