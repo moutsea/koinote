@@ -127,6 +127,10 @@ export function AppFooter() {
                   <a className="kn-ink-link" href="/agents.md">agents.md</a>
                   {" · "}
                   <a className="kn-ink-link" href="/SKILL.md">SKILL.md</a>
+                  {" · "}
+                  <a className="kn-ink-link" href="/llms.txt">llms.txt</a>
+                  {" · "}
+                  <a className="kn-ink-link" href="/llms-full.txt">llms-full.txt</a>
                 </li>
                 <FooterRoute to="/docs/version-history">
                   {t.footer.versionHistoryGuide}

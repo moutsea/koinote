@@ -78,6 +78,66 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   hubCollections: "/repositories/collections",
 };
 
+/**
+ * /sitemap.xml 的 lastmod，按页面手维护。
+ *
+ * 日期取该页正文与元信息来源最近一次实质内容变更：页面组件、专用数据模块或
+ * 对应 i18n 段落，取其中最新者。改页面内容时在同一个 PR 更新这里。
+ * Record<PublicPage, string> 强制覆盖全部公开页：新增页面漏填会让 typecheck 失败。
+ *
+ * changelog 的实际日期由 Worker 从 CHANGELOG.md 解析后覆盖，这里的值只作解析失败时的兜底。
+ */
+export const PUBLIC_PAGE_LASTMOD: Record<PublicPage, string> = {
+  home: "2026-12-12",
+  pricing: "2026-12-12",
+  download: "2026-12-10",
+  templates: "2026-12-11",
+  meetingTemplate: "2026-12-10",
+  dailyNoteTemplate: "2026-12-11",
+  weeklyTemplate: "2026-12-10",
+  todoTemplate: "2026-12-10",
+  tableTemplate: "2026-12-11",
+  questions: "2026-12-11",
+  faq: "2026-12-12",
+  "connect-mcp-agent": "2026-12-11",
+  "mcp-supported-clients": "2026-12-11",
+  "mcp-token-permissions": "2026-12-11",
+  "free-vs-lifetime": "2026-12-11",
+  "ai-assistant-credits": "2026-12-11",
+  "markdown-templates": "2026-12-11",
+  "export-formats": "2026-12-11",
+  "version-history-restore": "2026-12-11",
+  "desktop-local-mode": "2026-12-11",
+  "wechat-draft-push": "2026-12-11",
+  compare: "2026-12-12",
+  notion: "2026-12-12",
+  obsidian: "2026-12-12",
+  logseq: "2026-12-12",
+  docs: "2026-12-11",
+  mcpGuide: "2026-12-10",
+  mcpCodex: "2026-12-10",
+  mcpClaudeCode: "2026-12-10",
+  mcpOpenCode: "2026-12-10",
+  mcpOpenClaw: "2026-12-10",
+  versionGuide: "2026-08-25",
+  aiGuide: "2026-12-10",
+  aiCase: "2026-12-08",
+  wechatGuide: "2026-12-10",
+  wechatMarkdownGuide: "2026-12-10",
+  changelog: "2026-12-12",
+  privacy: "2026-12-10",
+  terms: "2026-12-10",
+  cookies: "2026-12-10",
+  repositories: "2026-12-10",
+  hubCollections: "2026-12-10",
+};
+
+/** 纯文本资源没有语言版本，不进 PUBLIC_PAGE_PATHS；日期随生成来源更新。 */
+export const LLMS_FILE_LASTMOD: Record<"/llms.txt" | "/llms-full.txt", string> = {
+  "/llms.txt": "2026-12-12",
+  "/llms-full.txt": "2026-12-12",
+};
+
 const PAGE_BY_PATH = new Map<string, PublicPage>([
   ...Object.entries(PUBLIC_PAGE_PATHS).map(([page, path]) => [path, page as PublicPage] as const),
   ["/docs/ai-optimization", "aiGuide"],

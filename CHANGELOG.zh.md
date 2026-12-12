@@ -9,6 +9,7 @@
 ### Added
 
 - 新增 `/faq` 常见问题页，把首页与定价页的问答汇总到一处，并在两页的问答区提供入口。（2026-12-12）
+- 首页页脚的 Agent 接入文件新增 `/llms.txt` 与 `/llms-full.txt` 入口，可直接查看公开文档的纯文本版本。（2026-12-12）
 - 新增 Koinote 与 Notion、Obsidian、Logseq 的对比页，按定价、MCP 与 Agent 接入、本地与云端、导出格式逐项比较；首页与定价页提供入口。（2026-12-12）
 - 新增 `/llms-full.txt`，把公开文档整理成一份纯文本，方便 Agent 和偏好单一来源的工具一次读取。（2026-12-12）
 - 新增面向 Agent 的 `/agents.md` 与可安装的 `/SKILL.md`，覆盖 Codex、Claude Code、OpenCode、OpenClaw 的接入步骤；首页与页脚提供入口。（2026-12-12）

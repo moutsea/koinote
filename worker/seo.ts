@@ -29,6 +29,8 @@ import { LOCALES, type FaqEntry, type Locale, type Messages } from "../spa/src/i
 import {
   HTML_LANG,
   PUBLIC_PAGE_PATHS,
+  PUBLIC_PAGE_LASTMOD,
+  LLMS_FILE_LASTMOD,
   publicPageForPath,
   notFoundTitle,
   publicPageMeta,
@@ -361,6 +363,8 @@ function siteNav(ctx: RenderContext): string {
   ];
   return `<nav><ul>${entries
     .map(([page, label]) => `<li>${link(localHref(ctx, PUBLIC_PAGE_PATHS[page]), label)}</li>`)
+    .join("")}${Object.keys(LLMS_FILE_LASTMOD)
+    .map((path) => `<li>${link(path, path.slice(1))}</li>`)
     .join("")}</ul></nav>`;
 }
 
@@ -1215,10 +1219,43 @@ function robotsTxt(origin: string, previewHost: boolean): Response {
   });
 }
 
+/** sitemap 的 lastmod 只输出 W3C Datetime 的日期部分；缺失、非法或 Go 零值时间省略该字段。 */
+function sitemapLastmod(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(value);
+  if (!match) return undefined;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    year < 2000 ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) return undefined;
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+/** /changelog 的最新日期：版本标题日期与条目括注日期取最大者，解析不到时用手维护值。 */
+function changelogLastmod(): string {
+  let latest = "";
+  for (const release of parseChangelog(CHANGELOGS.en.markdown)) {
+    const dates = [
+      release.date,
+      ...release.sections.flatMap((section) =>
+        section.entries.flatMap((entry) => entry.match(/\d{4}-\d{2}-\d{2}/g) ?? []),
+      ),
+    ];
+    for (const date of dates) if (date && date > latest) latest = date;
+  }
+  return latest || PUBLIC_PAGE_LASTMOD.changelog;
+}
+
 async function sitemapXml(request: Request, env: SeoEnv): Promise<Response> {
   const origin = new URL(request.url).origin;
   const entries: string[] = [];
-  for (const path of Object.values(PUBLIC_PAGE_PATHS)) {
+  const changelogDate = changelogLastmod();
+  for (const [page, path] of Object.entries(PUBLIC_PAGE_PATHS) as Array<[PublicPage, string]>) {
+    const lastmod = page === "changelog" ? changelogDate : PUBLIC_PAGE_LASTMOD[page];
     const alternates = [
       ...LOCALES.map(
         (locale) =>
@@ -1226,26 +1263,33 @@ async function sitemapXml(request: Request, env: SeoEnv): Promise<Response> {
       ),
       `<xhtml:link rel="alternate" hreflang="x-default" href="${escapeHTML(`${origin}${path}`)}"/>`,
     ].join("");
-    // hreflang 组里的每个 URL 都要各自列出整组 alternates
+    // hreflang 组里的每个 URL 都要各自列出整组 alternates；lastmod 同一页共用
     for (const loc of [`${origin}${path}`, ...LOCALES.map((locale) => `${origin}${path}?lang=${locale}`)]) {
-      entries.push(`<url><loc>${escapeHTML(loc)}</loc>${alternates}</url>`);
+      entries.push(`<url><loc>${escapeHTML(loc)}</loc><lastmod>${lastmod}</lastmod>${alternates}</url>`);
     }
   }
 
-  const feed = await backendJSON<{ repositories?: Array<{ workspaceId?: number; indexable?: boolean }> }>(
+  // 纯文本资源没有语言版本，不输出 hreflang，也不加 ?lang=。
+  for (const [path, lastmod] of Object.entries(LLMS_FILE_LASTMOD)) {
+    entries.push(`<url><loc>${escapeHTML(`${origin}${path}`)}</loc><lastmod>${lastmod}</lastmod></url>`);
+  }
+
+  const feed = await backendJSON<{ repositories?: Array<{ workspaceId?: number; indexable?: boolean; updatedAt?: unknown }> }>(
     { env, request }, "/api/agent/repositories/sitemap?indexable=true",
   );
-  const ids = new Set<number>();
+  const repositories = new Map<number, string | undefined>();
   if (feed?.status === 200 && Array.isArray(feed.data?.repositories)) {
     for (const entry of feed.data.repositories) {
       if (entry?.indexable === true && Number.isSafeInteger(entry.workspaceId) && entry.workspaceId! > 0) {
-        ids.add(entry.workspaceId!);
+        // 同一 id 重复出现时保留任意一条合法日期；后端正常返回已去重
+        repositories.set(entry.workspaceId!, sitemapLastmod(entry.updatedAt) ?? repositories.get(entry.workspaceId!));
       }
-      if (ids.size === 45000) break;
+      if (repositories.size === 45000) break;
     }
   }
-  for (const id of ids) {
-    entries.push(`<url><loc>${escapeHTML(`${origin}/repositories/${id}`)}</loc></url>`);
+  for (const [id, lastmod] of repositories) {
+    // updatedAt 缺失或非法只丢 lastmod，条目照常输出
+    entries.push(`<url><loc>${escapeHTML(`${origin}/repositories/${id}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`);
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
