@@ -905,6 +905,20 @@ try {
     for (const pattern of [expected.membership, expected.assistant, expected.draft, expected.feishu, /Markdown \/ HTML \/ DOCX \/ PDF/, /OpenAPI/, /X/, /credits/]) {
       assert.match(body, pattern, `${locale} 首页缺少能力或条件`);
     }
+    // 模板展示区：5 个免费模板详情链接 + 全部模板入口，文案与顺序取自 templateGallery。
+    const gallery = copy.templateGallery[locale];
+    for (const id of copy.PUBLIC_TEMPLATE_IDS) {
+      const entry = gallery.examples[id];
+      const path = `/templates/${id}?lang=${locale}`;
+      assert.ok(document.querySelector(`main a[href="${path}"]`), `${locale} 首页缺少模板详情链接 ${path}`);
+      assert.ok(body.includes(entry.heading), `${locale} 首页缺少模板标题 ${id}`);
+      assert.ok(body.includes(entry.description), `${locale} 首页缺少模板说明 ${id}`);
+    }
+    assert.ok(document.querySelector(`main a[href="/templates?lang=${locale}"]`), `${locale} 首页缺少 /templates 链接`);
+    assert.ok(body.includes(gallery.browse), `${locale} 首页缺少全部模板入口文案`);
+    const templateStart = body.indexOf(gallery.title);
+    assert.ok(templateStart > 0, `${locale} 首页缺少模板展示区标题`);
+    assert.ok(templateStart < body.indexOf(copy[locale].home.mcp.title), `${locale} 模板展示区应位于 MCP 区之前`);
     assert.doesNotMatch(body, /接你自己的图床|own image host|propre hébergeur|自分の画像ホスト|语义检索|RAG|双向链接/);
     assert.doesNotMatch(html, /Online Markdown Editor|在线 Markdown 编辑器|Éditeur Markdown en ligne|オンライン Markdown エディタ/);
   }

@@ -37,7 +37,8 @@ const bundle = await build({
       export { en } from "./spa/src/i18n/en";
       export { zh } from "./spa/src/i18n/zh";
       export { fr } from "./spa/src/i18n/fr";
-      export { ja } from "./spa/src/i18n/ja";`,
+      export { ja } from "./spa/src/i18n/ja";
+      export { PUBLIC_TEMPLATE_IDS, publicTemplatePath, templateGallery } from "./spa/src/publicTemplates";`,
     resolveDir: process.cwd(),
   },
   bundle: true, format: "esm", platform: "node", mainFields: ["module", "main"], write: false, jsx: "automatic",
@@ -61,7 +62,7 @@ const bundle = await build({
 const temporary = mkdtempSync(join(tmpdir(), "koinote-home-dom-"));
 const fixture = join(temporary, "home.mjs");
 writeFileSync(fixture, bundle.outputFiles[0].text);
-const { createElement, act, StrictMode, createRoot, HomePage, AppFooter, I18nProvider, useI18n, publicPageMeta, homeStructuredData, PAGE_STRUCTURED_DATA_ID, en, zh, fr, ja } =
+const { createElement, act, StrictMode, createRoot, HomePage, AppFooter, I18nProvider, useI18n, publicPageMeta, homeStructuredData, PAGE_STRUCTURED_DATA_ID, en, zh, fr, ja, PUBLIC_TEMPLATE_IDS, publicTemplatePath, templateGallery } =
   await import(pathToFileURL(fixture).href);
 const messages = { en, zh, fr, ja };
 let localeControl;
@@ -173,6 +174,19 @@ try {
         );
         for (const field of ["subtitle", "access", "desktop"]) assert.ok(document.body.textContent.includes(t.home[field]));
         for (const feature of t.home.features) assert.ok(document.body.textContent.includes(feature.desc));
+        // 模板展示区在 SPA 中同样按 PUBLIC_TEMPLATE_IDS 渲染，内链保留当前语言。
+        const gallery = templateGallery[locale];
+        assert.ok(document.body.textContent.includes(gallery.title));
+        assert.ok(document.body.textContent.includes(gallery.description));
+        for (const id of PUBLIC_TEMPLATE_IDS) {
+          assert.ok(document.body.textContent.includes(gallery.examples[id].heading));
+          assert.ok(document.body.textContent.includes(gallery.examples[id].description));
+          assert.ok(
+            document.querySelector(`a[href="${publicTemplatePath(id)}?lang=${initialLocale}"]`),
+            `模板 ${id} 入口缺少语言参数`,
+          );
+        }
+        assert.ok(document.querySelector(`a[href="/templates?lang=${initialLocale}"]`), "缺少全部模板入口");
         for (const [selector, expected] of [
           ['meta[property="og:title"]', meta.title],
           ['meta[property="og:description"]', meta.description],
