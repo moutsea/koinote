@@ -1,5 +1,5 @@
 import { recordBrowserGrowthAction } from "../browserAnalytics";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bot,
@@ -23,6 +23,7 @@ import { authEntryHref } from "../loginRedirect";
 import { templateGallery } from "../publicTemplates";
 import { publicCompare } from "../publicCompare";
 import { publicFaq } from "../publicFaq";
+import { HOME_MCP_AGENTS, HOME_STATS_DATA_ID, HOME_STATS_PATH, homeCountItems, parseHomeStats, type HomeStats } from "../homeTrust";
 import {
   HTML_LANG,
   PAGE_STRUCTURED_DATA_ID,
@@ -36,10 +37,44 @@ import {
 const FEATURE_ICONS = [FileText, Bot, FolderOpen, ImageIcon, Download, Share2];
 const MCP_STEP_ICONS = [KeyRound, ShieldCheck, Clock3];
 
+function initialHomeStats(): HomeStats | undefined {
+  const snapshot = document.getElementById(HOME_STATS_DATA_ID);
+  if (!snapshot?.textContent) return undefined;
+  try {
+    return parseHomeStats(JSON.parse(snapshot.textContent));
+  } catch {
+    return undefined;
+  }
+}
+
 export function HomePage() {
   const user = useCurrentUser();
   const { t, locale } = useI18n();
   const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  const [stats, setStats] = useState(initialHomeStats);
+  const counts = homeCountItems(stats ?? {}, t.home.counts, locale);
+
+  // The Worker snapshot is for the initial render. A later visit fetches current stats.
+  useEffect(() => {
+    document.getElementById(HOME_STATS_DATA_ID)?.remove();
+  }, []);
+
+  useEffect(() => {
+    if (stats !== undefined) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
+    void fetch(HOME_STATS_PATH, { credentials: "omit", signal: controller.signal })
+      .then(async (response) => response.ok ? parseHomeStats(await response.json()) : {})
+      .catch(() => ({}))
+      .then((result) => {
+        if (!controller.signal.aborted) setStats(result);
+      })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [stats]);
 
   // 首页进入和切换语言时同步 Worker 首屏的社交信息与实体，离开时归还原来的 head。
   useEffect(() => {
@@ -175,6 +210,21 @@ export function HomePage() {
               {t.home.ctaDownload}
             </a>
           </div>
+          <div id="home-trust" className="mx-auto mt-8 max-w-3xl border-t pt-5 text-sm" style={{ borderColor: "var(--ink-line)", color: "var(--ink-mid)" }}>
+            {counts.length > 0 && (
+              <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+                {counts.map(({ key, value, label }) => (
+                  <li key={key} data-home-count={key}>
+                    <strong className="tabular-nums" style={{ color: "var(--ink-black)" }}>{value}</strong>{" "}{label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className={counts.length > 0 ? "mt-3" : undefined}>{t.home.mcp.agents}</p>
+            <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 font-medium" style={{ color: "var(--ink-strong)" }}>
+              {HOME_MCP_AGENTS.map((agent) => <li key={agent} data-home-agent="">{agent}</li>)}
+            </ul>
+          </div>
           <p className="mt-6 text-sm">
             <Link
               to="/compare"
@@ -231,7 +281,7 @@ export function HomePage() {
 
       <section className="border-y" style={{ borderColor: "var(--ink-line)" }}>
         <PageContainer className="py-20 sm:py-24">
-          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
+          <div className="mx-auto max-w-3xl">
             <div>
               <p
                 className="text-xs font-semibold uppercase tracking-[0.2em]"
@@ -299,42 +349,6 @@ export function HomePage() {
                 <a className="kn-ink-link" href="/SKILL.md">SKILL.md</a>
               </p>
             </div>
-
-            <PaperCard className="overflow-hidden">
-              <div className="border-b p-5" style={{ borderColor: "var(--ink-line)" }}>
-                <div className="flex items-center gap-3">
-                  <span
-                    className="flex h-11 w-11 items-center justify-center rounded-xl"
-                    style={{ background: "var(--ink-wash)", color: "var(--ink-strong)" }}
-                  >
-                    <Bot className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <p className="font-semibold" style={{ color: "var(--ink-black)" }}>Koinote MCP</p>
-                    <p className="mt-0.5 text-xs" style={{ color: "var(--ink-faint)" }}>
-                      {t.home.mcp.agents}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-3 p-5 sm:p-6">
-                {["Codex", "Claude Code", "OpenCode", "OpenClaw", "WorkBuddy"].map((agent) => (
-                  <div
-                    key={agent}
-                    className="flex items-center justify-between rounded-lg border px-4 py-3"
-                    style={{ borderColor: "var(--ink-line)", background: "var(--ink-wash)" }}
-                  >
-                    <span className="text-sm font-medium" style={{ color: "var(--ink-strong)" }}>
-                      {agent}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-xs" style={{ color: "var(--ink-mid)" }}>
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--ink-mid)" }} />
-                      MCP
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </PaperCard>
           </div>
         </PageContainer>
       </section>

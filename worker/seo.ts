@@ -61,6 +61,7 @@ import { CASE_ORIGINAL_MARKDOWN } from "../spa/src/aiOptimizationCase";
 import { parseChangelog } from "../spa/src/changelogCore";
 import { formatBytes } from "../spa/src/storage";
 import { authEntryHref } from "../spa/src/loginRedirect";
+import { HOME_MCP_AGENTS, HOME_STATS_DATA_ID, HOME_STATS_PATH, homeCountItems, parseHomeStats, type HomeStats } from "../spa/src/homeTrust";
 import { PUBLIC_TEMPLATE_IDS, TEMPLATE_PAGE_IDS, publicTemplatePath, templateGallery } from "../spa/src/publicTemplates";
 import {
   PUBLIC_QUESTION_IDS,
@@ -313,6 +314,7 @@ type RenderContext = {
   request: Request;
   pricing?: BillingPricing;
   membershipPrice?: BillingPrice;
+  homeStats?: HomeStats;
 };
 
 /** 站内链接：显式指定了语言就沿用，爬虫顺着链接才能爬完同一语言的整站 */
@@ -430,12 +432,18 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         link(localHref(ctx, "/docs/mcp"), copy.back),
       ].join("");
     }
-    case "home":
+    case "home": {
+      const counts = homeCountItems(ctx.homeStats ?? {}, t.home.counts, ctx.locale);
+      const countList = counts.length ? `<ul>${counts.map(({ key, value, label }) =>
+        `<li data-home-count="${key}"><strong>${escapeHTML(value)}</strong> ${escapeHTML(label)}</li>`,
+      ).join("")}</ul>` : "";
+      const agentList = `<ul>${HOME_MCP_AGENTS.map((agent) => `<li data-home-agent>${escapeHTML(agent)}</li>`).join("")}</ul>`;
       return [
         p(t.home.badge),
         h1(t.home.title),
         p(t.home.subtitle),
         p(t.home.access),
+        `<div id="home-trust">${countList}${p(t.home.mcp.agents)}${agentList}</div>`,
         titled(t.home.features),
         p(t.home.desktop),
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
@@ -445,6 +453,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         faq,
         `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.faq), publicFaq[ctx.locale].viewAll)}</p>`,
       ].join("");
+    }
     case "faq": {
       const copy = publicFaq[ctx.locale];
       const groups = [
@@ -880,6 +889,7 @@ type DocumentMeta = {
   jsonLd?: unknown;
   faqs?: FaqEntry[];
   pricing?: BillingPricing;
+  homeStats?: HomeStats;
   body: string;
 };
 
@@ -924,6 +934,9 @@ function renderDocument(template: string, origin: string, meta: DocumentMeta): s
   }
   if (meta.pricing?.prices.length) {
     tags.push(`<script type="application/json" id="${BILLING_PRICING_DATA_ID}">${jsonForScript(meta.pricing)}</script>`);
+  }
+  if (meta.homeStats !== undefined) {
+    tags.push(`<script type="application/json" id="${HOME_STATS_DATA_ID}">${jsonForScript(meta.homeStats)}</script>`);
   }
   tags.push(STATIC_HEAD);
 
@@ -1084,11 +1097,13 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
   const path = PUBLIC_PAGE_PATHS[page];
   const canonical = `${url.origin}${path}${explicit ? `?lang=${explicit}` : ""}`;
   const meta = publicPageMeta(page, ctx.t, locale);
-  const [shell, pricing] = await Promise.all([
+  const [shell, pricing, homeStatsResponse] = await Promise.all([
     fetchShell(request, env),
     page === "pricing" ? publicPricing(ctx) : undefined,
+    page === "home" ? backendJSON<unknown>(ctx, HOME_STATS_PATH, { optional: true }) : undefined,
   ]);
   if (!shell.ok) return shell;
+  if (page === "home") ctx.homeStats = parseHomeStats(homeStatsResponse?.data);
   if (page === "pricing") {
     ctx.pricing = pricing;
     const prices = ctx.pricing?.prices ?? [];
@@ -1119,6 +1134,7 @@ async function renderPublicPage(page: PublicPage, request: Request, env: SeoEnv)
     jsonLd: structuredData(page, ctx, meta, canonical),
     faqs,
     pricing: ctx.pricing,
+    homeStats: ctx.homeStats,
     body: body + siteNav(ctx),
   });
   const noindex = page === "repositories" && repositoryDirectoryNoindex(url.searchParams);
