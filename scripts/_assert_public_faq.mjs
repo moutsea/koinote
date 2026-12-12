@@ -8,8 +8,8 @@ function faqEntities(document) {
   return entities.filter((entity) => entity["@type"] === "FAQPage");
 }
 
-function assertFaqData(document, entries) {
-  assert.ok(entries.length >= 5 && entries.length <= 10);
+function assertFaqData(document, entries, min = 5, max = 10) {
+  assert.ok(entries.length >= min && entries.length <= max);
   assert.equal(new Set(entries.map(({ question }) => question)).size, entries.length);
   const faqs = faqEntities(document);
   assert.equal(faqs.length, 1);
@@ -43,4 +43,14 @@ export function assertPricingFaq(document, entries) {
   }));
   assert.deepEqual(items, entries);
   assertFaqData(document, entries);
+}
+
+/** /faq 把首页与定价页的问答合并成 h3 + 段落，FAQPage 与可见文本逐字一致。 */
+export function assertFaqPage(document, entries) {
+  const items = [...document.querySelectorAll("main h3")].map((heading) => ({
+    question: heading.textContent,
+    answer: heading.nextElementSibling?.textContent,
+  }));
+  assert.deepEqual(items, entries);
+  assertFaqData(document, entries, entries.length, entries.length);
 }

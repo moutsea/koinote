@@ -22,6 +22,7 @@ import { desktopDownloadHref } from "../desktopDownload";
 import { authEntryHref } from "../loginRedirect";
 import { templateGallery } from "../publicTemplates";
 import { publicCompare } from "../publicCompare";
+import { publicFaq } from "../publicFaq";
 import {
   HTML_LANG,
   PAGE_STRUCTURED_DATA_ID,
@@ -340,6 +341,16 @@ export function HomePage() {
       <PageContainer className="w-full pb-16">
         <div className="mx-auto max-w-3xl">
           <PublicFaq entries={t.home.faqs} />
+          <p className="mt-5 text-sm">
+            <Link
+              to="/faq"
+              search={keepPublicLocale}
+              className="underline decoration-cinnabar-400 underline-offset-4"
+              style={{ color: "var(--ink-mid)" }}
+            >
+              {publicFaq[locale].viewAll}
+            </Link>
+          </p>
         </div>
       </PageContainer>
     </div>

@@ -8,6 +8,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Added
 
+- Browse every common question in one place on the new /faq page, which gathers the home page and pricing page answers and is linked from both. (2026-12-12)
 - Compare Koinote with Notion, Obsidian and Logseq on pricing, MCP and agent access, local versus cloud use, and export formats. The comparison pages are linked from the home page and pricing page. (2026-12-12)
 - Read the entire public documentation as one plain-text file at /llms-full.txt, for agents and other tools that prefer a single source. (2026-12-12)
 - Set up Koinote with Codex, Claude Code, OpenCode or OpenClaw using the new /agents.md guide, and install the Koinote skill from /SKILL.md; both are linked from the home page and footer. (2026-12-12)

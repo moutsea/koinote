@@ -6,6 +6,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Added
 
+- Retrouvez toutes les questions fréquentes sur la nouvelle page /faq, qui réunit les réponses de l’accueil et de la page des tarifs et reste accessible depuis ces deux pages. (2026-12-12)
 - Comparez Koinote à Notion, Obsidian et Logseq sur les tarifs, l’accès MCP et Agent, l’usage local ou dans le cloud et les formats d’export. Les pages de comparaison sont accessibles depuis l’accueil et la page des tarifs. (2026-12-12)
 - Consultez toute la documentation publique dans un seul fichier texte à /llms-full.txt, pour les agents et les outils qui préfèrent une source unique. (2026-12-12)
 - Configurez Koinote avec Codex, Claude Code, OpenCode ou OpenClaw grâce au nouveau guide /agents.md, et installez le Skill Koinote depuis /SKILL.md ; les deux sont liés depuis l’accueil et le pied de page. (2026-12-12)

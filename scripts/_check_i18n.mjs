@@ -12,6 +12,7 @@ import { zh } from "./_i18n_bundle.mjs";
 import { fr } from "./_i18n_bundle.mjs";
 import { ja, WECHAT_THEMES, WECHAT_THEME_GROUPS } from "./_i18n_bundle.mjs";
 import { publicQuestions, PUBLIC_QUESTION_IDS } from "./_i18n_bundle.mjs";
+import { publicFaq, publicFaqEntries } from "./_i18n_bundle.mjs";
 import {
   publicCompare,
   PUBLIC_COMPARE_IDS,
@@ -389,6 +390,34 @@ for (const [name, copy] of Object.entries(publicCompare)) {
   const text = stringsIn(copy).join("\n");
   for (const word of forbiddenCompareWords) {
     ok(`${name}.compare 不含「${word}」`, !text.includes(word));
+  }
+}
+
+// ---------- /faq 四语文案与 13 条汇总 ----------
+const faqFields = ["title", "description", "intro", "productGroup", "billingGroup", "viewAll"];
+for (const [name, messages] of Object.entries(LOCALES)) {
+  const copy = publicFaq[name];
+  ok(`${name}.faq 文案存在`, Boolean(copy), copy);
+  if (!copy) continue;
+  for (const field of faqFields) {
+    ok(`${name}.faq.${field} 非空`, typeof copy[field] === "string" && copy[field].trim().length > 0, copy[field]);
+  }
+  ok(`${name}.faq.title 不超过 60 字`, copy.title.length <= 60, copy.title.length);
+  ok(`${name}.faq.title 不含斜杠`, !copy.title.includes("/"), copy.title);
+  const meta = publicPageMeta("faq", messages, name);
+  ok(`${name}.faq meta 非空`, Boolean(meta?.title.trim() && meta?.description.trim()), meta);
+  const entries = publicFaqEntries(messages);
+  eq(`${name}.faq 问答数`, entries.length, 13);
+  eq(`${name}.faq 与首页、定价页拼接一致`, entries, [...messages.home.faqs, ...messages.pricing.faqs]);
+  eq(`${name}.faq 题目互不重复`, new Set(entries.map((entry) => entry.question)).size, entries.length);
+  ok(`${name}.faq 无空答案`, entries.every((entry) => entry.question.trim() && entry.answer.trim()));
+}
+const faqBlobs = Object.entries(publicFaq).map(([name, copy]) => [name, JSON.stringify(copy)]);
+for (let i = 0; i < faqBlobs.length; i += 1) {
+  for (let j = i + 1; j < faqBlobs.length; j += 1) {
+    const [a, blobA] = faqBlobs[i];
+    const [b, blobB] = faqBlobs[j];
+    ok(`${a}.faq ≠ ${b}.faq`, blobA !== blobB, `${a} 与 ${b} 完全相同`);
   }
 }
 
