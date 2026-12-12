@@ -1315,12 +1315,18 @@ function LocaleSwitcher({
   function choose(next: Locale) {
     setLocale(next);
     // 地址里带着 ?lang= 时一并改掉，否则刷新后又被参数切回旧语言。走 router
-    // 的 history 而不是直接 replaceState：后者不通知 router，它记着的地址
+    // 的导航而不是直接 replaceState：后者不通知 router，它记着的地址
     // 还是旧的，之后基于当前 search 的跳转会把旧 lang 写回去。
+    // resetScroll: false 让语言切换保持在原位置；直接改 history 会被路由当成
+    // 新导航而回到顶部。
     const url = new URL(router.state.location.href, window.location.origin);
     if (url.searchParams.has("lang")) {
       url.searchParams.set("lang", next);
-      router.history.replace(`${url.pathname}${url.search}${url.hash}`, router.history.location.state);
+      void router.navigate({
+        href: `${url.pathname}${url.search}${url.hash}`,
+        replace: true,
+        resetScroll: false,
+      });
     }
   }
 

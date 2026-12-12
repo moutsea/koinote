@@ -32,6 +32,7 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Fixed
 
+- L’ouverture d’une nouvelle page interne depuis le pied de page ou l’en-tête repart désormais du haut au lieu de conserver la position de la page précédente ; les liens internes mènent toujours à leur section et le changement de langue ne remonte plus en haut. (2026-12-12)
 - La page des tarifs ne saute plus pendant le chargement des prix sur une connexion lente : l’espace est réservé avant l’arrivée de la réponse. (2026-12-10)
 - Les liens avec langue, comme /?lang=en, pointent désormais les moteurs de recherche et les liens partagés vers la page localisée correspondante au lieu de la page par défaut. (2026-12-01)
 

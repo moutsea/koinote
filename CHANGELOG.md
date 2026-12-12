@@ -34,6 +34,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Fixed
 
+- Opening an internal page from the footer or header now starts at the top instead of keeping the previous page's scroll position; in-page links still jump to their section, and switching language no longer scrolls back to the top. (2026-12-12)
 - The pricing page no longer shifts while prices load on slow connections; space is reserved before the response arrives. (2026-12-10)
 - Language-specific links such as /?lang=en now point search engines and shared links to the matching localized page instead of the default page. (2026-12-01)
 

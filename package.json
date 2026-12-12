@@ -65,6 +65,7 @@
     "test:ssrf": "esbuild worker/ssrf.ts --bundle --format=esm --platform=neutral --outfile=scripts/_ssrf_bundle.mjs --log-level=error && node scripts/_check_ssrf.mjs; ec=$?; rm -f scripts/_ssrf_bundle.mjs; exit $ec",
     "test:rehost": "esbuild spa/src/components/editor/rehost.ts --bundle --format=esm --platform=neutral --outfile=scripts/_rehost_bundle.mjs --log-level=error && node scripts/_check_rehost.mjs; ec=$?; rm -f scripts/_rehost_bundle.mjs; exit $ec",
     "test:layout": "esbuild spa/src/layout.ts --bundle --format=esm --platform=neutral --outfile=scripts/_layout_bundle.mjs --log-level=error && node scripts/_check_layout.mjs; ec=$?; rm -f scripts/_layout_bundle.mjs; exit $ec",
+    "test:route-scroll": "node scripts/_check_route_scroll_browser.mjs",
     "test:admin-llm": "node scripts/_check_admin_llm.mjs",
     "test:account-pages": "node scripts/_check_account_pages.mjs",
     "test:password-security-ui": "node scripts/_check_password_security_ui.mjs",
