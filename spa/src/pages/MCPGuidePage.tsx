@@ -3,7 +3,7 @@ import { InkClouds, PaperCard } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
 import { publicWorkflows } from "../publicWorkflows";
 import { MCPSetupLink } from "../components/PublicWorkflow";
-import { PublicFaq } from "../components/PublicFaq";
+import { PublicFaq, useFaqStructuredData } from "../components/PublicFaq";
 import { keepPublicLocale } from "../seoMeta";
 import { useI18n } from "../i18n";
 import { mcpKnowledge } from "../i18n/mcpKnowledge";
@@ -13,6 +13,7 @@ export function MCPGuidePage() {
   const { t, locale } = useI18n();
   const copy = mcpKnowledge[locale];
   const workflow = publicWorkflows[locale];
+  useFaqStructuredData(t.mcpGuide.faqs);
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">

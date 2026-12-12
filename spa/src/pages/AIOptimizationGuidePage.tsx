@@ -3,13 +3,14 @@ import { InkClouds } from "../components/Ink";
 import { PageContainer } from "../components/PageContainer";
 import { PublicWorkflowCase } from "../components/PublicWorkflow";
 import { publicWorkflows } from "../publicWorkflows";
-import { PublicFaq } from "../components/PublicFaq";
+import { PublicFaq, useFaqStructuredData } from "../components/PublicFaq";
 import { useI18n } from "../i18n";
 import { keepPublicLocale } from "../seoMeta";
 
 export function AIOptimizationGuidePage() {
   const { t, locale } = useI18n();
   const guide = t.aiGuide;
+  useFaqStructuredData(guide.faqs);
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
       <InkClouds />

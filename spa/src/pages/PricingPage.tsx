@@ -22,7 +22,7 @@ import {
 } from "../billingCore";
 import { billingPricingQuery } from "../billingPricingQuery";
 import { PageContainer } from "../components/PageContainer";
-import { useFaqStructuredData } from "../components/PublicFaq";
+import { PublicFaq, useFaqStructuredData } from "../components/PublicFaq";
 import { formatCreditPackPrice } from "../components/AgentCreditsCard";
 import { interpolate, useI18n } from "../i18n";
 import { formatBytes } from "../storage";
@@ -295,17 +295,8 @@ export function PricingPage() {
               <h2 className="kn-heading-cn text-center text-2xl font-bold" style={{ color: "var(--ink-black)" }}>
                 {t.pricing.faqTitle}
               </h2>
-              <div className="mt-8 grid gap-4 sm:grid-cols-2">
-                {t.pricing.faqs.map((faq) => (
-                  <PaperCard key={faq.question} className="p-5 sm:p-6">
-                    <h3 className="font-semibold" style={{ color: "var(--ink-black)" }}>
-                      {faq.question}
-                    </h3>
-                    <p className="mt-2 text-sm leading-6" style={{ color: "var(--ink-mid)" }}>
-                      {faq.answer}
-                    </p>
-                  </PaperCard>
-                ))}
+              <div className="mt-8">
+                <PublicFaq entries={t.pricing.faqs} headingLevel={3} label={null} />
               </div>
               <p className="mt-6 text-center text-sm">
                 <Link

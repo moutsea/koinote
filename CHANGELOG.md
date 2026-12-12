@@ -23,6 +23,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Changed
 
+- Frequently asked questions now use the same collapsible list on the home page, MCP guide, AI assistant guide, pricing page and /faq. The first answer starts open, and every other answer expands by click or keyboard. (2026-12-12)
 - The footer is now split into four balanced columns, with documentation and agent entry files in their own column and consistent section headings. (2026-12-12)
 - The pricing page now shows the free and lifetime plans as equal-height cards with both benefit lists expanded, labels the lifetime plan as recommended until it is active, uses the same cinnabar primary buttons as the home page, and keeps a single currency selector. (2026-12-12)
 - The home page now highlights free sign-up as its only primary button; login, the sample writing and download actions use secondary styles, and the explanatory small print is easier to read. (2026-12-12)
