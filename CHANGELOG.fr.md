@@ -4,6 +4,34 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ## [Unreleased]
 
+### Added
+
+- Comparez Koinote à Notion, Obsidian et Logseq sur les tarifs, l’accès MCP et Agent, l’usage local ou dans le cloud et les formats d’export. Les pages de comparaison sont accessibles depuis l’accueil et la page des tarifs. (2026-12-12)
+- Consultez toute la documentation publique dans un seul fichier texte à /llms-full.txt, pour les agents et les outils qui préfèrent une source unique. (2026-12-12)
+- Configurez Koinote avec Codex, Claude Code, OpenCode ou OpenClaw grâce au nouveau guide /agents.md, et installez le Skill Koinote depuis /SKILL.md ; les deux sont liés depuis l’accueil et le pied de page. (2026-12-12)
+- Trouvez des réponses courtes sur la configuration MCP, l’abonnement, les modèles, l’export, l’historique, l’application de bureau et les brouillons WeChat dans le nouvel index /questions et ses dix pages. (2026-12-11)
+- Partez de cinq modèles Markdown gratuits — compte rendu de réunion, note quotidienne, bilan hebdomadaire, liste de tâches et tableau — avec des exemples complets, l’édition dans le navigateur, l’aperçu de la mise en page, la copie du Markdown et un démarrage en un clic dans Koinote. (2026-12-11)
+- Choisissez l’installateur macOS (Apple Silicon ou Intel) ou Windows x64 adapté, vérifiez sa somme SHA-256, ou continuez dans le navigateur depuis la nouvelle page /download. (2026-12-10)
+- Suivez le nouveau guide de mise en forme pour WeChat, avec des captures de l’éditeur et un flux HTML prêt à copier pour publier sur WeChat. (2026-12-10)
+- Explorez le centre de connaissances MCP enrichi, avec des guides de configuration pour Codex, Claude Code, OpenCode et OpenClaw, le détail des outils et des permissions, et un index public /llms.txt. (2026-11-29)
+
+### Changed
+
+- Les auteurs peuvent désormais autoriser ou interdire la copie d’un document partagé dans le Koinote du lecteur. Les lecteurs connectés ayant accès au texte intégral ne peuvent copier que si l’auteur l’autorise, et les partages protégés par mot de passe conservent celui-ci. (2026-12-10)
+- La recherche apparaît désormais en premier sur le Hub mobile, qui ajoute aussi des collections de Skills par tâche : révision, notes de recherche et décisions produit. (2026-12-10)
+- Les pages publiques ne chargent que le dictionnaire de la langue sélectionnée et mettent en cache les scripts et styles versionnés, ce qui réduit le code téléchargé à la première visite. (2026-12-10)
+- L’accueil et le guide MCP répondent maintenant aux questions courantes sur le produit, l’accès gratuit ou à vie, la configuration et les permissions, avec des données questions-réponses correspondantes pour les moteurs de recherche. (2026-12-08)
+- Les détails d’un Skill du Hub peuvent afficher les notes d’utilisation du dépôt, et seules les entrées qui passent le contrôle de qualité sont ouvertes à l’indexation. (2026-12-05)
+- L’assistant IA de l’application est désormais présenté comme l’assistant IA intégré sur les pages publiques et dans les guides — il s’appelle toujours Koi AI dans l’application — et son guide se trouve à /docs/ai-assistant. (2026-12-04)
+- L’accueil présente désormais Koinote comme une bibliothèque personnelle de documents et de connaissances pour l’IA, dédiée à l’écriture et à l’organisation en Markdown, avec un accès MCP qui permet aux agents de rechercher, lire et modifier les documents ; la mention obsolète d’un hébergement d’images personnel a été supprimée. (2026-11-30)
+- La page des tarifs affiche désormais directement les prix localisés et les avantages des offres gratuite et à vie dans le HTML initial, avec des limites et des règles de crédits plus claires ; la FAQ obsolète sur les canaux LLM personnels a été corrigée. (2026-11-29)
+- Le répertoire du Hub explique désormais en quatre langues ses sources, ses catégories, les notions de Clone/Fork et les conditions d’installation, et distingue les tâches par usage. (2026-11-29)
+
+### Fixed
+
+- La page des tarifs ne saute plus pendant le chargement des prix sur une connexion lente : l’espace est réservé avant l’arrivée de la réponse. (2026-12-10)
+- Les liens avec langue, comme /?lang=en, pointent désormais les moteurs de recherche et les liens partagés vers la page localisée correspondante au lieu de la page par défaut. (2026-12-01)
+
 ## [1.1.29] - 2026-11-23
 
 ### Added

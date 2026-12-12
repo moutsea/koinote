@@ -6,6 +6,34 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- Compare Koinote with Notion, Obsidian and Logseq on pricing, MCP and agent access, local versus cloud use, and export formats. The comparison pages are linked from the home page and pricing page. (2026-12-12)
+- Read the entire public documentation as one plain-text file at /llms-full.txt, for agents and other tools that prefer a single source. (2026-12-12)
+- Set up Koinote with Codex, Claude Code, OpenCode or OpenClaw using the new /agents.md guide, and install the Koinote skill from /SKILL.md; both are linked from the home page and footer. (2026-12-12)
+- Find short answers about MCP setup, membership, templates, export, version history, the desktop app and WeChat drafts on the new /questions index and its ten pages. (2026-12-11)
+- Start from five free Markdown templates—meeting notes, daily note, weekly review, task list and table—with complete examples, in-browser editing, layout preview, Markdown copy and a one-click start in Koinote. (2026-12-11)
+- Choose the right macOS (Apple Silicon or Intel) or Windows x64 installer, verify its SHA-256 checksum, or continue in the browser from the new /download page. (2026-12-10)
+- Follow the new WeChat formatting guide, with editor screenshots and a copy-ready HTML workflow for publishing to WeChat. (2026-12-10)
+- Explore the expanded MCP knowledge center with setup guides for Codex, Claude Code, OpenCode and OpenClaw, tool and permission details, and a public /llms.txt index. (2026-11-29)
+
+### Changed
+
+- Authors can now allow or stop readers from copying a shared document into their own Koinote. Signed-in readers with full access can copy only while the author allows it, and password-protected shares keep their password. (2026-12-10)
+- Search now appears first on the mobile Hub, which also adds task-based Skill collections for revision, research notes and product decisions. (2026-12-10)
+- Public pages load only the selected language dictionary and cache fingerprinted scripts and styles, so first visits download less code. (2026-12-10)
+- The home page and MCP guide now answer common questions about the product, free and lifetime access, setup and permissions, with matching question-and-answer data for search results. (2026-12-08)
+- Hub skill details can show the repository's usage notes, and only entries that pass the quality check are opened to search indexing. (2026-12-05)
+- The in-app AI assistant is now presented as the built-in AI assistant on public pages and guides—still called Koi AI in the app—and its guide has moved to /docs/ai-assistant. (2026-12-04)
+- The home page now presents Koinote as a personal AI knowledge-document library for Markdown writing and organization, with MCP access that lets agents search, read and edit documents, and removes the outdated bring-your-own image host claim. (2026-11-30)
+- The pricing page now shows localized prices and free and lifetime benefits directly in the initial HTML, with clearer limits and credit rules; the outdated personal LLM channel FAQ was corrected. (2026-11-29)
+- The Hub directory now explains its sources, categories, Clone/Fork and installation requirements in all four languages, and distinguishes tasks by use case. (2026-11-29)
+
+### Fixed
+
+- The pricing page no longer shifts while prices load on slow connections; space is reserved before the response arrives. (2026-12-10)
+- Language-specific links such as /?lang=en now point search engines and shared links to the matching localized page instead of the default page. (2026-12-01)
+
 ## [1.1.29] - 2026-11-23
 
 ### Added
