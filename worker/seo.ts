@@ -35,6 +35,7 @@ import {
   repositoryPageTitle,
   homeStructuredData,
   aiAssistantStructuredData,
+  compareStructuredData,
   SITE_OG_IMAGE_PATH,
   PAGE_STRUCTURED_DATA_ID,
   FAQ_STRUCTURED_DATA_ID,
@@ -65,6 +66,16 @@ import {
   publicQuestionPath,
   publicQuestions,
 } from "../spa/src/publicQuestions";
+import {
+  COMPARE_DIMENSIONS,
+  COMPARE_CHECKED_AT,
+  PUBLIC_COMPARE_IDS,
+  isPublicCompareId,
+  publicCompare,
+  publicComparePath,
+  type CompareCell,
+  type CompareDetailCopy,
+} from "../spa/src/publicCompare";
 import { DESKTOP_PACKAGES, DESKTOP_RELEASES_URL, desktopDownloadCopy } from "../spa/src/desktopDownload";
 import { HUB_COLLECTIONS, hubCollections } from "../spa/src/hubCollections";
 import { REPOSITORY_CATEGORIES, parseRepositoryDirectorySearch, repositoryDirectoryNoindex } from "../spa/src/agentRepositoryDirectory";
@@ -276,6 +287,10 @@ const STATIC_STYLE = `<style>
       .seo-static h2{font:600 1.25rem/1.4 "Songti SC","STSong",serif;margin:2rem 0 .5rem}
       .seo-static p,.seo-static li{color:#41464d}
       .seo-static a{color:#b33a2b}
+      .seo-static table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9375rem}
+      .seo-static caption{text-align:left;font-weight:600;padding:0 0 .35rem}
+      .seo-static th,.seo-static td{border:1px solid #d8d3c8;padding:.5rem .6rem;text-align:left;vertical-align:top}
+      .seo-static th{background:#f4f0e6}
       .seo-static nav ul{display:flex;flex-wrap:wrap;gap:.25rem 1rem;padding:0;list-style:none;font-size:.875rem}
       .seo-static img{max-width:100%;height:auto}
       .seo-locale-mismatch .seo-static{visibility:hidden}
@@ -300,6 +315,29 @@ type RenderContext = {
 /** 站内链接：显式指定了语言就沿用，爬虫顺着链接才能爬完同一语言的整站 */
 function localHref(ctx: RenderContext, path: string): string {
   return ctx.explicitLocale ? `${path}?lang=${ctx.locale}` : path;
+}
+
+function externalLink(href: string, text: string): string {
+  return `<a href="${escapeHTML(href)}" rel="nofollow noopener">${escapeHTML(text)}</a>`;
+}
+
+/** 对比表格的一格：竞品价格后紧跟官网出处与核查日期，Koinote 一侧给出站内链接。 */
+function compareCell(ctx: RenderContext, cell: CompareCell, checkedLabel: string): string {
+  const parts = [escapeHTML(cell.text)];
+  if (cell.link) parts.push(link(localHref(ctx, cell.link.path), cell.link.label));
+  if (cell.source) {
+    parts.push(`${externalLink(cell.source.url, cell.source.label)} · ${escapeHTML(checkedLabel)} ${COMPARE_CHECKED_AT}`);
+  }
+  return `<p>${parts.join(" ")}</p>`;
+}
+
+function compareTable(ctx: RenderContext, copy: CompareDetailCopy, competitorName: string): string {
+  const head = `<tr><th scope="col">${escapeHTML(copy.columns.dimension)}</th><th scope="col">${escapeHTML(copy.columns.koinote)}</th><th scope="col">${escapeHTML(competitorName)}</th></tr>`;
+  const rows = COMPARE_DIMENSIONS.map((dimension) => {
+    const row = copy.rows[dimension];
+    return `<tr><th scope="row">${escapeHTML(row.label)}</th><td>${compareCell(ctx, row.koinote, copy.checkedLabel)}</td><td>${compareCell(ctx, row.competitor, copy.checkedLabel)}</td></tr>`;
+  }).join("");
+  return `<table><caption>${escapeHTML(copy.tableCaption)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table>`;
 }
 
 function siteNav(ctx: RenderContext): string {
@@ -339,6 +377,31 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
       `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.questions), publicQuestions[ctx.locale].back)} · ${link(localHref(ctx, PUBLIC_PAGE_PATHS.docs), t.footer.docsCenter)}</p>`,
     ].join("");
   }
+  if (page === "compare") {
+    const compare = publicCompare[ctx.locale].index;
+    return [
+      h1(compare.title),
+      p(compare.intro),
+      `<ul>${PUBLIC_COMPARE_IDS.map((id) => {
+        const item = compare.items[id];
+        return `<li><strong>${escapeHTML(item.name)}</strong> — ${escapeHTML(item.summary)} ${link(localHref(ctx, publicComparePath(id)), item.cta)}</li>`;
+      }).join("")}</ul>`,
+      `<p>${compare.koinoteLinks.map((item) => link(localHref(ctx, item.path), item.label)).join(" · ")}</p>`,
+      p(compare.footer),
+    ].join("");
+  }
+  if (isPublicCompareId(page)) {
+    const index = publicCompare[ctx.locale].index;
+    const compare = publicCompare[ctx.locale].pages[page];
+    return [
+      h1(compare.title),
+      p(compare.intro),
+      compareTable(ctx, compare, index.items[page].name),
+      `<p>${index.koinoteLinks.map((item) => link(localHref(ctx, item.path), item.label)).join(" · ")}</p>`,
+      p(compare.note),
+      `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), compare.back)}</p>`,
+    ].join("");
+  }
   switch (page) {
     case "mcpCodex":
     case "mcpClaudeCode":
@@ -373,6 +436,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
         section(t.home.mcp.title, p(t.home.mcp.description), titled(t.home.mcp.steps)),
         `<p>${link(localHref(ctx, "/templates/meeting-notes"), templateGallery[ctx.locale].trySample)} · ${link(authEntryHref("register", ctx.locale, `/editor?lang=${ctx.locale}`), t.home.ctaRegister)} · ${link(localHref(ctx, "/download"), t.home.ctaDownload)}</p>`,
         `<p>${escapeHTML(t.footer.agentDocs)}: ${link("/agents.md", "agents.md")} · ${link("/SKILL.md", "SKILL.md")}</p>`,
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
         faq,
       ].join("");
     case "templates": {
@@ -444,6 +508,7 @@ async function pageBody(page: PublicPage, ctx: RenderContext, faq: string): Prom
           t.pricing.faqTitle,
           ...t.pricing.faqs.map((faq) => `<h3>${escapeHTML(faq.question)}</h3>${p(faq.answer)}`),
         ),
+        `<p>${link(localHref(ctx, PUBLIC_PAGE_PATHS.compare), publicCompare[ctx.locale].index.linkLabel)}</p>`,
       ].join("");
     }
     case "download": {
@@ -861,6 +926,9 @@ function structuredData(page: PublicPage, ctx: RenderContext, meta: { title: str
   }
   if (page === "aiGuide" || page === "aiCase") {
     return aiAssistantStructuredData(page, ctx.t, ctx.locale, url);
+  }
+  if (page === "compare" || isPublicCompareId(page)) {
+    return compareStructuredData(page, ctx.t, ctx.locale, url);
   }
   const crumbs: Array<{ name: string; item: string }> = [{ name: ctx.t.footer.home, item: home }];
   const path = PUBLIC_PAGE_PATHS[page];

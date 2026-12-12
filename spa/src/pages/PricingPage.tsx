@@ -29,6 +29,8 @@ import { formatBytes } from "../storage";
 import { openMembershipCheckout } from "../externalNavigation";
 import { authEntryHref } from "../loginRedirect";
 import { isDesktopRuntime } from "../desktop/runtime";
+import { publicCompare } from "../publicCompare";
+import { keepPublicLocale } from "../seoMeta";
 
 export function PricingPage() {
   const user = useCurrentUser();
@@ -320,6 +322,17 @@ export function PricingPage() {
                 ))}
               </div>
             </section>
+
+            <p className="mt-12 text-center text-sm">
+              <Link
+                to="/compare"
+                search={keepPublicLocale}
+                className="underline decoration-cinnabar-400 underline-offset-4"
+                style={{ color: "var(--ink-mid)" }}
+              >
+                {publicCompare[locale].index.linkLabel}
+              </Link>
+            </p>
           </>
       </PageContainer>
     </div>

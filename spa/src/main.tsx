@@ -185,6 +185,26 @@ const questionWechatDraftPushRoute = createRoute({
   path: "/questions/wechat-draft-push",
   component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "WechatDraftPushQuestionPage"),
 });
+const publicCompareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/compare",
+  component: lazyRouteComponent(() => import("./pages/PublicComparePage"), "PublicComparePage"),
+});
+const compareNotionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/compare/notion",
+  component: lazyRouteComponent(() => import("./pages/PublicComparePage"), "NotionComparePage"),
+});
+const compareObsidianRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/compare/obsidian",
+  component: lazyRouteComponent(() => import("./pages/PublicComparePage"), "ObsidianComparePage"),
+});
+const compareLogseqRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/compare/logseq",
+  component: lazyRouteComponent(() => import("./pages/PublicComparePage"), "LogseqComparePage"),
+});
 const hubCollectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/repositories/collections",
@@ -581,6 +601,10 @@ const routeTree = rootRoute.addChildren([
   questionVersionHistoryRestoreRoute,
   questionDesktopLocalModeRoute,
   questionWechatDraftPushRoute,
+  publicCompareRoute,
+  compareNotionRoute,
+  compareObsidianRoute,
+  compareLogseqRoute,
   docsRoute,
   downloadRoute,
   hubCollectionsRoute,

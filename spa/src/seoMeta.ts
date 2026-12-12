@@ -14,11 +14,19 @@ import {
   publicQuestions,
   type PublicQuestionId,
 } from "./publicQuestions";
+import {
+  PUBLIC_COMPARE_PATHS,
+  isPublicCompareId,
+  publicCompare,
+  type PublicCompareId,
+} from "./publicCompare";
 
 export type PublicPage =
   | MCPClientPage
   | keyof typeof PUBLIC_TEMPLATE_PATHS
   | PublicQuestionId
+  | PublicCompareId
+  | "compare"
   | "templates"
   | "questions"
   | "home"
@@ -46,6 +54,8 @@ export const PUBLIC_PAGE_PATHS: Record<PublicPage, string> = {
   ...PUBLIC_TEMPLATE_PATHS,
   questions: "/questions",
   ...PUBLIC_QUESTION_PATHS,
+  compare: "/compare",
+  ...PUBLIC_COMPARE_PATHS,
   docs: "/docs",
   mcpGuide: "/docs/mcp",
   mcpCodex: "/docs/mcp/codex",
@@ -146,6 +156,14 @@ export function publicPageMeta(
     const copy = publicQuestions[locale].items[target];
     return page(copy.question, null, copy.answer);
   }
+  if (target === "compare") {
+    const copy = publicCompare[locale].index;
+    return page(copy.title, null, copy.description);
+  }
+  if (isPublicCompareId(target)) {
+    const copy = publicCompare[locale].pages[target];
+    return page(copy.title, null, copy.description);
+  }
   switch (target) {
     case "home":
       return { title: defaultSiteTitle(locale), description: clipDescription(t.home.subtitle) };
@@ -224,6 +242,34 @@ export function aiAssistantStructuredData(
   ];
   if (target === "aiCase") {
     crumbs.push({ name: t.footer.aiGuide, item: `${url.origin}${PUBLIC_PAGE_PATHS.aiGuide}${url.search}` });
+  }
+  crumbs.push({ name: meta.title.replace(/ — Koinote$/, ""), item: canonical });
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((crumb, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      ...crumb,
+    })),
+  };
+}
+
+/** /compare 与子页的面包屑，浏览器和 Worker 使用同一规范地址与语言。 */
+export function compareStructuredData(
+  target: "compare" | PublicCompareId,
+  t: Messages,
+  locale: Locale,
+  canonical: string,
+) {
+  const url = new URL(canonical);
+  const meta = publicPageMeta(target, t, locale);
+  const crumbs = [{ name: t.footer.home, item: `${url.origin}/${url.search}` }];
+  if (target !== "compare") {
+    crumbs.push({
+      name: publicCompare[locale].index.title,
+      item: `${url.origin}${PUBLIC_PAGE_PATHS.compare}${url.search}`,
+    });
   }
   crumbs.push({ name: meta.title.replace(/ — Koinote$/, ""), item: canonical });
   return {

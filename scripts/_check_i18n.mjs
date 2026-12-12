@@ -6,12 +6,18 @@
 //   - 联系邮箱在某一份译文里写错（法律页上的错邮箱等于没有联系方式）
 //   - 某个语言把 legal 整份复制成了另一语言（漏译时最常见的偷懒）
 import { readFileSync } from "node:fs";
-import { publicPageMeta, SITE_TAGLINE, homeStructuredData } from "./_i18n_bundle.mjs";
+import { publicPageMeta, SITE_TAGLINE, homeStructuredData, PUBLIC_PAGE_PATHS } from "./_i18n_bundle.mjs";
 import { en } from "./_i18n_bundle.mjs";
 import { zh } from "./_i18n_bundle.mjs";
 import { fr } from "./_i18n_bundle.mjs";
 import { ja, WECHAT_THEMES, WECHAT_THEME_GROUPS } from "./_i18n_bundle.mjs";
 import { publicQuestions, PUBLIC_QUESTION_IDS } from "./_i18n_bundle.mjs";
+import {
+  publicCompare,
+  PUBLIC_COMPARE_IDS,
+  COMPARE_DIMENSIONS,
+  COMPARE_CHECKED_AT,
+} from "./_i18n_bundle.mjs";
 
 const LOCALES = { en, zh, fr, ja };
 const LEGAL_KINDS = ["privacy", "terms", "cookies"];
@@ -248,6 +254,141 @@ for (let i = 0; i < questionBlobs.length; i += 1) {
     const [a, blobA] = questionBlobs[i];
     const [b, blobB] = questionBlobs[j];
     ok(`${a}.questions ≠ ${b}.questions`, blobA !== blobB, `${a} 与 ${b} 完全相同`);
+  }
+}
+
+// ---------- /compare 四语子页数、维度数、来源与无空串 ----------
+//
+// 对比页的文案同样不在 Messages 类型里：漏译一整页、少一个维度、价格没有官网
+// 出处，类型检查都不会失败，上线后就是对外事实错误。
+const compareIds = [...PUBLIC_COMPARE_IDS];
+const compareTargets = ["compare", ...compareIds];
+eq("compare 子页数", compareIds.length, 3);
+eq("compare 维度数", COMPARE_DIMENSIONS.length, 4);
+const allowedCompareLinks = new Set(["/pricing", "/docs/mcp", "/download", "/docs"]);
+// 竞品出处只能是对方官网或官方文档仓库；域名写错会被这里挡住。
+const officialCompareHosts = {
+  notion: ["www.notion.com", "developers.notion.com"],
+  obsidian: ["obsidian.md"],
+  logseq: ["logseq.com", "github.com"],
+};
+const stringsIn = (value) => {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  if (value && typeof value === "object") return Object.values(value).flatMap(stringsIn);
+  return [];
+};
+for (const [name, copy] of Object.entries(publicCompare)) {
+  ok(`${name}.compare 文案存在`, Boolean(copy), copy);
+  if (!copy) continue;
+  eq(`${name}.compare 子页数与基准一致`, Object.keys(copy.pages).length, compareIds.length);
+  eq(
+    `${name}.compare 索引字段非空`,
+    [copy.index.title, copy.index.description, copy.index.intro, copy.index.linkLabel, copy.index.footer]
+      .every((value) => value.trim().length > 0),
+    true,
+  );
+  ok(`${name}.compare 索引日期`, copy.index.footer.includes(COMPARE_CHECKED_AT), copy.index.footer);
+  eq(`${name}.compare 索引卡片数`, Object.keys(copy.index.items).length, compareIds.length);
+  ok(
+    `${name}.compare 索引站内链接`,
+    copy.index.koinoteLinks.length >= 1 && copy.index.koinoteLinks.every((item) => allowedCompareLinks.has(item.path)),
+    copy.index.koinoteLinks,
+  );
+  ok(`${name}.compare 无空串`, stringsIn(copy).every((value) => value.trim().length > 0));
+  for (const id of compareIds) {
+    const item = copy.index.items[id];
+    ok(`${name}.compare.${id} 卡片`, Boolean(item) && item.name.trim().length > 0 && item.summary.trim().length > 0 && item.cta.trim().length > 0, item);
+    const page = copy.pages[id];
+    ok(`${name}.compare.${id} 页面存在`, Boolean(page), page);
+    if (!page) continue;
+    eq(`${name}.compare.${id} 维度数与基准一致`, Object.keys(page.rows).length, COMPARE_DIMENSIONS.length);
+    eq(`${name}.compare.${id} 核查日期`, page.checkedAt, COMPARE_CHECKED_AT);
+    ok(`${name}.compare.${id} 日期格式`, /^\d{4}-\d{2}-\d{2}$/.test(page.checkedAt), page.checkedAt);
+    ok(`${name}.compare.${id} 说明含日期`, page.note.includes(COMPARE_CHECKED_AT), page.note);
+    ok(
+      `${name}.compare.${id} 标题、摘要与首段非空`,
+      [page.title, page.description, page.intro, page.tableCaption, page.back, page.checkedLabel]
+        .every((value) => value.trim().length > 0),
+      page,
+    );
+    ok(`${name}.compare.${id} 无空串`, stringsIn(page).every((value) => value.trim().length > 0));
+    for (const dimension of COMPARE_DIMENSIONS) {
+      const row = page.rows[dimension];
+      ok(`${name}.compare.${id}.${dimension} 行标签`, Boolean(row) && row.label.trim().length > 0, row);
+      if (!row) continue;
+      ok(`${name}.compare.${id}.${dimension} Koinote 文案`, row.koinote.text.trim().length > 0, row.koinote.text);
+      ok(`${name}.compare.${id}.${dimension} Koinote 链接`, allowedCompareLinks.has(row.koinote.link?.path), row.koinote.link);
+      ok(`${name}.compare.${id}.${dimension} Koinote 链接文案`, Boolean(row.koinote.link?.label.trim()), row.koinote.link);
+      ok(`${name}.compare.${id}.${dimension} 竞品文案`, row.competitor.text.trim().length > 0, row.competitor.text);
+      const source = row.competitor.source;
+      ok(`${name}.compare.${id}.${dimension} 竞品来源`, Boolean(source?.label.trim() && source?.url), source);
+      if (!source) continue;
+      let url;
+      try {
+        url = new URL(source.url);
+      } catch {
+        ok(`${name}.compare.${id}.${dimension} 来源 URL 合法`, false, source.url);
+        continue;
+      }
+      eq(`${name}.compare.${id}.${dimension} 来源协议`, url.protocol, "https:");
+      ok(
+        `${name}.compare.${id}.${dimension} 来源域名属于对方官方`,
+        officialCompareHosts[id].includes(url.hostname),
+        url.hostname,
+      );
+      if (dimension === "pricing") {
+        ok(`${name}.compare.${id} 竞品定价含具体数字`, /(?:\$\s?\d|\d\s*\$)/.test(row.competitor.text), row.competitor.text);
+        ok(`${name}.compare.${id} Koinote 不写死售价`, !/(?:\$\s?\d|\d\s*\$)/.test(row.koinote.text), row.koinote.text);
+      }
+    }
+  }
+}
+const compareBlobs = Object.entries(publicCompare).map(([name, copy]) => [name, JSON.stringify(copy.pages)]);
+for (let i = 0; i < compareBlobs.length; i += 1) {
+  for (let j = i + 1; j < compareBlobs.length; j += 1) {
+    const [a, blobA] = compareBlobs[i];
+    const [b, blobB] = compareBlobs[j];
+    ok(`${a}.compare ≠ ${b}.compare`, blobA !== blobB, `${a} 与 ${b} 完全相同`);
+  }
+}
+// 四语 title / description 互不相同，也不与已有公开页重复。
+const compareMetaKeys = new Set();
+for (const [name, messages] of Object.entries(LOCALES)) {
+  for (const target of compareTargets) {
+    const meta = publicPageMeta(target, messages, name);
+    ok(`${name}.${target} meta 非空`, Boolean(meta?.title.trim() && meta?.description.trim()), meta);
+    if (!meta) continue;
+    ok(`${name}.${target} title 不重复`, !compareMetaKeys.has(`title|${meta.title}`), meta.title);
+    ok(`${name}.${target} description 不重复`, !compareMetaKeys.has(`description|${meta.description}`), meta.description);
+    compareMetaKeys.add(`title|${meta.title}`);
+    compareMetaKeys.add(`description|${meta.description}`);
+  }
+}
+for (const [name, messages] of Object.entries(LOCALES)) {
+  const existing = new Set();
+  for (const target of Object.keys(PUBLIC_PAGE_PATHS)) {
+    if (compareTargets.includes(target)) continue;
+    const meta = publicPageMeta(target, messages, name);
+    existing.add(meta.title);
+    existing.add(meta.description);
+  }
+  for (const target of compareTargets) {
+    const meta = publicPageMeta(target, messages, name);
+    ok(`${name}.${target} title 不与已有页重复`, !existing.has(meta.title), meta.title);
+    ok(`${name}.${target} description 不与已有页重复`, !existing.has(meta.description), meta.description);
+  }
+}
+// 对外比较只写事实：不出现绝对化或贬损措辞。
+const forbiddenCompareWords = [
+  "最好", "最佳", "唯一", "完美", "替代品",
+  "best ", "number one", "superior to", "better than",
+  "meilleur", "meilleure", "最高", "一番", "最悪", "worst",
+];
+for (const [name, copy] of Object.entries(publicCompare)) {
+  const text = stringsIn(copy).join("\n");
+  for (const word of forbiddenCompareWords) {
+    ok(`${name}.compare 不含「${word}」`, !text.includes(word));
   }
 }
 
