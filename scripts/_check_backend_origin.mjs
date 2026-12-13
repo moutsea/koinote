@@ -231,13 +231,13 @@ test("metrics proxy preserves credential, window, status and no-store", async t 
   let expectedStatus = 200;
   mockFetch(t, async (input, init) => {
     const { url, headers } = backendRequest(input, init);
-    assert.ok(["health", "revenue", "funnel", "agent-usage"].some(path => url.pathname === `/api/metrics/${path}`));
+    assert.ok(["health", "revenue", "funnel", "agent-usage", "traffic", "conversions"].some(path => url.pathname === `/api/metrics/${path}`));
     assert.equal(url.search, "?window=7");
     assert.equal(headers.get("authorization"), "Bearer fixture-metrics-token");
     assert.equal(headers.get("x-auth-user-id"), null);
     return Response.json({ status: "fixture" }, { status: expectedStatus, headers: { "cache-control": "no-store", "retry-after": "60" } });
   });
-  for (const path of ["health", "revenue", "funnel", "agent-usage"]) {
+  for (const path of ["health", "revenue", "funnel", "agent-usage", "traffic", "conversions"]) {
     for (const status of statuses) {
       expectedStatus = status;
       const response = await worker.fetch(new Request(`https://app.example/api/metrics/${path}?window=7`, {

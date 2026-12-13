@@ -4,7 +4,7 @@
 
 ## 交付、原子性与负责人
 
-本卡交付一个供产研定期取数的只读统计服务，包含 health、revenue、funnel、agent-usage 四个端点、对应测试及本文中的接口口径。四个端点共用身份边界、时间窗口和隐私契约，归属同一后端 metrics 模块，可以在一个 PR 中完整评审、验收和回滚。支付、MCP、助手、Hub 与埋点模块提供已有数据。本卡的实现集中于读取和聚合。
+本卡交付一个供产研定期取数的只读统计服务，包含 health、revenue、funnel、agent-usage 四个端点、对应测试及本文中的接口口径。2026-12-12 扩展了 traffic 与 conversions 两个增长端点，现有六个端点共用身份边界、时间窗口和隐私契约，归属同一后端 metrics 模块，可以在一个 PR 中完整评审、验收和回滚。支付、MCP、助手、Hub 与埋点模块提供已有数据。本卡的实现集中于读取和聚合。
 
 保留当前顶层卡作为唯一实施卡，PR base 为 `main`。预计规模为中，主要涉及一个后端功能模块，以及接线、凭证传递和测试。文件数和行数以最终实现为准。
 
@@ -45,14 +45,16 @@ PR 负责人为本卡开发执行 agent，沿用 Codex profile `92d67037-1df0-4f
 | `/api/metrics/revenue` | 日与窗口收入及订单数，按币种拆分 |
 | `/api/metrics/funnel` | 窗口内首次达到各里程碑的去重账号数 |
 | `/api/metrics/agent-usage` | MCP 成功调用和助手任务活跃人数，以及首次批准、Hub、门槛等聚合 |
+| `/api/metrics/traffic` | 浏览器 PV、日去重访客、无标识 PV、来源分组、落地路径前 20、CTA 固定枚举计数与 30 天保留覆盖 |
+| `/api/metrics/conversions` | 窗口内注册、首篇文档、发起结账、完成结账账号数，CTA 次数，注册 cohort，付费订单数与阶段口径 |
 
 ### 身份、安全与错误
 
-独立凭证配置定为服务端 `METRICS_READ_TOKEN`，请求使用 `Authorization: Bearer <token>`。密钥比较采用已有安全模式或固定时长比较。缺失、错误或畸形凭证返回 `401` 与固定 `unauthorized` 错误码。配置为空时所有 metrics 请求拒绝，应用其他服务可正常启动。管理员 cookie、MCP token、内部回源令牌均不能代替该凭证。metrics 凭证本身只授予这四个读取端点的访问权。
+独立凭证配置定为服务端 `METRICS_READ_TOKEN`，请求使用 `Authorization: Bearer <token>`。密钥比较采用已有安全模式或固定时长比较。缺失、错误或畸形凭证返回 `401` 与固定 `unauthorized` 错误码。配置为空时所有 metrics 请求拒绝，应用其他服务可正常启动。管理员 cookie、MCP token、内部回源令牌均不能代替该凭证。metrics 凭证本身只授予这些读取端点的访问权。
 
 必要接线限于 Go 配置字段、`.env.example` 空值模板、`docker-compose.yml` 的 backend 环境透传及相应检查。生产启用时由有授权的运维流程把密钥写入已有后端 `.env`，现有部署脚本保留未匹配的环境变量。本卡记录配置需求和轮换方式，实际密钥始终经私密渠道传递。增加集中配置服务或另一套凭证平台超出范围。
 
-四个端点的成功、鉴权失败、参数错误、限流、数据库失败响应均设置 `Cache-Control: no-store`。受支持路径的错误方法处理也应经过此响应头边界。前置 CORS OPTIONS 继续按现有约定处理且不得返回统计内容。
+所有端点的成功、鉴权失败、参数错误、限流、数据库失败响应均设置 `Cache-Control: no-store`。受支持路径的错误方法处理也应经过此响应头边界。前置 CORS OPTIONS 继续按现有约定处理且不得返回统计内容。
 
 复用进程内 rateLimiter，成功认证后的 metrics 请求共用独立预算，初始采用每进程每分钟 60 次，超限返回 `429`、固定错误码与 `Retry-After`。匿名请求不消耗已认证统计预算，限流键不含原始令牌。数据库查询使用有界上下文，初始上限 5 秒。数值为评估阶段选定的可调整实现常量，调整须在测试和本文保持一致。
 
@@ -60,7 +62,7 @@ PR 负责人为本卡开发执行 agent，沿用 Codex profile `92d67037-1df0-4f
 
 ### 时间窗口
 
-revenue、funnel、agent-usage 统一接受 `window=7|28|90`，缺省为 28。显式空值、重复 window、其他整数及非整数均返回 `400` 和 `invalid_window`。
+revenue、funnel、agent-usage、traffic、conversions 统一接受 `window=7|28|90`，缺省为 28。显式空值、重复 window、其他整数及非整数均返回 `400` 和 `invalid_window`。
 
 采用 UTC 完整自然日，查询区间为 `[from, to)`，`to` 是请求时刻所在 UTC 日期的零点，`from` 为之前 N 个自然日的零点。响应携带 `window_days`、`timezone=UTC`、`from`、`to` 和实际 `generated_at`。例如 UTC 日期为 2026-11-30 时，28 天窗口从 2026-11-02 00:00:00 UTC 到 2026-11-30 00:00:00 UTC。
 
@@ -68,7 +70,7 @@ revenue、funnel、agent-usage 统一接受 `window=7|28|90`，缺省为 28。�
 
 ### 数据覆盖
 
-返回各指标的数据源、已知采集起点或最早可见时间、保留期限与固定覆盖状态。本版覆盖状态为 `available / partial / unknown`。已知采集起点覆盖请求窗口时为 available，采集晚于窗口起点时为 partial，缺少可靠起点时为 unknown。来源查询失败返回 503。空表在查询成功后可返回 0，同时呈现真实覆盖信息。
+返回各指标的数据源、已知采集起点或最早可见时间、保留期限与固定覆盖状态。本版覆盖状态为 `available / partial / unknown`。已知采集起点覆盖请求窗口时为 available，采集晚于窗口起点时为 partial，缺少可靠起点时为 unknown；保留期短于请求窗口时同样标记 partial。`browser_pageviews` 没有独立起点列，使用最早保留观测判断覆盖，该时间只是观测下界。来源查询失败返回 503。空表在查询成功后可返回 0，同时呈现真实覆盖信息。
 
 `product_analytics_meta` 的 legacy、MCP、assistant、Hub、gates 起点复用现有列。`action_milestones_started_at` 是首次成功观测新分享或发布事件的时间，空值表示尚未观测，不能推断生产没有部署。最早保留记录只表示观测下界，不能直接视为采集上线时间。
 
@@ -127,6 +129,34 @@ revenue、funnel、agent-usage 统一接受 `window=7|28|90`，缺省为 28。�
 MCP 审计保留 180 天，三个支持窗口均应实际过滤。早于采集或已被清理的数据无法恢复。Hub 首次事件保存在里程碑表中，旧 Clone 业务明细仅保留 30 天；本版直接使用新里程碑，采集起点之前的历史首次仍无法可靠回填。
 
 首版不必提供可选 MCP client 细分和付费交叉指标。若在同一验收范围内提供客户端分类，只能复用固定 `codex / claude-code / opencode / openclaw / other`；现有首次连接分类表达首次可识别客户端，不能直接解释为每次活动的调用客户端。
+
+### 流量（traffic）
+
+数据源为 `browser_pageviews` 与 `browser_growth_actions`，按 `received_at` 的 UTC 日与 `[from, to)` 过滤。响应字段：
+
+- `overview.page_views`：窗口内 PV 总数。
+- `overview.visitors`：每个 UTC 日 `COUNT(DISTINCT visitor_digest)` 之和；访客摘要在 Asia/Shanghai 日轮换，跨日不去重，与 codebyai `traffic.visitors` 同义。
+- `overview.unidentified_page_views`：`visitor_digest IS NULL` 的 PV。
+- `daily`：窗口内每天一项；`page_views` 与 `visitors` 在首个保留 PV 之前为 `null`，之后补零。该截断只表达最早保留观测，不宣称采集上线时间。
+- `sources`：按 `source_group / source_name` 分组的 `page_views / visitors`，按 PV 降序。
+- `landing_pages`：按 `landing_path` 分组的前 20 项，按 PV 降序；路径在写入时已规范化，不含查询串。
+- `cta`：固定七个动作 `home_register / template_try / template_saved / pricing_upgrade / mcp_setup / download_installer / share_copy` 的窗口内次数；查询同时受 `browser_action_tracking_started_at` 与窗口起点约束，枚举外动作不输出。
+- `coverage`：两张表的 `metricsSource` 覆盖条目。两者保留期均为 30 天，`window=90` 时覆盖为 `partial`。`browser_pageviews` 没有独立起点列，`tracking_started_at` 为 `null`，覆盖状态由最早保留观测判断；`browser_growth_actions` 使用 `browser_action_tracking_started_at` 作为采集起点。
+
+`overview`、`sources` 与 `landing_pages` 的访客数均为日去重摘要之和，跨日不去重；无标识 PV 单独计数。CTA 是浏览器动作次数，不能与账号人数直接相除。
+
+### 转化（conversions）
+
+窗口内账号口径：
+
+- `stages`：`registered / first_document / checkout_started / checkout_completed`，各为窗口内首次里程碑去重账号数，与 funnel 端点同口径。
+- `cta`：仅 `pricing_upgrade / home_register` 的浏览器动作次数，受 `browser_action_tracking_started_at` 约束。
+- `cohort`：窗口内 `users.created_at` 的账号；`first_document / checkout_started / checkout_completed` 为这些账号截至窗口末（`occurred_at < to`）是否已完成对应里程碑的人数，复用管理端 cohort 写法。
+- `paid_orders`：窗口内 `stripe_payments` 与 `stripe_credit_payments` 中 `status='paid'` 的订单行数，两表相加，不含金额；金额继续看 revenue。
+- `definitions`：上述阶段与 CTA 的口径说明，明确 CTA 是浏览器次数、账号阶段是人数，不能直接相除当转化率。
+- `coverage`：`milestones / browser_growth_actions / membership_payments / credit_payments` 四项。
+
+`cohort.registered` 按 `users` 表创建时间统计，`stages.registered` 按 `registered` 里程碑统计；账号注销或里程碑补录可能使两者不同。积分包写入 credit payments，`paid_orders` 包含积分包，`checkout_*` 阶段仍只覆盖终身会员里程碑。
 
 ## 依赖、分支与冲突面
 
@@ -216,14 +246,16 @@ Cloudflare Web Analytics + AI 来源渠道卡 `5f2448cd-ea52-42f8-aa1b-ad5d8b064
 
 | 接口 | 业务字段 |
 | --- | --- |
-| health | `status=ok`、`generated_at`、11 项 `sources` |
+| health | `status=ok`、`generated_at`、13 项 `sources` |
 | revenue | 公共窗口、`basis=paid_gross_by_created_at`、`order_count`、`currencies`、两项 `sources` |
 | funnel | 公共窗口、`basis=independent_first_milestones`、`checkout_scope=lifetime_membership_only`、`stages`、两项 `sources` |
 | agent-usage | 公共窗口、`counts`、`assistant_scope=writing_agent_tasks_created_all_statuses`、`gate_basis=first_hit_per_account_and_feature`、六项 `sources` |
+| traffic | 公共窗口、`overview`、`daily`、来源明细 `sources`、`landing_pages`、`cta`、两项 `coverage` |
+| conversions | 公共窗口、四项 `stages`、两项 `cta`、`cohort`、`paid_orders`、`definitions`、四项 `coverage` |
 
 每个 currencies 条目包含 `currency / amount_minor / order_count / daily`。daily 条目包含 `date / amount_minor / order_count`，窗口中每一天均有一项。无订单时 currencies 为 `[]`，order_count 为 0。金额使用有溢出检查的 SQL 整数聚合，超出 int64 返回 503。
 
-stages 固定为本文漏斗表中的九个事件键。counts 固定为本文 Agent 表中的九个人数键。第一版采用总门槛去重人数。响应没有可变用户属性键。
+traffic 与 conversions 的采集覆盖数组字段名为 `coverage`；traffic 的 `sources` 是来源分组明细。其余端点沿用 `sources` 作为覆盖数组。funnel 的 stages 固定为本文漏斗表中的九个事件键；conversions 的 stages 只取其中四个注册与结账阶段。counts 固定为本文 Agent 表中的九个人数键。第一版采用总门槛去重人数。响应没有可变用户属性键。
 
 ### 配置与调用
 
