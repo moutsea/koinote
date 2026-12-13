@@ -190,6 +190,11 @@ const questionWechatDraftPushRoute = createRoute({
   path: "/questions/wechat-draft-push",
   component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "WechatDraftPushQuestionPage"),
 });
+const questionMcpAiNotesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/mcp-ai-notes",
+  component: lazyRouteComponent(() => import("./pages/PublicQuestionsPage"), "McpAiNotesQuestionPage"),
+});
 const publicCompareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/compare",
@@ -607,6 +612,7 @@ const routeTree = rootRoute.addChildren([
   questionVersionHistoryRestoreRoute,
   questionDesktopLocalModeRoute,
   questionWechatDraftPushRoute,
+  questionMcpAiNotesRoute,
   publicCompareRoute,
   compareNotionRoute,
   compareObsidianRoute,

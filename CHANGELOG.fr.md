@@ -6,13 +6,14 @@ Ce fichier présente les changements de Koinote les plus utiles aux utilisateurs
 
 ### Added
 
+- La nouvelle page /questions/mcp-ai-notes répond directement à la question de la prise en charge de MCP par Koinote pour les notes IA, avec la connexion, les clients compatibles et les différences avec Notion et Obsidian. (2026-12-13)
 - Retrouvez les clients MCP compatibles et, lorsque les chiffres sont disponibles, les totaux des comptes vérifiés et des documents hors corbeille en haut de l’accueil. (2026-12-12)
 - Retrouvez toutes les questions fréquentes sur la nouvelle page /faq, qui réunit les réponses de l’accueil et de la page des tarifs et reste accessible depuis ces deux pages. (2026-12-12)
 - La rubrique des fichiers pour agents du pied de page propose désormais /llms.txt et /llms-full.txt, pour lire la documentation publique en texte brut. (2026-12-12)
 - Comparez Koinote à Notion, Obsidian et Logseq sur les tarifs, l’accès MCP et Agent, l’usage local ou dans le cloud et les formats d’export. Les pages de comparaison sont accessibles depuis l’accueil et la page des tarifs. (2026-12-12)
 - Consultez toute la documentation publique dans un seul fichier texte à /llms-full.txt, pour les agents et les outils qui préfèrent une source unique. (2026-12-12)
 - Configurez Koinote avec Codex, Claude Code, OpenCode ou OpenClaw grâce au nouveau guide /agents.md, et installez le Skill Koinote depuis /SKILL.md ; les deux sont liés depuis l’accueil et le pied de page. (2026-12-12)
-- Trouvez des réponses courtes sur la configuration MCP, l’abonnement, les modèles, l’export, l’historique, l’application de bureau et les brouillons WeChat dans le nouvel index /questions et ses dix pages. (2026-12-11)
+- Trouvez des réponses courtes sur la configuration MCP, l’abonnement, les modèles, l’export, l’historique, l’application de bureau et les brouillons WeChat dans le nouvel index /questions et ses onze pages. (2026-12-11)
 - Partez de cinq modèles Markdown gratuits — compte rendu de réunion, note quotidienne, bilan hebdomadaire, liste de tâches et tableau — avec des exemples complets, l’édition dans le navigateur, l’aperçu de la mise en page, la copie du Markdown et un démarrage en un clic dans Koinote. (2026-12-11)
 - Choisissez l’installateur macOS (Apple Silicon ou Intel) ou Windows x64 adapté, vérifiez sa somme SHA-256, ou continuez dans le navigateur depuis la nouvelle page /download. (2026-12-10)
 - Suivez le nouveau guide de mise en forme pour WeChat, avec des captures de l’éditeur et un flux HTML prêt à copier pour publier sur WeChat. (2026-12-10)

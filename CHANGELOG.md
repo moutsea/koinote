@@ -8,13 +8,14 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 ### Added
 
+- Read a direct answer on whether Koinote supports MCP for AI note-taking, including setup, compatible clients, and how it differs from Notion and Obsidian, on the new /questions/mcp-ai-notes page. (2026-12-13)
 - See verified account and non-trashed document totals when available, plus compatible MCP clients, near the top of the home page. (2026-12-12)
 - Browse every common question in one place on the new /faq page, which gathers the home page and pricing page answers and is linked from both. (2026-12-12)
 - The Agent files row in the footer now also links to /llms.txt and /llms-full.txt, so the public documentation is one click away in plain text. (2026-12-12)
 - Compare Koinote with Notion, Obsidian and Logseq on pricing, MCP and agent access, local versus cloud use, and export formats. The comparison pages are linked from the home page and pricing page. (2026-12-12)
 - Read the entire public documentation as one plain-text file at /llms-full.txt, for agents and other tools that prefer a single source. (2026-12-12)
 - Set up Koinote with Codex, Claude Code, OpenCode or OpenClaw using the new /agents.md guide, and install the Koinote skill from /SKILL.md; both are linked from the home page and footer. (2026-12-12)
-- Find short answers about MCP setup, membership, templates, export, version history, the desktop app and WeChat drafts on the new /questions index and its ten pages. (2026-12-11)
+- Find short answers about MCP setup, membership, templates, export, version history, the desktop app and WeChat drafts on the new /questions index and its eleven pages. (2026-12-11)
 - Start from five free Markdown templates—meeting notes, daily note, weekly review, task list and table—with complete examples, in-browser editing, layout preview, Markdown copy and a one-click start in Koinote. (2026-12-11)
 - Choose the right macOS (Apple Silicon or Intel) or Windows x64 installer, verify its SHA-256 checksum, or continue in the browser from the new /download page. (2026-12-10)
 - Follow the new WeChat formatting guide, with editor screenshots and a copy-ready HTML workflow for publishing to WeChat. (2026-12-10)

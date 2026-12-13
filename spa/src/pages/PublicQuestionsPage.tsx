@@ -133,3 +133,4 @@ export const ExportFormatsQuestionPage = () => <PublicQuestionPage id="export-fo
 export const VersionHistoryRestoreQuestionPage = () => <PublicQuestionPage id="version-history-restore" />;
 export const DesktopLocalModeQuestionPage = () => <PublicQuestionPage id="desktop-local-mode" />;
 export const WechatDraftPushQuestionPage = () => <PublicQuestionPage id="wechat-draft-push" />;
+export const McpAiNotesQuestionPage = () => <PublicQuestionPage id="mcp-ai-notes" />;
