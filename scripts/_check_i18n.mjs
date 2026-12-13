@@ -211,7 +211,7 @@ for (const [name, messages] of Object.entries(LOCALES)) {
 // 题目存在独立的数据文件里，Messages 的类型保证不到它：漏译一整题、某题正文为空、
 // 或某条内链指向不存在的路径，都不会让类型检查失败。
 const questionIds = [...PUBLIC_QUESTION_IDS];
-eq("questions 首批题数", questionIds.length, 10);
+eq("questions 首批题数", questionIds.length, 11);
 const questionLocales = { en, zh, fr, ja };
 for (const [name, messages] of Object.entries(questionLocales)) {
   const copy = publicQuestions[name];

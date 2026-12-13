@@ -97,7 +97,7 @@ export const PUBLIC_PAGE_LASTMOD: Record<PublicPage, string> = {
   weeklyTemplate: "2026-12-10",
   todoTemplate: "2026-12-10",
   tableTemplate: "2026-12-11",
-  questions: "2026-12-11",
+  questions: "2026-12-13",
   faq: "2026-12-12",
   "connect-mcp-agent": "2026-12-11",
   "mcp-supported-clients": "2026-12-11",
@@ -109,6 +109,7 @@ export const PUBLIC_PAGE_LASTMOD: Record<PublicPage, string> = {
   "version-history-restore": "2026-12-11",
   "desktop-local-mode": "2026-12-11",
   "wechat-draft-push": "2026-12-11",
+  "mcp-ai-notes": "2026-12-13",
   compare: "2026-12-12",
   notion: "2026-12-12",
   obsidian: "2026-12-12",
@@ -134,7 +135,7 @@ export const PUBLIC_PAGE_LASTMOD: Record<PublicPage, string> = {
 
 /** 纯文本资源没有语言版本，不进 PUBLIC_PAGE_PATHS；日期随生成来源更新。 */
 export const LLMS_FILE_LASTMOD: Record<"/llms.txt" | "/llms-full.txt", string> = {
-  "/llms.txt": "2026-12-12",
+  "/llms.txt": "2026-12-13",
   "/llms-full.txt": "2026-12-12",
 };
 

@@ -203,6 +203,11 @@ try {
   for (const id of copy.PUBLIC_QUESTION_IDS) {
     assert.ok(llmsText.includes(copy.publicQuestions.en.items[id].question), `llms.txt 缺少 ${id} 英文题目`);
   }
+  assert.ok(
+    llmsText.includes(copy.publicQuestions.en.items["mcp-ai-notes"].question),
+    "llms.txt 缺少 mcp-ai-notes 英文题目",
+  );
+  assert.ok(llmsText.includes("https://koinote.app/questions/mcp-ai-notes"), "llms.txt 缺少 mcp-ai-notes 链接");
   const agentDocPaths = ["/agents.md", "/SKILL.md"];
   for (const path of agentDocPaths) assert.ok(llmsText.includes(`https://koinote.app${path}`), `llms.txt 缺少 ${path}`);
   const backendBeforeAgentDocs = backendCalls;
@@ -431,7 +436,37 @@ try {
         return data["@graph"] ?? [data];
       })
       .filter((entity) => entity["@type"] === "FAQPage");
-  assert.equal(copy.PUBLIC_QUESTION_IDS.length, 10);
+  assert.equal(copy.PUBLIC_QUESTION_IDS.length, 11);
+  const mcpNotesPath = copy.publicQuestionPath("mcp-ai-notes");
+  for (const locale of [null, ...Object.keys(languages)]) {
+    const suffix = locale ? `?lang=${locale}` : "";
+    const item = copy.publicQuestions[locale ?? "en"].items["mcp-ai-notes"];
+    const response = await get(`${mcpNotesPath}${suffix}`);
+    assert.equal(response.status, 200, `${mcpNotesPath}${suffix}`);
+    const document = parseHTML(await response.text()).document;
+    assert.equal(document.querySelector("h1").textContent, item.question, `${mcpNotesPath}${suffix} 标题`);
+    assert.ok(document.querySelector("main").textContent.includes("https://koinote.app/mcp"), `${mcpNotesPath}${suffix} 缺少 MCP 端点`);
+    assert.ok(document.querySelector("main").textContent.includes(item.answer), `${mcpNotesPath}${suffix} 缺少答案正文`);
+    for (const path of ["/compare/notion", "/compare/obsidian"]) {
+      assert.ok(
+        document.querySelector(`main a[href="${path}${suffix}"]`),
+        `${mcpNotesPath}${suffix} 缺少 ${path} 内链`,
+      );
+    }
+    const faqs = faqEntitiesIn(document);
+    assert.equal(faqs.length, 1, `${mcpNotesPath}${suffix} 应恰有一个 FAQPage`);
+    assert.deepEqual(faqs[0].mainEntity, [{
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    }]);
+  }
+  for (const url of [
+    mcpNotesPath,
+    ...Object.keys(languages).map((locale) => `${mcpNotesPath}?lang=${locale}`),
+  ]) {
+    assert.ok(sitemapXml.includes(`<loc>https://koinote.app${url}</loc>`), `sitemap 缺少 ${url}`);
+  }
   for (const [locale, language] of Object.entries(languages)) {
     const questions = copy.publicQuestions[locale];
     const indexResponse = await get(`/questions?lang=${locale}`);
