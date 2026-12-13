@@ -53,6 +53,26 @@ SSH 公钥预期指纹从 Secret 读取，多个运维步骤通过私有 shell �
 Certbot hook 仅处理匹配的证书；配置按数据读取，不作为 shell 执行。
 安装新的 unit 或 hook 前必须先配置私有文件，详见中继 README。
 
+## 发布后 IndexNow 提交
+
+根因：新增或更新的公开页面与 Agent 文档发布后，搜索和 AI 搜索爬虫只能等下次抓取
+才发现变更。
+
+实际改动：`public/<key>.txt` 是 IndexNow 的所有权证明文件，文件名为 32 位小写
+十六进制 key，内容与文件名相同。发布工作流在「部署 Worker」之前用 curl 只读保存
+线上 `/sitemap.xml` 快照，在「验活（站点）」之后运行
+`node scripts/indexnow-submit.mjs --changed-since <快照>`，只提交新增或 lastmod
+变化的 URL。快照或提交失败只记日志并跳过/结束该步骤，不改变发布结论；没有新增
+Secret、权限或重试。
+
+手动兜底：
+
+- 全量提交先预览：`node scripts/indexnow-submit.mjs --dry-run`，确认后去掉 `--dry-run`。
+- 单 URL：`node scripts/indexnow-submit.mjs --url https://koinote.app/agents.md`。
+- 本地对比两份 sitemap：`node scripts/indexnow-submit.mjs --changed-since <旧文件> --current <新文件>`。
+
+IndexNow 回执（HTTP 200/202）只表示提交被接受，不代表 URL 已被收录或索引。
+
 ## 验证与限制
 
 - `python3 scripts/check_deployment_security.py`：执行实际 workflow shell 的故障回归；
