@@ -209,7 +209,7 @@ export const publicQuestions: Record<Locale, QuestionsCopy> = {
           "Koinote 支持。Koinote 提供官方托管的 MCP 端点 https://koinote.app/mcp，使用文档 PAT 作为 Bearer 凭证，并通过只读、读写或仅发布令牌控制 Agent 的访问范围。",
         body: [
           "MCP 使用 Streamable HTTP 传输，不提供 OAuth 授权流程。要求 OAuth 且无法设置 Bearer 请求头的客户端不能直接连接；文档 MCP 需要终身会员。",
-          "Claude Code 和 Codex 有可直接复制的配置示例。按 Cursor 官方文档，其 mcp.json 支持远程 url 和自定义 headers，可接入同一端点；其他支持远程 Streamable HTTP 和 Authorization 请求头的客户端也适用。",
+          "Claude Code 和 Codex 有可直接复制的配置示例。Grok Build 的 Agents Window 官方 MCP 指南（https://docs.grok.com/build/agents-window/mcp）展示了如何在 mcp.json 中设置远程 url 和自定义 headers。支持远程 Streamable HTTP 和 Authorization 请求头的客户端可接入同一端点。",
           "Koinote 的托管 MCP 使用 Bearer 令牌，Notion 的官方托管 MCP 则使用 OAuth；Obsidian 没有官方 MCP，只有社区插件。具体差异见对比页。",
         ],
         links: [
@@ -366,7 +366,7 @@ export const publicQuestions: Record<Locale, QuestionsCopy> = {
           "Yes. Koinote offers an official hosted MCP endpoint at https://koinote.app/mcp. A document PAT is used as the Bearer credential, with read-only, read/write, or publish-only tokens controlling what an agent can access.",
         body: [
           "MCP uses Streamable HTTP transport and has no OAuth authorization flow. Clients that require OAuth and cannot set a Bearer header cannot connect directly; document MCP requires lifetime membership.",
-          "Claude Code and Codex have copy-ready configuration examples. Cursor’s official documentation supports a remote url and custom headers in its mcp.json, so it can connect to the same endpoint; any other client that supports remote Streamable HTTP and an Authorization header also works.",
+          "Claude Code and Codex have copy-ready configuration examples. The official MCP guide for Grok Build’s Agents Window (https://docs.grok.com/build/agents-window/mcp) shows how to set a remote url and custom headers in mcp.json. Clients that support remote Streamable HTTP and an Authorization header can connect to the same endpoint.",
           "Koinote’s hosted MCP uses Bearer tokens, while Notion’s official hosted MCP uses OAuth. Obsidian has no official MCP, only community plugins. The comparison pages cover the differences.",
         ],
         links: [
@@ -524,7 +524,7 @@ export const publicQuestions: Record<Locale, QuestionsCopy> = {
           "Oui. Koinote propose un point d’accès MCP officiel hébergé à l’adresse https://koinote.app/mcp. Un jeton de document (PAT) sert d’identifiant Bearer, avec un jeton en lecture seule, en lecture-écriture ou en publication seule pour délimiter l’accès de l’agent.",
         body: [
           "Le transport est Streamable HTTP, sans flux d’autorisation OAuth. Les clients qui exigent OAuth et ne peuvent pas définir d’en-tête Bearer ne peuvent pas se connecter directement ; le MCP documentaire nécessite l’adhésion à vie.",
-          "Claude Code et Codex disposent d’exemples de configuration à copier. Selon la documentation officielle de Cursor, son fichier mcp.json accepte une URL distante et des en-têtes personnalisés, donc il peut se connecter au même point d’accès ; tout autre client prenant en charge Streamable HTTP distant et un en-tête Authorization convient également.",
+          "Claude Code et Codex disposent d’exemples de configuration à copier. Le guide MCP officiel de Grok Build pour Agents Window (https://docs.grok.com/build/agents-window/mcp) montre comment définir une URL distante et des en-têtes personnalisés dans mcp.json. Les clients qui prennent en charge Streamable HTTP à distance et un en-tête Authorization peuvent se connecter au même point d’accès.",
           "Le MCP hébergé de Koinote utilise des jetons Bearer, tandis que le MCP officiel hébergé de Notion utilise OAuth. Obsidian ne propose pas de MCP officiel, seulement des plugins communautaires. Les pages de comparaison détaillent ces différences.",
         ],
         links: [
@@ -681,7 +681,7 @@ export const publicQuestions: Record<Locale, QuestionsCopy> = {
           "はい。Koinote は公式のホスト型 MCP エンドポイント https://koinote.app/mcp を提供しています。文書用 PAT を Bearer 認証情報として使い、読み取り専用・読み書き・公開専用のいずれかのトークンで Agent のアクセス範囲を決めます。",
         body: [
           "MCP の通信方式は Streamable HTTP で、OAuth 認可フローは提供していません。OAuth が必須で Bearer ヘッダーを設定できないクライアントは直接接続できません。文書 MCP には終身会員が必要です。",
-          "Claude Code と Codex にはそのまま使える設定例があります。Cursor の公式ドキュメントでは、mcp.json にリモート URL とカスタムヘッダーを設定できるため、同じエンドポイントに接続できます。リモートの Streamable HTTP と Authorization ヘッダーに対応する他のクライアントも利用できます。",
+          "Claude Code と Codex にはそのまま使える設定例があります。Grok Build の Agents Window 向け公式 MCP ガイド（https://docs.grok.com/build/agents-window/mcp）には、mcp.json にリモート URL とカスタムヘッダーを設定する例があります。リモートの Streamable HTTP と Authorization ヘッダーに対応するクライアントは、同じエンドポイントに接続できます。",
           "Koinote のホスト型 MCP は Bearer トークンを使い、Notion の公式ホスト型 MCP は OAuth を使います。Obsidian は公式 MCP を提供しておらず、コミュニティ製プラグインのみです。詳しい違いは比較ページをご覧ください。",
         ],
         links: [

@@ -447,6 +447,14 @@ try {
     assert.equal(document.querySelector("h1").textContent, item.question, `${mcpNotesPath}${suffix} 标题`);
     assert.ok(document.querySelector("main").textContent.includes("https://koinote.app/mcp"), `${mcpNotesPath}${suffix} 缺少 MCP 端点`);
     assert.ok(document.querySelector("main").textContent.includes(item.answer), `${mcpNotesPath}${suffix} 缺少答案正文`);
+    const clientCopy = [...document.querySelectorAll("main p")]
+      .find((paragraph) => paragraph.textContent.includes("mcp.json"))?.textContent ?? "";
+    assert.doesNotMatch(clientCopy, /\bCursor\b/, `${mcpNotesPath}${suffix} 仍使用旧产品名`);
+    assert.match(clientCopy, /Grok Build.*Agents Window/, `${mcpNotesPath}${suffix} 缺少适用的产品和界面`);
+    assert.ok(
+      clientCopy.includes("https://docs.grok.com/build/agents-window/mcp"),
+      `${mcpNotesPath}${suffix} 缺少官方 MCP 指南地址`,
+    );
     for (const path of ["/compare/notion", "/compare/obsidian"]) {
       assert.ok(
         document.querySelector(`main a[href="${path}${suffix}"]`),
