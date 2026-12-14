@@ -87,6 +87,17 @@ for (let i = 1; i < steps.length; i += 1) {
 // 首页 CTA、登录提交、分享确认全是这个组合，是全站最显眼的一处
 atLeast("白字 on cinnabar-600", WHITE, SCALE[600], 4.5);
 
+const styles = readFileSync(new URL("../spa/src/globals.css", import.meta.url), "utf8");
+for (const shade of [600, 700]) {
+  const background = styles.match(new RegExp(`--color-cinnabar-${shade}:\\s*(#[\\da-f]{6});`, "i"))?.[1];
+  if (background) {
+    atLeast(`定价页终身会员按钮白字 on cinnabar-${shade}`, WHITE, background, 4.5);
+  } else {
+    fail += 1;
+    console.error(`FAIL  找不到定价页终身会员按钮使用的 cinnabar-${shade}`);
+  }
+}
+
 // ---------- 编辑器选中态 ----------
 //
 // EditorToolbar: bg-cinnabar-100 + text-cinnabar-700

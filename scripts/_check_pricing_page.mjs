@@ -99,6 +99,13 @@ async function waitFor(predicate, message) {
 }
 const button = text => [...document.querySelectorAll("button")].find(element => element.textContent === text);
 const content = () => document.getElementById("root").textContent;
+function assertLifetimeActionContrast(element) {
+  const label = element.textContent.trim();
+  assert.ok(element.classList.contains("text-white"), label + " uses white text");
+  assert.ok(element.classList.contains("bg-cinnabar-600"), label + " uses cinnabar-600 in both themes");
+  assert.ok(element.classList.contains("hover:bg-cinnabar-700"), label + " darkens only the background on hover");
+  assert.ok(!element.style.background && !element.style.backgroundColor, label + " has no inline override for the background");
+}
 const lifetimeBadges = messages => {
   const card = [...document.querySelectorAll("article")].find(element => element.textContent.includes(messages.pricing.lifetimeName));
   return [...(card?.querySelectorAll("span.rounded-full") ?? [])].map(span => span.textContent.trim());
@@ -128,6 +135,7 @@ try {
   assert.equal(benefitDetails.length, 2);
   assert.ok(benefitDetails.every(details => details.hasAttribute("open")), "both benefit lists are expanded");
   assert.deepEqual(lifetimeBadges(en), [en.pricing.recommendedBadge]);
+  assertLifetimeActionContrast(document.querySelector('a[href^="/login?"]'));
   const upgrade = () => new URL(document.querySelector('a[href^="/login?"]').getAttribute("href"), "https://koinote.app");
   assert.equal(upgrade().searchParams.get("redirectTo"), "/pricing?lang=en&currency=usd");
   for (const [locale, currency] of [["zh", "cny"], ["fr", "eur"], ["ja", "jpy"], ["en", "usd"]]) {
@@ -168,6 +176,7 @@ try {
   user = { membershipTier: "free" };
   await mount("fr", "&currency=jpy");
   await waitFor(() => button(fr.membership.purchase)?.disabled === false, "purchase is enabled");
+  assertLifetimeActionContrast(button(fr.membership.purchase));
   assert.ok(content().includes(formatBillingPrice(1234, "jpy", "fr")));
   await act(async () => button(fr.membership.purchase).click());
   await waitFor(() => opened.length === 1, "checkout opened");
@@ -185,6 +194,7 @@ try {
   user = { membershipTier: "lifetime" };
   await mount();
   await waitFor(() => document.querySelector('a[href="/settings"]') && document.querySelector("select"), "member management and prices loaded");
+  assertLifetimeActionContrast(document.querySelector('a[href="/settings"]'));
   assert.deepEqual(lifetimeBadges(en), [en.membership.activeBadge]);
   assert.equal(button(en.membership.purchase), undefined);
   await selectCurrency("jpy");
