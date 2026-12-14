@@ -33,6 +33,8 @@ import { publicCompare } from "../publicCompare";
 import { publicFaq } from "../publicFaq";
 import { keepPublicLocale } from "../seoMeta";
 
+const lifetimeActionClassName = "inline-flex w-full items-center justify-center rounded-full bg-cinnabar-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cinnabar-700";
+
 export function PricingPage() {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
@@ -191,8 +193,7 @@ export function PricingPage() {
                     <Link
                       to="/settings"
                       search={{ section: "ai" }}
-                      className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85"
-                      style={{ background: "var(--cinnabar)" }}
+                      className={lifetimeActionClassName}
                     >
                       {t.pricing.manageMembership}
                     </Link>
@@ -210,8 +211,7 @@ export function PricingPage() {
                         checkout.isPending ||
                         checkoutInProgress
                       }
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-60"
-                      style={{ background: "var(--cinnabar)" }}
+                      className={`${lifetimeActionClassName} gap-2 disabled:cursor-not-allowed disabled:bg-cinnabar-600 disabled:opacity-60`}
                     >
                       {checkout.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
                       {checkout.isPending ? t.membership.redirecting : t.membership.purchase}
@@ -220,7 +220,7 @@ export function PricingPage() {
                     <a
                       href={upgradeHref}
                       onClick={() => recordBrowserGrowthAction("pricing_upgrade")}
-                      className="inline-flex w-full items-center justify-center rounded-full bg-[var(--cinnabar)] px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 dark:bg-cinnabar-600"
+                      className={lifetimeActionClassName}
                     >
                       {t.pricing.loginToUpgrade}
                     </a>

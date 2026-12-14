@@ -26,7 +26,7 @@ Notable user-facing changes to Koinote are recorded here. The project follows
 
 - Frequently asked questions now use the same collapsible list on the home page, MCP guide, AI assistant guide, pricing page and /faq. The first answer starts open, and every other answer expands by click or keyboard. (2026-12-12)
 - The footer is now split into four balanced columns, with documentation and agent entry files in their own column and consistent section headings. (2026-12-12)
-- The pricing page now shows the free and lifetime plans as equal-height cards with both benefit lists expanded, labels the lifetime plan as recommended until it is active, and keeps a single currency selector. Its cinnabar buttons include a darker background for the lifetime upgrade link in dark mode to make the white text easier to read. (2026-12-14)
+- The pricing page now shows the free and lifetime plans as equal-height cards with both benefit lists expanded, labels the lifetime plan as recommended until it is active, and keeps a single currency selector. The lifetime plan buttons use white text on cinnabar in both themes, with a darker background on hover. (2026-12-14)
 - The home page now highlights free sign-up as its only primary button; login, the sample writing and download actions use secondary styles, and the explanatory small print is easier to read. (2026-12-12)
 - Open the Pricing page directly from the desktop or mobile navigation. (2026-12-12)
 - Authors can now allow or stop readers from copying a shared document into their own Koinote. Signed-in readers with full access can copy only while the author allows it, and password-protected shares keep their password. (2026-12-10)
