@@ -87,6 +87,26 @@ for (let i = 1; i < steps.length; i += 1) {
 // 首页 CTA、登录提交、分享确认全是这个组合，是全站最显眼的一处
 atLeast("白字 on cinnabar-600", WHITE, SCALE[600], 4.5);
 
+const pricingPage = readFileSync(new URL("../spa/src/pages/PricingPage.tsx", import.meta.url), "utf8");
+const styles = readFileSync(new URL("../spa/src/globals.css", import.meta.url), "utf8");
+const upgradeLink = pricingPage.match(/<a\b[^>]*\bhref=\{upgradeHref\}(?:=>|[^>])*>/)?.[0] ?? "";
+const classes = upgradeLink.match(/className="([^"]+)"/)?.[1].split(/\s+/) ?? [];
+const themeColor = (selector) => styles.match(selector)?.[1].match(/--cinnabar:\s*(#[\da-f]{6});/i)?.[1];
+const lightCinnabar = themeColor(/:root\s*\{([^}]+--cinnabar:[^}]+)\}/);
+const darkCinnabar = themeColor(/\.dark\s*\{([^}]+--cinnabar:[^}]+)\}/);
+const darkShade = classes.find((name) => name.startsWith("dark:bg-cinnabar-"))?.slice("dark:bg-".length);
+const inlineCinnabar = upgradeLink.includes('style={{ background: "var(--cinnabar)" }}');
+const lightBackground = inlineCinnabar || classes.includes("bg-[var(--cinnabar)]") ? lightCinnabar : undefined;
+const darkBackground = !inlineCinnabar && darkShade
+  ? styles.match(new RegExp(`--color-${darkShade}:\\s*(#[\\da-f]{6});`, "i"))?.[1]
+  : darkCinnabar;
+if (classes.includes("text-white") && lightBackground === "#b93b28" && darkBackground) {
+  atLeast("定价页深色登录升级按钮", WHITE, darkBackground, 4.5);
+} else {
+  fail += 1;
+  console.error("FAIL  无法确认定价页登录升级按钮保留了浅色朱砂底及白字");
+}
+
 // ---------- 编辑器选中态 ----------
 //
 // EditorToolbar: bg-cinnabar-100 + text-cinnabar-700

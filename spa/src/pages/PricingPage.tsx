@@ -220,8 +220,7 @@ export function PricingPage() {
                     <a
                       href={upgradeHref}
                       onClick={() => recordBrowserGrowthAction("pricing_upgrade")}
-                      className="inline-flex w-full items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85"
-                      style={{ background: "var(--cinnabar)" }}
+                      className="inline-flex w-full items-center justify-center rounded-full bg-[var(--cinnabar)] px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 dark:bg-cinnabar-600"
                     >
                       {t.pricing.loginToUpgrade}
                     </a>
